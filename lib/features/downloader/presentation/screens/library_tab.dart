@@ -10,6 +10,7 @@ import '../../../../core/utils/formatters.dart';
 import '../../../music_player/data/models/vyro_audio_track.dart';
 import '../../../music_player/presentation/bloc/music_player_cubit.dart';
 import '../../../music_player/presentation/bloc/music_player_state.dart';
+import '../../../music_player/presentation/widgets/vyro_playlist_picker_sheet.dart';
 import '../../data/models/download_task.dart';
 import '../bloc/download_bloc.dart';
 import '../bloc/download_event.dart';
@@ -19,6 +20,7 @@ enum _LibraryFilter {
   all,
   audio,
   video,
+  cached,
 }
 
 class _LibraryEntry {
@@ -199,12 +201,26 @@ class _LibraryTabState extends State<LibraryTab> {
     return BlocBuilder<DownloadBloc, DownloadState>(
       builder: (context, downloadState) {
         return BlocBuilder<MusicPlayerCubit, MusicPlayerState>(
-          buildWhen: (prev, curr) => prev.libraryTracks != curr.libraryTracks,
+          buildWhen: (prev, curr) =>
+              prev.libraryTracks != curr.libraryTracks ||
+              prev.cacheSizeBytes != curr.cacheSizeBytes ||
+              prev.cacheLimitMb != curr.cacheLimitMb ||
+              prev.cachedTrackCount != curr.cachedTrackCount ||
+              prev.isScanning != curr.isScanning,
           builder: (context, playerState) {
+            final cubit = context.read<MusicPlayerCubit>();
             final allEntries = _buildEntries(
               downloadState.completedTasks,
               playerState.localSavedTracks,
             );
+            final cachedStreams = playerState.cachedOfflineTracks;
+            final q = _query.trim().toLowerCase();
+
+            final filteredCached = cachedStreams.where((track) {
+              if (q.isEmpty) return true;
+              return track.title.toLowerCase().contains(q) ||
+                  track.displayArtist.toLowerCase().contains(q);
+            }).toList();
 
             final filtered = allEntries.where((entry) {
               if (_filter == _LibraryFilter.audio &&
@@ -215,8 +231,7 @@ class _LibraryTabState extends State<LibraryTab> {
                   entry.mediaType != MediaType.video) {
                 return false;
               }
-              if (_query.trim().isNotEmpty) {
-                final q = _query.toLowerCase();
+              if (q.isNotEmpty) {
                 return entry.title.toLowerCase().contains(q) ||
                     entry.subtitle.toLowerCase().contains(q);
               }
@@ -226,7 +241,7 @@ class _LibraryTabState extends State<LibraryTab> {
             return Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
+                  padding: const EdgeInsets.fromLTRB(20, 12, 16, 10),
                   child: Row(
                     children: [
                       Expanded(
@@ -238,10 +253,39 @@ class _LibraryTabState extends State<LibraryTab> {
                         ),
                       ),
                       Text(
-                        '${allEntries.length} elementos',
+                        _filter == _LibraryFilter.cached
+                            ? '${cachedStreams.length} en caché'
+                            : '${allEntries.length} elementos',
                         style: VyroTypography.metricSmall.copyWith(
                           color: tokens.textSecondary,
                         ),
+                      ),
+                      const SizedBox(width: 4),
+                      IconButton(
+                        onPressed: playerState.isScanning
+                            ? null
+                            : () => cubit.refreshLibrary(
+                                  completedAudioTasks: downloadState
+                                      .completedTasks
+                                      .where((t) => t.mediaType == MediaType.audio)
+                                      .toList(),
+                                ),
+                        tooltip: 'Actualizar biblioteca',
+                        visualDensity: VisualDensity.compact,
+                        icon: playerState.isScanning
+                            ? SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: tokens.primary,
+                                ),
+                              )
+                            : Icon(
+                                Icons.refresh_rounded,
+                                size: 20,
+                                color: tokens.textSecondary,
+                              ),
                       ),
                     ],
                   ),
@@ -306,98 +350,228 @@ class _LibraryTabState extends State<LibraryTab> {
                         onTap: () =>
                             setState(() => _filter = _LibraryFilter.video),
                       ),
+                      const SizedBox(width: 8),
+                      _LibraryPill(
+                        label: 'Caché',
+                        active: _filter == _LibraryFilter.cached,
+                        tokens: tokens,
+                        onTap: () =>
+                            setState(() => _filter = _LibraryFilter.cached),
+                      ),
                     ],
                   ),
                 ),
 
-                Expanded(
-                  child: filtered.isEmpty
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(28),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Container(
-                                  width: 68,
-                                  height: 68,
-                                  decoration: BoxDecoration(
-                                    color: tokens.surface,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(color: tokens.border),
-                                  ),
-                                  child: Icon(
-                                    Icons.library_music_outlined,
-                                    color: tokens.textSecondary,
-                                    size: 30,
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
-                                Text(
-                                  'Tu biblioteca está vacía',
-                                  style: VyroTypography.headingSmall.copyWith(
-                                    color: tokens.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  'Los audios y videos que descargues se organizarán automáticamente aquí.',
-                                  textAlign: TextAlign.center,
-                                  style: VyroTypography.bodyMedium.copyWith(
-                                    color: tokens.textSecondary,
-                                  ),
-                                ),
-                              ],
+                if (_filter == _LibraryFilter.cached)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: tokens.surface,
+                        borderRadius: VyroDimensions.radiusMedium,
+                        border: Border.all(color: tokens.border),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.offline_pin_rounded,
+                            size: 18,
+                            color: tokens.primary,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              '${playerState.cachedTrackCount} en caché · ${Formatters.formatBytes(playerState.cacheSizeBytes)} / ${playerState.cacheLimitMb} MB',
+                              style: VyroTypography.bodySmall.copyWith(
+                                color: tokens.textSecondary,
+                              ),
                             ),
                           ),
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                          itemExtent: 82,
-                          itemCount: filtered.length,
-                          itemBuilder: (context, index) {
-                            final entry = filtered[index];
-                            return RepaintBoundary(
-                              child: Padding(
-                                padding: const EdgeInsets.only(bottom: 10),
-                                child: _LibraryTile(
-                                  entry: entry,
-                                  tokens: tokens,
-                                  onTap: () => _openEntry(
-                                    context,
-                                    entry,
-                                    playerState.libraryTracks,
-                                  ),
-                                  onShare: () async {
-                                    if (entry.path.isEmpty) return;
-                                    await SharePlus.instance.share(
-                                      ShareParams(
-                                        files: [XFile(entry.path)],
-                                        title: entry.title,
-                                      ),
-                                    );
-                                  },
-                                  onDelete: entry.task != null
-                                      ? () {
-                                          context.read<DownloadBloc>().add(
-                                                RemoveTaskEvent(
-                                                  entry.task!.id,
-                                                  deletePhysicalFile: true,
-                                                ),
-                                              );
-                                        }
-                                      : null,
+                          if (playerState.cacheSizeBytes > 0)
+                            TextButton(
+                              onPressed: () => cubit.clearMusicCache(),
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
                                 ),
                               ),
-                            );
-                          },
-                        ),
+                              child: Text(
+                                'Vaciar',
+                                style: VyroTypography.label.copyWith(
+                                  color: tokens.error,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                Expanded(
+                  child: _filter == _LibraryFilter.cached
+                      ? (filteredCached.isEmpty
+                          ? _buildEmptyView(
+                              tokens,
+                              icon: Icons.offline_bolt_outlined,
+                              title: 'Sin caché offline aún',
+                              subtitle:
+                                  'Las canciones que escuches completas en Música se guardarán aquí automáticamente para reproducirlas sin internet.',
+                            )
+                          : ListView.builder(
+                              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                              itemExtent: 82,
+                              itemCount: filteredCached.length,
+                              itemBuilder: (context, index) {
+                                final track = filteredCached[index];
+                                return RepaintBoundary(
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(bottom: 10),
+                                    child: _CachedStreamTile(
+                                      track: track,
+                                      tokens: tokens,
+                                      onTap: () async {
+                                        await cubit.playTrack(
+                                          track,
+                                          queue: filteredCached,
+                                        );
+                                        widget.onPlayAudioInPlayer();
+                                      },
+                                      onAddToPlaylist: () =>
+                                          VyroPlaylistPickerSheet.show(
+                                        context,
+                                        track,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ))
+                      : (filtered.isEmpty
+                          ? _buildEmptyView(
+                              tokens,
+                              icon: Icons.library_music_outlined,
+                              title: 'Tu biblioteca está vacía',
+                              subtitle:
+                                  'Los audios y videos que descargues se organizarán automáticamente aquí.',
+                            )
+                          : ListView.builder(
+                              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                              itemExtent: 82,
+                              itemCount: filtered.length,
+                              itemBuilder: (context, index) {
+                                final entry = filtered[index];
+                                return RepaintBoundary(
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(bottom: 10),
+                                    child: _LibraryTile(
+                                      entry: entry,
+                                      tokens: tokens,
+                                      onTap: () => _openEntry(
+                                        context,
+                                        entry,
+                                        playerState.localSavedTracks,
+                                      ),
+                                      onAddToPlaylist:
+                                          entry.mediaType == MediaType.audio
+                                              ? () =>
+                                                  VyroPlaylistPickerSheet.show(
+                                                    context,
+                                                    VyroAudioTrack(
+                                                      path: entry.path,
+                                                      title: entry.title,
+                                                      artist: entry.subtitle,
+                                                      durationMs: entry.duration
+                                                              ?.inMilliseconds ??
+                                                          0,
+                                                      sizeBytes: entry.sizeBytes,
+                                                      modifiedMs:
+                                                          entry.timestampMs,
+                                                      artworkPath:
+                                                          entry.artworkPath,
+                                                      thumbnailUrl:
+                                                          entry.thumbnailUrl,
+                                                    ),
+                                                  )
+                                              : null,
+                                      onShare: () async {
+                                        if (entry.path.isEmpty) return;
+                                        await SharePlus.instance.share(
+                                          ShareParams(
+                                            files: [XFile(entry.path)],
+                                            title: entry.title,
+                                          ),
+                                        );
+                                      },
+                                      onDelete: entry.task != null
+                                          ? () {
+                                              context.read<DownloadBloc>().add(
+                                                    RemoveTaskEvent(
+                                                      entry.task!.id,
+                                                      deletePhysicalFile: true,
+                                                    ),
+                                                  );
+                                            }
+                                          : null,
+                                    ),
+                                  ),
+                                );
+                              },
+                            )),
                 ),
               ],
             );
           },
         );
       },
+    );
+  }
+
+  Widget _buildEmptyView(
+    VyroThemeTokens tokens, {
+    required IconData icon,
+    required String title,
+    required String subtitle,
+  }) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 68,
+              height: 68,
+              decoration: BoxDecoration(
+                color: tokens.surface,
+                shape: BoxShape.circle,
+                border: Border.all(color: tokens.border),
+              ),
+              child: Icon(icon, color: tokens.textSecondary, size: 30),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              title,
+              style: VyroTypography.headingSmall.copyWith(
+                color: tokens.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: VyroTypography.bodyMedium.copyWith(
+                color: tokens.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -448,6 +622,7 @@ class _LibraryTile extends StatelessWidget {
   final _LibraryEntry entry;
   final VyroThemeTokens tokens;
   final VoidCallback onTap;
+  final VoidCallback? onAddToPlaylist;
   final VoidCallback onShare;
   final VoidCallback? onDelete;
 
@@ -455,6 +630,7 @@ class _LibraryTile extends StatelessWidget {
     required this.entry,
     required this.tokens,
     required this.onTap,
+    this.onAddToPlaylist,
     required this.onShare,
     this.onDelete,
   });
@@ -543,6 +719,17 @@ class _LibraryTile extends StatelessWidget {
                 ],
               ),
             ),
+            if (onAddToPlaylist != null)
+              IconButton(
+                onPressed: onAddToPlaylist,
+                tooltip: 'Añadir a playlist',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  Icons.playlist_add_rounded,
+                  color: tokens.primary,
+                  size: 19,
+                ),
+              ),
             IconButton(
               onPressed: onShare,
               tooltip: 'Compartir',
@@ -564,6 +751,101 @@ class _LibraryTile extends StatelessWidget {
                   size: 18,
                 ),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CachedStreamTile extends StatelessWidget {
+  final VyroAudioTrack track;
+  final VyroThemeTokens tokens;
+  final VoidCallback onTap;
+  final VoidCallback onAddToPlaylist;
+
+  const _CachedStreamTile({
+    required this.track,
+    required this.tokens,
+    required this.onTap,
+    required this.onAddToPlaylist,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: VyroDimensions.radiusMedium,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: tokens.surface,
+          borderRadius: VyroDimensions.radiusMedium,
+          border: Border.all(color: tokens.border),
+        ),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: VyroDimensions.radiusSmall,
+              child: Container(
+                width: 48,
+                height: 48,
+                color: tokens.elevated,
+                child: track.thumbnailUrl != null &&
+                        track.thumbnailUrl!.isNotEmpty
+                    ? Image.network(
+                        track.thumbnailUrl!,
+                        fit: BoxFit.cover,
+                        cacheWidth: 96,
+                        cacheHeight: 96,
+                        errorBuilder: (_, _, _) => Icon(
+                          Icons.offline_pin_rounded,
+                          color: tokens.primary,
+                          size: 22,
+                        ),
+                      )
+                    : Icon(
+                        Icons.offline_pin_rounded,
+                        color: tokens.primary,
+                        size: 22,
+                      ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    track.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: VyroTypography.label.copyWith(
+                      color: tokens.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'CACHÉ OFFLINE · ${track.displayArtist}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: VyroTypography.bodySmall.copyWith(
+                      color: tokens.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              onPressed: onAddToPlaylist,
+              tooltip: 'Añadir a playlist',
+              visualDensity: VisualDensity.compact,
+              icon: Icon(
+                Icons.playlist_add_rounded,
+                color: tokens.primary,
+                size: 19,
+              ),
+            ),
           ],
         ),
       ),

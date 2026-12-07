@@ -8,6 +8,9 @@ enum YtMusicSearchFilter {
   all,
   songs,
   videos,
+  albums,
+  artists,
+  playlists,
 }
 
 extension YtMusicSearchFilterExtension on YtMusicSearchFilter {
@@ -15,19 +18,110 @@ extension YtMusicSearchFilterExtension on YtMusicSearchFilter {
         YtMusicSearchFilter.all => 'Todo',
         YtMusicSearchFilter.songs => 'Canciones',
         YtMusicSearchFilter.videos => 'Videos',
+        YtMusicSearchFilter.albums => 'Álbumes',
+        YtMusicSearchFilter.artists => 'Artistas',
+        YtMusicSearchFilter.playlists => 'Playlists',
       };
+
+  bool get isCollectionFilter =>
+      this == YtMusicSearchFilter.albums ||
+      this == YtMusicSearchFilter.artists ||
+      this == YtMusicSearchFilter.playlists;
+}
+
+enum YtMusicCollectionType {
+  album,
+  artist,
+  playlist,
+}
+
+class YtMusicCollectionItem {
+  final String browseId;
+  final String title;
+  final String subtitle;
+  final String? thumbnailUrl;
+  final YtMusicCollectionType type;
+
+  const YtMusicCollectionItem({
+    required this.browseId,
+    required this.title,
+    this.subtitle = '',
+    this.thumbnailUrl,
+    required this.type,
+  });
+
+  String? get shareableUrl {
+    if (browseId.startsWith('UC')) {
+      return 'https://music.youtube.com/channel/$browseId';
+    }
+    if (browseId.startsWith('VL')) {
+      return 'https://music.youtube.com/playlist?list=${browseId.substring(2)}';
+    }
+    if (browseId.startsWith('PL') || browseId.startsWith('OLAK5uy_')) {
+      return 'https://music.youtube.com/playlist?list=$browseId';
+    }
+    return null;
+  }
+}
+
+class YtMusicShelf {
+  final String title;
+  final List<VyroAudioTrack> tracks;
+  final List<YtMusicCollectionItem> collections;
+
+  const YtMusicShelf({
+    required this.title,
+    this.tracks = const [],
+    this.collections = const [],
+  });
+
+  bool get isEmpty => tracks.isEmpty && collections.isEmpty;
+}
+
+class YtMusicCollectionDetail {
+  final String browseId;
+  final String title;
+  final String subtitle;
+  final String? artistName;
+  final String? artistBrowseId;
+  final String? thumbnailUrl;
+  final YtMusicCollectionType type;
+  final List<VyroAudioTrack> tracks;
+  final List<YtMusicCollectionItem> albums;
+  final List<YtMusicCollectionItem> singles;
+  final List<YtMusicCollectionItem> related;
+  final String? playlistUrl;
+
+  const YtMusicCollectionDetail({
+    required this.browseId,
+    required this.title,
+    this.subtitle = '',
+    this.artistName,
+    this.artistBrowseId,
+    this.thumbnailUrl,
+    required this.type,
+    this.tracks = const [],
+    this.albums = const [],
+    this.singles = const [],
+    this.related = const [],
+    this.playlistUrl,
+  });
 }
 
 class YtMusicSearchPage {
   final List<VyroAudioTrack> tracks;
+  final List<YtMusicCollectionItem> collections;
   final String? continuationToken;
   final bool isPartial;
 
   const YtMusicSearchPage({
     this.tracks = const [],
+    this.collections = const [],
     this.continuationToken,
     this.isPartial = false,
   });
+
+  bool get isEmpty => tracks.isEmpty && collections.isEmpty;
 }
 
 class _CachedSearchEntry {
@@ -36,10 +130,32 @@ class _CachedSearchEntry {
   const _CachedSearchEntry({required this.page, required this.expiresAt});
 }
 
+class _CachedFeedEntry {
+  final List<YtMusicShelf> shelves;
+  final DateTime expiresAt;
+  const _CachedFeedEntry({required this.shelves, required this.expiresAt});
+}
+
 YtMusicSearchPage _parseSearchPageIsolate(String body) {
   final json = jsonDecode(body);
   if (json is! Map<String, dynamic>) return const YtMusicSearchPage();
   return YtMusicService.parseSearchPageResponse(json);
+}
+
+List<YtMusicShelf> _parseBrowseShelvesIsolate(String body) {
+  final json = jsonDecode(body);
+  if (json is! Map<String, dynamic>) return const [];
+  return YtMusicService.parseBrowseShelvesResponse(json);
+}
+
+YtMusicCollectionDetail? _parseCollectionDetailIsolate(
+  Map<String, String> payload,
+) {
+  final browseId = payload['browseId'] ?? '';
+  final body = payload['body'] ?? '';
+  final json = jsonDecode(body);
+  if (json is! Map<String, dynamic>) return null;
+  return YtMusicService.parseCollectionDetailResponse(browseId, json);
 }
 
 class YtMusicCategory {
@@ -62,11 +178,16 @@ class YtMusicService {
 
   final http.Client _client;
   final Map<String, _CachedSearchEntry> _searchCache = {};
+  final Map<String, YtMusicCollectionDetail> _detailCache = {};
+  _CachedFeedEntry? _feedCache;
   DateTime? _lastWarmUpAt;
 
   static const String _baseUrl = 'https://music.youtube.com/youtubei/v1';
   static const String _songsSearchParams = 'EgWKAQIIAWoMEAMQBBAJEAoQBRAV';
   static const String _videosSearchParams = 'EgWKAQIQAWoMEAMQBBAJEAoQBRAV';
+  static const String _albumsSearchParams = 'EgWKAQIYAWoMEAMQBBAJEAoQBRAV';
+  static const String _artistsSearchParams = 'EgWKAQIgAWoMEAMQBBAJEAoQBRAV';
+  static const String _playlistsSearchParams = 'EgeKAQQoAEAB';
   static const Map<String, dynamic> _clientContext = {
     'client': {
       'clientName': 'WEB_REMIX',
@@ -220,16 +341,29 @@ class YtMusicService {
         return;
       }
 
-      final params = filter == YtMusicSearchFilter.videos
-          ? _videosSearchParams
-          : _songsSearchParams;
-      final page1 = await _postSearchPage(query: trimmed, params: params);
+      final params = switch (filter) {
+        YtMusicSearchFilter.videos => _videosSearchParams,
+        YtMusicSearchFilter.albums => _albumsSearchParams,
+        YtMusicSearchFilter.artists => _artistsSearchParams,
+        YtMusicSearchFilter.playlists => _playlistsSearchParams,
+        _ => _songsSearchParams,
+      };
+      final page1 = await _postSearchPage(
+        query: trimmed,
+        params: params,
+        expectedCollectionType: switch (filter) {
+          YtMusicSearchFilter.albums => YtMusicCollectionType.album,
+          YtMusicSearchFilter.artists => YtMusicCollectionType.artist,
+          YtMusicSearchFilter.playlists => YtMusicCollectionType.playlist,
+          _ => null,
+        },
+      );
       if (isCancelled?.call() ?? false) return;
 
-      if (page1.tracks.isEmpty) {
+      if (page1.isEmpty) {
         final fallback = await _postSearchPage(query: trimmed);
         if (isCancelled?.call() ?? false) return;
-        if (fallback.tracks.isNotEmpty) {
+        if (!fallback.isEmpty) {
           _saveSearchCache(cacheKey, fallback);
         }
         yield fallback;
@@ -240,11 +374,12 @@ class YtMusicService {
           page1.continuationToken != null && page1.continuationToken!.isNotEmpty;
       yield YtMusicSearchPage(
         tracks: page1.tracks,
+        collections: page1.collections,
         continuationToken: page1.continuationToken,
-        isPartial: hasCont,
+        isPartial: hasCont && !filter.isCollectionFilter,
       );
 
-      if (!hasCont) {
+      if (!hasCont || filter.isCollectionFilter) {
         _saveSearchCache(cacheKey, page1);
         return;
       }
@@ -256,8 +391,11 @@ class YtMusicService {
       if (isCancelled?.call() ?? false) return;
 
       final combined = _appendUniqueTracks(page1.tracks, page2.tracks);
+      final combinedCols =
+          _appendUniqueCollections(page1.collections, page2.collections);
       final finalPage = YtMusicSearchPage(
         tracks: combined,
+        collections: combinedCols,
         continuationToken: page2.continuationToken ?? page1.continuationToken,
         isPartial: false,
       );
@@ -269,18 +407,34 @@ class YtMusicService {
   }
 
   void _saveSearchCache(String key, YtMusicSearchPage page) {
-    if (page.tracks.isEmpty) return;
+    if (page.isEmpty) return;
     if (_searchCache.length >= 30) {
       _searchCache.remove(_searchCache.keys.first);
     }
     _searchCache[key] = _CachedSearchEntry(
       page: YtMusicSearchPage(
         tracks: page.tracks,
+        collections: page.collections,
         continuationToken: page.continuationToken,
         isPartial: false,
       ),
       expiresAt: DateTime.now().add(const Duration(minutes: 5)),
     );
+  }
+
+  static List<YtMusicCollectionItem> _appendUniqueCollections(
+    List<YtMusicCollectionItem> base,
+    List<YtMusicCollectionItem> extra,
+  ) {
+    final seen = <String>{};
+    final out = <YtMusicCollectionItem>[];
+    for (final c in base) {
+      if (seen.add(c.browseId)) out.add(c);
+    }
+    for (final c in extra) {
+      if (seen.add(c.browseId)) out.add(c);
+    }
+    return out;
   }
 
   static List<VyroAudioTrack> _appendUniqueTracks(
@@ -337,22 +491,35 @@ class YtMusicService {
         return await _postSearchPage(query: trimmed);
       }
 
-      final params = filter == YtMusicSearchFilter.videos
-          ? _videosSearchParams
-          : _songsSearchParams;
-      final page1 = await _postSearchPage(query: trimmed, params: params);
-      if (page1.tracks.isEmpty) {
+      final params = switch (filter) {
+        YtMusicSearchFilter.videos => _videosSearchParams,
+        YtMusicSearchFilter.albums => _albumsSearchParams,
+        YtMusicSearchFilter.artists => _artistsSearchParams,
+        YtMusicSearchFilter.playlists => _playlistsSearchParams,
+        _ => _songsSearchParams,
+      };
+      final page1 = await _postSearchPage(
+        query: trimmed,
+        params: params,
+        expectedCollectionType: switch (filter) {
+          YtMusicSearchFilter.albums => YtMusicCollectionType.album,
+          YtMusicSearchFilter.artists => YtMusicCollectionType.artist,
+          YtMusicSearchFilter.playlists => YtMusicCollectionType.playlist,
+          _ => null,
+        },
+      );
+      if (page1.isEmpty) {
         return await _postSearchPage(query: trimmed);
       }
 
-      // Auto-fetch page 2 immediately if page 1 has continuation so users get ~40 items upfront
-      if (page1.continuationToken != null) {
+      if (page1.continuationToken != null && !filter.isCollectionFilter) {
         final page2 = await _postSearchPage(
           continuationToken: page1.continuationToken,
         );
         final merged = _mergeUniqueTracks([page1.tracks, page2.tracks]);
         return YtMusicSearchPage(
           tracks: merged,
+          collections: _appendUniqueCollections(page1.collections, page2.collections),
           continuationToken: page2.continuationToken ?? page1.continuationToken,
         );
       }
@@ -378,6 +545,7 @@ class YtMusicService {
     String? query,
     String? params,
     String? continuationToken,
+    YtMusicCollectionType? expectedCollectionType,
   }) async {
     final payload = <String, dynamic>{
       'context': _clientContext,
@@ -398,12 +566,144 @@ class YtMusicService {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       return const YtMusicSearchPage();
     }
+    YtMusicSearchPage parsed;
     if (response.body.length > 24576) {
-      return compute(_parseSearchPageIsolate, response.body);
+      parsed = await compute(_parseSearchPageIsolate, response.body);
+    } else {
+      final json = jsonDecode(response.body);
+      if (json is! Map<String, dynamic>) return const YtMusicSearchPage();
+      parsed = parseSearchPageResponse(json);
     }
-    final json = jsonDecode(response.body);
-    if (json is! Map<String, dynamic>) return const YtMusicSearchPage();
-    return parseSearchPageResponse(json);
+    if (expectedCollectionType != null && parsed.collections.isNotEmpty) {
+      return YtMusicSearchPage(
+        tracks: parsed.tracks,
+        collections: parsed.collections
+            .map(
+              (c) => YtMusicCollectionItem(
+                browseId: c.browseId,
+                title: c.title,
+                subtitle: c.subtitle,
+                thumbnailUrl: c.thumbnailUrl,
+                type: expectedCollectionType,
+              ),
+            )
+            .toList(),
+        continuationToken: parsed.continuationToken,
+        isPartial: parsed.isPartial,
+      );
+    }
+    return parsed;
+  }
+
+  /// Fetches Metrolist-style discovery shelves (Trending, New Albums, Charts,
+  /// Popular Community Playlists) from YouTube Music `FEmusic_explore` + `FEmusic_home`.
+  Future<List<YtMusicShelf>> fetchDiscoveryFeed({bool forceRefresh = false}) async {
+    final cached = _feedCache;
+    if (!forceRefresh &&
+        cached != null &&
+        DateTime.now().isBefore(cached.expiresAt)) {
+      return cached.shelves;
+    }
+    try {
+      final results = await Future.wait([
+        _postBrowseShelves('FEmusic_explore'),
+        _postBrowseShelves('FEmusic_home'),
+      ]);
+      final seenTitles = <String>{};
+      final combined = <YtMusicShelf>[];
+      for (final group in results) {
+        for (final shelf in group) {
+          if (shelf.isEmpty) continue;
+          final key = shelf.title.toLowerCase();
+          if (seenTitles.add(key)) {
+            combined.add(shelf);
+          }
+        }
+      }
+      if (combined.isNotEmpty) {
+        _feedCache = _CachedFeedEntry(
+          shelves: combined,
+          expiresAt: DateTime.now().add(const Duration(minutes: 10)),
+        );
+      }
+      return combined;
+    } catch (_) {
+      return _feedCache?.shelves ?? const [];
+    }
+  }
+
+  Future<List<YtMusicShelf>> _postBrowseShelves(String browseId) async {
+    try {
+      final response = await _client
+          .post(
+            Uri.parse('$_baseUrl/browse?prettyPrint=false'),
+            headers: _headers,
+            body: jsonEncode({
+              'context': _clientContext,
+              'browseId': browseId,
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return const [];
+      }
+      if (response.body.length > 24576) {
+        return await compute(_parseBrowseShelvesIsolate, response.body);
+      }
+      final json = jsonDecode(response.body);
+      if (json is! Map<String, dynamic>) return const [];
+      return parseBrowseShelvesResponse(json);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Fetches full detail for an Album (`MPREb_...`), Artist (`UC...`), or Playlist (`VL...`).
+  Future<YtMusicCollectionDetail?> fetchCollectionDetail(String rawBrowseId) async {
+    var browseId = rawBrowseId.trim();
+    if (browseId.isEmpty) return null;
+    if (browseId.startsWith('PL') && !browseId.startsWith('VL')) {
+      browseId = 'VL$browseId';
+    }
+    final cached = _detailCache[browseId];
+    if (cached != null) return cached;
+
+    try {
+      final response = await _client
+          .post(
+            Uri.parse('$_baseUrl/browse?prettyPrint=false'),
+            headers: _headers,
+            body: jsonEncode({
+              'context': _clientContext,
+              'browseId': browseId,
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return null;
+      }
+      YtMusicCollectionDetail? detail;
+      if (response.body.length > 24576) {
+        detail = await compute(
+          _parseCollectionDetailIsolate,
+          {'browseId': browseId, 'body': response.body},
+        );
+      } else {
+        final json = jsonDecode(response.body);
+        if (json is Map<String, dynamic>) {
+          detail = parseCollectionDetailResponse(browseId, json);
+        }
+      }
+      if (detail != null) {
+        if (_detailCache.length >= 25) {
+          _detailCache.remove(_detailCache.keys.first);
+        }
+        _detailCache[browseId] = detail;
+      }
+      return detail;
+    } catch (_) {
+      return null;
+    }
   }
 
   static List<VyroAudioTrack> _mergeUniqueTracks(
@@ -459,21 +759,30 @@ class YtMusicService {
     }
   }
 
-  /// Parses both tracks and continuation token out of Innertube `/search` JSON
-  /// in a single tree traversal.
+  /// Parses both tracks, collections, and continuation token out of Innertube
+  /// `/search` JSON in a single tree traversal.
   static YtMusicSearchPage parseSearchPageResponse(Map<String, dynamic> root) {
     final renderers = <Map<String, dynamic>>[];
     final contHolders = <Map<String, dynamic>>[];
     _collectSearchNodes(root, renderers, contHolders);
 
-    final seen = <String>{};
+    final seenVids = <String>{};
+    final seenBrowse = <String>{};
     final tracks = <VyroAudioTrack>[];
+    final collections = <YtMusicCollectionItem>[];
     for (final r in renderers) {
       final track = _parseResponsiveListItem(r);
-      if (track == null) continue;
-      final vid = track.effectiveVideoId;
-      if (vid == null || !seen.add(vid)) continue;
-      tracks.add(track);
+      if (track != null) {
+        final vid = track.effectiveVideoId;
+        if (vid != null && seenVids.add(vid)) {
+          tracks.add(track);
+        }
+        continue;
+      }
+      final col = _parseResponsiveCollectionItem(r);
+      if (col != null && seenBrowse.add(col.browseId)) {
+        collections.add(col);
+      }
     }
 
     String? token;
@@ -484,7 +793,226 @@ class YtMusicService {
         break;
       }
     }
-    return YtMusicSearchPage(tracks: tracks, continuationToken: token);
+    return YtMusicSearchPage(
+      tracks: tracks,
+      collections: collections,
+      continuationToken: token,
+    );
+  }
+
+  /// Parses `musicCarouselShelfRenderer` & `musicShelfRenderer` discovery shelves
+  /// from `FEmusic_explore` or `FEmusic_home`.
+  static List<YtMusicShelf> parseBrowseShelvesResponse(Map<String, dynamic> root) {
+    final carousels = <Map<String, dynamic>>[];
+    _collectMapsByKey(root, 'musicCarouselShelfRenderer', carousels);
+
+    final shelves = <YtMusicShelf>[];
+    for (final c in carousels) {
+      final headerTitle = _extractRunsTextFromRunsHolder(
+        _readMap(c, ['header', 'musicCarouselShelfBasicHeaderRenderer', 'title']),
+      );
+      if (headerTitle.isEmpty) continue;
+      final contents = c['contents'];
+      if (contents is! List) continue;
+
+      final tracks = <VyroAudioTrack>[];
+      final collections = <YtMusicCollectionItem>[];
+      final seenVids = <String>{};
+      final seenCols = <String>{};
+
+      for (final entry in contents) {
+        if (entry is! Map<String, dynamic>) continue;
+        final twoRow = entry['musicTwoRowItemRenderer'];
+        if (twoRow is Map<String, dynamic>) {
+          final parsed = _parseTwoRowItem(twoRow);
+          if (parsed.track != null) {
+            final vid = parsed.track!.effectiveVideoId;
+            if (vid != null && seenVids.add(vid)) {
+              tracks.add(parsed.track!);
+            }
+          } else if (parsed.collection != null) {
+            if (seenCols.add(parsed.collection!.browseId)) {
+              collections.add(parsed.collection!);
+            }
+          }
+          continue;
+        }
+        final resp = entry['musicResponsiveListItemRenderer'];
+        if (resp is Map<String, dynamic>) {
+          final track = _parseResponsiveListItem(resp);
+          if (track != null) {
+            final vid = track.effectiveVideoId;
+            if (vid != null && seenVids.add(vid)) {
+              tracks.add(track);
+            }
+          } else {
+            final col = _parseResponsiveCollectionItem(resp);
+            if (col != null && seenCols.add(col.browseId)) {
+              collections.add(col);
+            }
+          }
+        }
+      }
+
+      if (tracks.isNotEmpty || collections.isNotEmpty) {
+        shelves.add(
+          YtMusicShelf(
+            title: headerTitle,
+            tracks: tracks,
+            collections: collections,
+          ),
+        );
+      }
+    }
+    return shelves;
+  }
+
+  /// Parses an Album (`MPREb_...`), Artist (`UC...`), or Playlist (`VL...`) page.
+  static YtMusicCollectionDetail? parseCollectionDetailResponse(
+    String browseId,
+    Map<String, dynamic> root,
+  ) {
+    final type = _inferCollectionType(browseId);
+
+    // 1. Header parsing (responsive header for album/playlist, immersive for artist)
+    final immersiveHdr = _readMap(root, ['header', 'musicImmersiveHeaderRenderer']) ??
+        _readMap(root, ['header', 'musicVisualHeaderRenderer']);
+    final respHeaders = <Map<String, dynamic>>[];
+    _collectMapsByKey(root, 'musicResponsiveHeaderRenderer', respHeaders);
+    final respHdr = respHeaders.isNotEmpty ? respHeaders.first : null;
+    final detailHdr = _readMap(root, ['header', 'musicDetailHeaderRenderer']);
+
+    String title = '';
+    String subtitle = '';
+    String? artistName;
+    String? artistBrowseId;
+    String? thumbUrl;
+
+    if (immersiveHdr != null) {
+      title = _extractRunsTextFromRunsHolder(immersiveHdr['title']);
+      subtitle = _extractRunsTextFromRunsHolder(immersiveHdr['subscriptionButton']?['subscribeButtonRenderer']?['subscriberCountText']) ;
+      if (subtitle.isEmpty) {
+        subtitle = _extractRunsTextFromRunsHolder(immersiveHdr['monthlyListenerCount']);
+      }
+      thumbUrl = _extractBestThumbnail(
+        _readMap(immersiveHdr, ['thumbnail', 'musicThumbnailRenderer', 'thumbnail']),
+      );
+    } else if (respHdr != null) {
+      title = _extractRunsTextFromRunsHolder(respHdr['title']);
+      subtitle = _extractRunsTextFromRunsHolder(respHdr['subtitle']);
+      final strapRuns = _extractRunsRawList(respHdr['straplineTextOne']);
+      if (strapRuns != null && strapRuns.isNotEmpty) {
+        artistName = _extractRunsTextFromRunsHolder(respHdr['straplineTextOne']);
+        artistBrowseId = _readString(
+          strapRuns.first,
+          ['navigationEndpoint', 'browseEndpoint', 'browseId'],
+        );
+      }
+      thumbUrl = _extractBestThumbnail(
+        _readMap(respHdr, ['thumbnail', 'musicThumbnailRenderer', 'thumbnail']),
+      );
+    } else if (detailHdr != null) {
+      title = _extractRunsTextFromRunsHolder(detailHdr['title']);
+      subtitle = _extractRunsTextFromRunsHolder(detailHdr['subtitle']);
+      thumbUrl = _extractBestThumbnail(
+        _readMap(detailHdr, ['thumbnail', 'musicThumbnailRenderer', 'thumbnail']),
+      );
+    }
+
+    if (title.isEmpty) return null;
+
+    // 2. Collect main track list (from secondaryContents or artist top shelf)
+    final tracks = <VyroAudioTrack>[];
+    final seenVids = <String>{};
+    final shelfNodes = <Map<String, dynamic>>[];
+    _collectMapsByKey(root, 'musicShelfRenderer', shelfNodes);
+    _collectMapsByKey(root, 'musicPlaylistShelfRenderer', shelfNodes);
+
+    for (final shelf in shelfNodes) {
+      final contents = shelf['contents'];
+      if (contents is! List) continue;
+      for (final entry in contents) {
+        if (entry is! Map<String, dynamic>) continue;
+        final r = entry['musicResponsiveListItemRenderer'];
+        if (r is! Map<String, dynamic>) continue;
+        final parsedTrack = _parseResponsiveListItem(
+          r,
+          fallbackArtist: artistName,
+          fallbackAlbum: type == YtMusicCollectionType.album ? title : null,
+          fallbackThumb: thumbUrl,
+        );
+        if (parsedTrack == null) continue;
+        final vid = parsedTrack.effectiveVideoId;
+        if (vid != null && seenVids.add(vid)) {
+          tracks.add(parsedTrack);
+        }
+      }
+      if (tracks.isNotEmpty && type != YtMusicCollectionType.artist) break;
+    }
+
+    // 3. Collect artist/related carousels
+    final carousels = parseBrowseShelvesResponse(root);
+    final albums = <YtMusicCollectionItem>[];
+    final singles = <YtMusicCollectionItem>[];
+    final related = <YtMusicCollectionItem>[];
+    for (final shelf in carousels) {
+      final lower = shelf.title.toLowerCase();
+      if (lower.contains('single') || lower.contains('ep')) {
+        singles.addAll(shelf.collections);
+      } else if (lower.contains('álbum') || lower.contains('album')) {
+        albums.addAll(shelf.collections);
+      } else {
+        related.addAll(shelf.collections);
+      }
+    }
+
+    String? playlistUrl;
+    final playlistId = _readString(
+      respHdr ?? const {},
+      ['buttons', '0', 'musicPlayButtonRenderer', 'playNavigationEndpoint', 'watchPlaylistEndpoint', 'playlistId'],
+    );
+    if (browseId.startsWith('VL')) {
+      playlistUrl = 'https://music.youtube.com/playlist?list=${browseId.substring(2)}';
+    } else if (browseId.startsWith('MPREb_') || browseId.startsWith('OLAK5uy_')) {
+      final pid = playlistId ?? browseId;
+      playlistUrl = pid.startsWith('OLAK5uy_') || pid.startsWith('PL')
+          ? 'https://music.youtube.com/playlist?list=$pid'
+          : null;
+    }
+    if (playlistUrl == null) {
+      final watchPls = <Map<String, dynamic>>[];
+      _collectMapsByKey(root, 'watchPlaylistEndpoint', watchPls);
+      for (final wp in watchPls) {
+        final pid = (wp['playlistId'] as String?)?.trim();
+        if (pid != null && pid.isNotEmpty) {
+          playlistUrl = 'https://music.youtube.com/playlist?list=$pid';
+          break;
+        }
+      }
+    }
+
+    return YtMusicCollectionDetail(
+      browseId: browseId,
+      title: title,
+      subtitle: subtitle,
+      artistName: artistName,
+      artistBrowseId: artistBrowseId,
+      thumbnailUrl: thumbUrl,
+      type: type,
+      tracks: tracks,
+      albums: albums,
+      singles: singles,
+      related: related,
+      playlistUrl: playlistUrl,
+    );
+  }
+
+  static YtMusicCollectionType _inferCollectionType(String browseId) {
+    if (browseId.startsWith('UC')) return YtMusicCollectionType.artist;
+    if (browseId.startsWith('MPREb_') || browseId.startsWith('OLAK5uy_')) {
+      return YtMusicCollectionType.album;
+    }
+    return YtMusicCollectionType.playlist;
   }
 
   static void _collectSearchNodes(
@@ -553,7 +1081,12 @@ class YtMusicService {
     return tracks;
   }
 
-  static VyroAudioTrack? _parseResponsiveListItem(Map<String, dynamic> r) {
+  static VyroAudioTrack? _parseResponsiveListItem(
+    Map<String, dynamic> r, {
+    String? fallbackArtist,
+    String? fallbackAlbum,
+    String? fallbackThumb,
+  }) {
     String? videoId = _readString(r, ['playlistItemData', 'videoId']);
     videoId ??= _readString(
       r,
@@ -619,19 +1152,113 @@ class YtMusicService {
     }
 
     final thumbUrl = _extractBestThumbnail(
-      _readMap(r, ['thumbnail', 'musicThumbnailRenderer', 'thumbnail']),
-    );
+          _readMap(r, ['thumbnail', 'musicThumbnailRenderer', 'thumbnail']),
+        ) ??
+        fallbackThumb;
 
     return VyroAudioTrack(
       path: 'ytm://$videoId',
       videoId: videoId,
       title: title,
-      artist: artist,
-      album: album,
+      artist: artist ?? fallbackArtist,
+      album: album ?? fallbackAlbum,
       durationMs: durationMs,
       thumbnailUrl: thumbUrl,
       isOnlineTrack: true,
     );
+  }
+
+  static YtMusicCollectionItem? _parseResponsiveCollectionItem(
+    Map<String, dynamic> r,
+  ) {
+    final browseId = _readString(
+          r,
+          ['navigationEndpoint', 'browseEndpoint', 'browseId'],
+        ) ??
+        _readString(
+          r,
+          ['overlay', 'musicItemThumbnailOverlayRenderer', 'content', 'musicPlayButtonRenderer', 'playNavigationEndpoint', 'watchPlaylistEndpoint', 'playlistId'],
+        );
+    if (browseId == null || browseId.isEmpty) return null;
+
+    final flexCols = r['flexColumns'];
+    String title = '';
+    String subtitle = '';
+    if (flexCols is List && flexCols.isNotEmpty) {
+      final col0 = flexCols[0];
+      title = _extractRunsText(
+        col0 is Map ? col0['musicResponsiveListItemFlexColumnRenderer'] : null,
+      );
+      if (flexCols.length > 1) {
+        final col1 = flexCols[1];
+        subtitle = _extractRunsText(
+          col1 is Map ? col1['musicResponsiveListItemFlexColumnRenderer'] : null,
+        );
+      }
+    }
+    if (title.isEmpty) return null;
+
+    final thumbUrl = _extractBestThumbnail(
+      _readMap(r, ['thumbnail', 'musicThumbnailRenderer', 'thumbnail']),
+    );
+    return YtMusicCollectionItem(
+      browseId: browseId,
+      title: title,
+      subtitle: subtitle,
+      thumbnailUrl: thumbUrl,
+      type: _inferCollectionType(browseId),
+    );
+  }
+
+  static ({VyroAudioTrack? track, YtMusicCollectionItem? collection})
+      _parseTwoRowItem(Map<String, dynamic> r) {
+    final title = _extractRunsTextFromRunsHolder(r['title']);
+    if (title.isEmpty) return (track: null, collection: null);
+    final subtitle = _extractRunsTextFromRunsHolder(r['subtitle']);
+    final thumbUrl = _extractBestThumbnail(
+      _readMap(r, ['thumbnailRenderer', 'musicThumbnailRenderer', 'thumbnail']),
+    );
+
+    final videoId = _readString(
+      r,
+      ['navigationEndpoint', 'watchEndpoint', 'videoId'],
+    );
+    if (videoId != null && videoId.isNotEmpty) {
+      final artistPart = subtitle
+          .split('•')
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty && !_isCategoryLabel(e))
+          .firstOrNull;
+      return (
+        track: VyroAudioTrack(
+          path: 'ytm://$videoId',
+          videoId: videoId,
+          title: title,
+          artist: artistPart ?? subtitle,
+          thumbnailUrl: thumbUrl,
+          isOnlineTrack: true,
+        ),
+        collection: null,
+      );
+    }
+
+    final browseId = _readString(
+      r,
+      ['navigationEndpoint', 'browseEndpoint', 'browseId'],
+    );
+    if (browseId != null && browseId.isNotEmpty) {
+      return (
+        track: null,
+        collection: YtMusicCollectionItem(
+          browseId: browseId,
+          title: title,
+          subtitle: subtitle,
+          thumbnailUrl: thumbUrl,
+          type: _inferCollectionType(browseId),
+        ),
+      );
+    }
+    return (track: null, collection: null);
   }
 
   static VyroAudioTrack? _parsePlaylistPanelVideo(Map<String, dynamic> r) {

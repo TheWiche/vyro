@@ -3,8 +3,8 @@ import '../../core/theme/vyro_colors.dart';
 import '../../core/theme/vyro_dimensions.dart';
 import '../../core/theme/vyro_typography.dart';
 
-/// Primary 4-section navigation bar per VYRO Master Guidelines:
-/// Inicio · Descargas · Música · Biblioteca
+/// Primary 4-section non-redundant navigation bar:
+/// Inicio (Downloader + Shazam) · Música (Metrolist Hub) · Descargas (Cola activa) · Biblioteca (Offline)
 class VyroBottomNavigation extends StatelessWidget {
   final int currentIndex;
   final int activeDownloadsCount;
@@ -38,6 +38,11 @@ class VyroBottomNavigation extends StatelessWidget {
             selectedIcon: Icon(Icons.home_rounded),
             label: 'Inicio',
           ),
+          const NavigationDestination(
+            icon: Icon(Icons.music_note_outlined),
+            selectedIcon: Icon(Icons.music_note_rounded),
+            label: 'Música',
+          ),
           NavigationDestination(
             icon: Badge(
               isLabelVisible: activeDownloadsCount > 0,
@@ -68,11 +73,6 @@ class VyroBottomNavigation extends StatelessWidget {
               child: const Icon(Icons.download_rounded),
             ),
             label: 'Descargas',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.music_note_outlined),
-            selectedIcon: Icon(Icons.music_note_rounded),
-            label: 'Música',
           ),
           const NavigationDestination(
             icon: Icon(Icons.folder_outlined),

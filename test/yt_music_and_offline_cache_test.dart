@@ -809,6 +809,113 @@ void main() {
 
       await cubit.close();
     });
+
+    test(
+        'Parses Metrolist discovery feed, album detail & supports playlists + queue reorder',
+        () async {
+      final browseJson = <String, dynamic>{
+        'contents': {
+          'singleColumnBrowseResultsRenderer': {
+            'tabs': [
+              {
+                'tabRenderer': {
+                  'content': {
+                    'sectionListRenderer': {
+                      'contents': [
+                        {
+                          'musicCarouselShelfRenderer': {
+                            'header': {
+                              'musicCarouselShelfBasicHeaderRenderer': {
+                                'title': {
+                                  'runs': [
+                                    {'text': 'Álbumes y singles nuevos'},
+                                  ],
+                                },
+                              },
+                            },
+                            'contents': [
+                              {
+                                'musicTwoRowItemRenderer': {
+                                  'title': {
+                                    'runs': [
+                                      {'text': 'BORONDO'},
+                                    ],
+                                  },
+                                  'subtitle': {
+                                    'runs': [
+                                      {'text': 'Álbum • Beéle'},
+                                    ],
+                                  },
+                                  'navigationEndpoint': {
+                                    'browseEndpoint': {
+                                      'browseId': 'MPREb_4Ji4p0vuNgz',
+                                    },
+                                  },
+                                },
+                              },
+                            ],
+                          },
+                        },
+                      ],
+                    },
+                  },
+                },
+              },
+            ],
+          },
+        },
+      };
+
+      final shelves = YtMusicService.parseBrowseShelvesResponse(browseJson);
+      expect(shelves.length, 1);
+      expect(shelves.first.title, 'Álbumes y singles nuevos');
+      expect(shelves.first.collections.first.browseId, 'MPREb_4Ji4p0vuNgz');
+      expect(
+        shelves.first.collections.first.type,
+        YtMusicCollectionType.album,
+      );
+
+      final fakeService = _TestStreamAudioPlayerService();
+      final cubit = MusicPlayerCubit(playerService: fakeService);
+      const t1 = VyroAudioTrack(
+        path: 'ytm://a1',
+        videoId: 'a1',
+        title: 'Track A',
+        isOnlineTrack: true,
+      );
+      const t2 = VyroAudioTrack(
+        path: 'ytm://b2',
+        videoId: 'b2',
+        title: 'Track B',
+        isOnlineTrack: true,
+      );
+      const t3 = VyroAudioTrack(
+        path: 'ytm://c3',
+        videoId: 'c3',
+        title: 'Track C',
+        isOnlineTrack: true,
+      );
+
+      final pl = await cubit.createLocalPlaylist('Gym Hits', initialTracks: [t1]);
+      await cubit.addTrackToLocalPlaylist(pl.id, t2);
+      expect(cubit.state.localPlaylists.first.tracks.length, 2);
+      await cubit.renameLocalPlaylist(pl.id, 'Cardio Mix');
+      expect(cubit.state.localPlaylists.first.name, 'Cardio Mix');
+
+      await cubit.playTrack(t2, queue: [t1, t2, t3]);
+      expect(cubit.state.currentIndex, 1);
+      await cubit.reorderQueue(1, 0); // move Track B (current) to top!
+      expect(cubit.state.queue.map((t) => t.videoId), ['b2', 'a1', 'c3']);
+      expect(cubit.state.currentIndex, 0);
+      expect(cubit.state.currentTrack?.videoId, 'b2');
+
+      await cubit.removeTrackFromLocalPlaylist(pl.id, 0);
+      expect(cubit.state.localPlaylists.first.tracks.length, 1);
+      await cubit.deleteLocalPlaylist(pl.id);
+      expect(cubit.state.localPlaylists, isEmpty);
+
+      await cubit.close();
+    });
   });
 }
 

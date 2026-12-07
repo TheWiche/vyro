@@ -389,12 +389,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Header & unclipped pills
+      // Header & unclipped non-redundant pills
       expect(find.text('Música'), findsOneWidget);
-      expect(find.text('Explorar'), findsOneWidget);
-      expect(find.text('Sin conexión (1)'), findsOneWidget);
+      expect(find.text('Descubrir'), findsOneWidget);
       expect(find.text('Favoritos'), findsOneWidget);
-      expect(find.text('Recientes'), findsOneWidget);
+      expect(find.text('Playlists'), findsOneWidget);
 
       // Open standalone VyroNowPlayingScreen via header Reproductor chip
       expect(find.text('Reproductor'), findsOneWidget);
@@ -482,7 +481,10 @@ void main() {
           child: MaterialApp(
             theme: VyroTheme.buildDark(),
             home: Scaffold(
-              body: DownloadsTab(onPlayAudioInPlayer: () {}),
+              body: DownloadsTab(
+                onPlayAudioInPlayer: () {},
+                onGoToLibrary: () {},
+              ),
             ),
           ),
         ),
@@ -490,9 +492,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Descargas'), findsOneWidget);
-      await tester.tap(find.text('Completadas (1)'));
-      await tester.pumpAndSettle();
-      expect(find.text('Cancion Favorita'), findsOneWidget);
+      expect(find.text('En proceso'), findsOneWidget);
+      expect(find.text('Fallidas'), findsOneWidget);
+      expect(find.text('1 descarga(s) lista(s) en Biblioteca'), findsOneWidget);
 
       await tester.pumpWidget(
         MultiBlocProvider(
@@ -515,9 +517,14 @@ void main() {
       expect(find.text('Cancion Favorita'), findsOneWidget);
       expect(find.text('Efecto Cached Stream'), findsNothing);
       expect(find.text('Archivo Vacio 0B'), findsNothing);
+
+      // Cached YT Music streams live exclusively inside LibraryTab -> Caché
+      await tester.tap(find.text('Caché'));
+      await tester.pumpAndSettle();
+      expect(find.text('Efecto Cached Stream'), findsOneWidget);
     });
 
-    testWidgets('MusicTab renders and scrolls 500 tracks smoothly',
+    testWidgets('LibraryTab renders and scrolls 500 tracks smoothly',
         (tester) async {
       final tracks = List<VyroAudioTrack>.generate(
         500,
@@ -525,6 +532,7 @@ void main() {
           path: '/storage/Music/track_$i.mp3',
           title: 'Track $i',
           artist: 'Artist ${i % 10}',
+          sizeBytes: 3200000,
           durationMs: 180000 + (i * 500),
           modifiedMs: 1000000 - i,
         ),
@@ -550,18 +558,13 @@ void main() {
           child: MaterialApp(
             theme: VyroTheme.buildDark(),
             home: Scaffold(
-              body: MusicTab(
-                onGoToDownloads: () {},
-                onListenMusic: () {},
-              ),
+              body: LibraryTab(onPlayAudioInPlayer: () {}),
             ),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Sin conexión (500)'));
-      await tester.pumpAndSettle();
       expect(find.text('Track 0'), findsOneWidget);
 
       await tester.fling(find.byType(ListView).last, const Offset(0, -1800), 3000);

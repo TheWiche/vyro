@@ -161,3 +161,82 @@ class VyroAudioTrack extends Equatable {
         isCachedOffline,
       ];
 }
+
+class VyroLocalPlaylist extends Equatable {
+  final String id;
+  final String name;
+  final int createdAtMs;
+  final List<VyroAudioTrack> tracks;
+
+  const VyroLocalPlaylist({
+    required this.id,
+    required this.name,
+    this.createdAtMs = 0,
+    this.tracks = const [],
+  });
+
+  String? get coverUrl {
+    for (final t in tracks) {
+      if (t.thumbnailUrl != null && t.thumbnailUrl!.isNotEmpty) {
+        return t.thumbnailUrl;
+      }
+    }
+    return null;
+  }
+
+  String? get coverFilePath {
+    for (final t in tracks) {
+      if (t.artworkPath != null && t.artworkPath!.isNotEmpty) {
+        return t.artworkPath;
+      }
+    }
+    return null;
+  }
+
+  VyroLocalPlaylist copyWith({
+    String? id,
+    String? name,
+    int? createdAtMs,
+    List<VyroAudioTrack>? tracks,
+  }) {
+    return VyroLocalPlaylist(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      createdAtMs: createdAtMs ?? this.createdAtMs,
+      tracks: tracks ?? this.tracks,
+    );
+  }
+
+  Map<String, dynamic> toJsonMap() => {
+        'id': id,
+        'name': name,
+        'createdAtMs': createdAtMs,
+        'tracks': tracks.map((t) => t.toJsonMap()).toList(),
+      };
+
+  factory VyroLocalPlaylist.fromJsonMap(Map<String, dynamic> map) {
+    final rawTracks = map['tracks'];
+    final parsedTracks = <VyroAudioTrack>[];
+    if (rawTracks is List) {
+      for (final item in rawTracks) {
+        if (item is Map) {
+          final track = VyroAudioTrack.fromJsonMap(
+            Map<String, dynamic>.from(item),
+          );
+          if (track.path.isNotEmpty) {
+            parsedTracks.add(track);
+          }
+        }
+      }
+    }
+    return VyroLocalPlaylist(
+      id: (map['id'] as String? ?? '').trim(),
+      name: (map['name'] as String? ?? 'Mi playlist').trim(),
+      createdAtMs: (map['createdAtMs'] as num?)?.toInt() ?? 0,
+      tracks: parsedTracks,
+    );
+  }
+
+  @override
+  List<Object?> get props => [id, name, createdAtMs, tracks];
+}

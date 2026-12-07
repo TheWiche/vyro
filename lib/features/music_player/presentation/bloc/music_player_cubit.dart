@@ -106,6 +106,11 @@ class MusicPlayerCubit extends Cubit<MusicPlayerState> {
         _ytMusicService = ytMusicService ?? YtMusicService(),
         super(
           MusicPlayerState(
+            localPlaylists: SettingsService.instance
+                .getLocalPlaylists()
+                .map(VyroLocalPlaylist.fromJsonMap)
+                .where((p) => p.id.isNotEmpty)
+                .toList(),
             favoritePaths: SettingsService.instance.getFavoriteTrackPaths().toSet(),
             recentPaths: SettingsService.instance.getRecentTrackPaths(),
             cacheLimitMb: SettingsService.instance.getMusicCacheLimitMb(),
@@ -415,6 +420,7 @@ class MusicPlayerCubit extends Cubit<MusicPlayerState> {
         state.copyWith(
           exploreQuery: '',
           exploreTracks: const [],
+          exploreCollections: const [],
           exploreFilter: activeFilter,
           clearExploreContinuation: true,
           isSearchingOnline: false,
@@ -431,6 +437,7 @@ class MusicPlayerCubit extends Cubit<MusicPlayerState> {
         exploreFilter: activeFilter,
         activeCategoryId: categoryId ?? state.activeCategoryId,
         exploreTracks: const [],
+        exploreCollections: const [],
         clearExploreContinuation: true,
         isSearchingOnline: true,
         isLoadingMoreOnline: false,
@@ -461,6 +468,7 @@ class MusicPlayerCubit extends Cubit<MusicPlayerState> {
         emit(
           state.copyWith(
             exploreTracks: hydrated,
+            exploreCollections: page.collections,
             exploreContinuationToken: page.continuationToken,
             clearExploreContinuation: page.continuationToken == null,
             isSearchingOnline: false,
@@ -569,6 +577,12 @@ class MusicPlayerCubit extends Cubit<MusicPlayerState> {
       emit(
         state.copyWith(
           exploreTracks: [...state.exploreTracks, ...additions],
+          exploreCollections: [
+            ...state.exploreCollections,
+            ...page.collections.where(
+              (c) => !state.exploreCollections.any((e) => e.browseId == c.browseId),
+            ),
+          ],
           exploreContinuationToken: page.continuationToken,
           clearExploreContinuation: page.continuationToken == null,
           isLoadingMoreOnline: false,
@@ -692,6 +706,167 @@ class MusicPlayerCubit extends Cubit<MusicPlayerState> {
     final newCurrent =
         index < state.currentIndex ? state.currentIndex - 1 : state.currentIndex;
     emit(state.copyWith(queue: nextQueue, currentIndex: newCurrent));
+  }
+
+  Future<void> reorderQueue(int oldIndex, int newIndex) async {
+    final len = state.queue.length;
+    if (oldIndex < 0 || oldIndex >= len || newIndex < 0 || newIndex >= len) {
+      return;
+    }
+    if (oldIndex == newIndex) return;
+
+    final nextQueue = List<VyroAudioTrack>.from(state.queue);
+    final moved = nextQueue.removeAt(oldIndex);
+    nextQueue.insert(newIndex, moved);
+
+    var nextCurrent = state.currentIndex;
+    if (nextCurrent == oldIndex) {
+      nextCurrent = newIndex;
+    } else if (oldIndex < nextCurrent && newIndex >= nextCurrent) {
+      nextCurrent -= 1;
+    } else if (oldIndex > nextCurrent && newIndex <= nextCurrent) {
+      nextCurrent += 1;
+    }
+    emit(state.copyWith(queue: nextQueue, currentIndex: nextCurrent));
+    if (nextCurrent >= 0) {
+      _scheduleNextTrackPrefetch(nextCurrent);
+    }
+  }
+
+  // ─── Metrolist Discovery Feed & Collections (Albums/Artists/Playlists) ─────
+
+  Future<void> loadDiscoveryFeed({bool forceRefresh = false}) async {
+    if (state.isLoadingDiscoveryFeed) return;
+    if (!forceRefresh && state.discoveryShelves.isNotEmpty) return;
+
+    emit(state.copyWith(isLoadingDiscoveryFeed: true));
+    try {
+      final rawShelves = await _ytMusicService.fetchDiscoveryFeed(
+        forceRefresh: forceRefresh,
+      );
+      if (isClosed) return;
+      final hydratedShelves = rawShelves
+          .map(
+            (s) => YtMusicShelf(
+              title: s.title,
+              tracks: s.tracks
+                  .map(
+                    (t) => t.copyWith(
+                      isCachedOffline:
+                          _cachedVideoIdsSet.contains(t.effectiveVideoId),
+                    ),
+                  )
+                  .toList(),
+              collections: s.collections,
+            ),
+          )
+          .toList();
+      emit(
+        state.copyWith(
+          discoveryShelves: hydratedShelves,
+          isLoadingDiscoveryFeed: false,
+        ),
+      );
+    } catch (_) {
+      if (!isClosed) emit(state.copyWith(isLoadingDiscoveryFeed: false));
+    }
+  }
+
+  Future<YtMusicCollectionDetail?> fetchCollectionDetail(String browseId) async {
+    final detail = await _ytMusicService.fetchCollectionDetail(browseId);
+    if (detail == null) return null;
+    final hydratedTracks = detail.tracks
+        .map(
+          (t) => t.copyWith(
+            isCachedOffline: _cachedVideoIdsSet.contains(t.effectiveVideoId),
+          ),
+        )
+        .toList();
+    return YtMusicCollectionDetail(
+      browseId: detail.browseId,
+      title: detail.title,
+      subtitle: detail.subtitle,
+      artistName: detail.artistName,
+      artistBrowseId: detail.artistBrowseId,
+      thumbnailUrl: detail.thumbnailUrl,
+      type: detail.type,
+      tracks: hydratedTracks,
+      albums: detail.albums,
+      singles: detail.singles,
+      related: detail.related,
+      playlistUrl: detail.playlistUrl,
+    );
+  }
+
+  // ─── Local Custom Playlists ────────────────────────────────────────────────
+
+  Future<VyroLocalPlaylist> createLocalPlaylist(
+    String name, {
+    List<VyroAudioTrack> initialTracks = const [],
+  }) async {
+    final trimmed = name.trim().isEmpty ? 'Mi playlist' : name.trim();
+    final playlist = VyroLocalPlaylist(
+      id: 'pl_${DateTime.now().microsecondsSinceEpoch}',
+      name: trimmed,
+      createdAtMs: DateTime.now().millisecondsSinceEpoch,
+      tracks: List<VyroAudioTrack>.unmodifiable(initialTracks),
+    );
+    final updated = [playlist, ...state.localPlaylists];
+    emit(state.copyWith(localPlaylists: updated));
+    await _persistPlaylists(updated);
+    return playlist;
+  }
+
+  Future<void> renameLocalPlaylist(String playlistId, String newName) async {
+    final trimmed = newName.trim();
+    if (trimmed.isEmpty) return;
+    final updated = state.localPlaylists
+        .map((p) => p.id == playlistId ? p.copyWith(name: trimmed) : p)
+        .toList();
+    emit(state.copyWith(localPlaylists: updated));
+    await _persistPlaylists(updated);
+  }
+
+  Future<void> deleteLocalPlaylist(String playlistId) async {
+    final updated =
+        state.localPlaylists.where((p) => p.id != playlistId).toList();
+    emit(state.copyWith(localPlaylists: updated));
+    await _persistPlaylists(updated);
+  }
+
+  Future<void> addTrackToLocalPlaylist(
+    String playlistId,
+    VyroAudioTrack track,
+  ) async {
+    final updated = state.localPlaylists.map((p) {
+      if (p.id != playlistId) return p;
+      if (p.tracks.any((t) => t.path == track.path)) return p;
+      return p.copyWith(tracks: [...p.tracks, track]);
+    }).toList();
+    emit(state.copyWith(localPlaylists: updated));
+    await _persistPlaylists(updated);
+  }
+
+  Future<void> removeTrackFromLocalPlaylist(
+    String playlistId,
+    int trackIndex,
+  ) async {
+    final updated = state.localPlaylists.map((p) {
+      if (p.id != playlistId) return p;
+      if (trackIndex < 0 || trackIndex >= p.tracks.length) return p;
+      final copy = List<VyroAudioTrack>.from(p.tracks)..removeAt(trackIndex);
+      return p.copyWith(tracks: copy);
+    }).toList();
+    emit(state.copyWith(localPlaylists: updated));
+    await _persistPlaylists(updated);
+  }
+
+  Future<void> _persistPlaylists(List<VyroLocalPlaylist> lists) async {
+    try {
+      await SettingsService.instance.saveLocalPlaylists(
+        lists.map((p) => p.toJsonMap()).toList(),
+      );
+    } catch (_) {}
   }
 
   Future<PlaybackStreamInfo> _resolveStreamInfo(String videoId) {

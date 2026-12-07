@@ -787,4 +787,30 @@ class SettingsService {
     await _prefs!.remove(AppConstants.prefCachedYtMusicTracks);
     _notifyChanged();
   }
+
+  // ─── Local Custom Playlists ────────────────────────────────────────────────
+
+  List<Map<String, dynamic>> getLocalPlaylists() {
+    final raw = _pOrNull?.getString(AppConstants.prefLocalPlaylists);
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      return decoded
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> saveLocalPlaylists(List<Map<String, dynamic>> playlists) async {
+    await initialize();
+    await _prefs!.setString(
+      AppConstants.prefLocalPlaylists,
+      jsonEncode(playlists),
+    );
+    _notifyChanged();
+  }
 }

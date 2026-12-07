@@ -28,11 +28,13 @@ import '../widgets/playlist_preview_card.dart';
 
 class HomeTab extends StatefulWidget {
   final VoidCallback onNavigateToQueue;
+  final VoidCallback? onNavigateToMusic;
   final VoidCallback? onOpenSettings;
 
   const HomeTab({
     super.key,
     required this.onNavigateToQueue,
+    this.onNavigateToMusic,
     this.onOpenSettings,
   });
 
@@ -478,6 +480,41 @@ class HomeTabState extends State<HomeTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // ── Didactic 3-Step Guide Bar (when idle) ──────────────────────
+              if (!hasPreview) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: tokens.surface,
+                    borderRadius: VyroDimensions.radiusMedium,
+                    border: Border.all(color: tokens.border),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.auto_awesome_outlined,
+                        size: 16,
+                        color: tokens.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '1. Pega enlace o escucha · 2. Elige formato · 3. Disfruta en Biblioteca',
+                          style: VyroTypography.bodySmall.copyWith(
+                            color: tokens.textSecondary,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
               // ── Card 1: Descargar contenido (VYRO 2nd mockup) ───────────────
               VyroCard(
                 padding: const EdgeInsets.all(18),
@@ -901,6 +938,61 @@ class HomeTabState extends State<HomeTab> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+              // ── Music Hub Quick Bridge ─────────────────────────────────────
+              if (!hasPreview && widget.onNavigateToMusic != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: VyroCard(
+                    onTap: widget.onNavigateToMusic,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 13,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: tokens.primary.withValues(alpha: 0.14),
+                            borderRadius: VyroDimensions.radiusSmall,
+                          ),
+                          child: Icon(
+                            Icons.headphones_rounded,
+                            color: tokens.primary,
+                            size: 19,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '¿Sin enlace? Explora Música',
+                                style: VyroTypography.label.copyWith(
+                                  color: tokens.textPrimary,
+                                ),
+                              ),
+                              Text(
+                                'Tendencias, álbumes, playlists y streaming',
+                                style: VyroTypography.bodySmall.copyWith(
+                                  color: tokens.textSecondary,
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          color: tokens.textSecondary,
                         ),
                       ],
                     ),

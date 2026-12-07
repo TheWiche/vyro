@@ -5,6 +5,10 @@ import '../../data/models/vyro_audio_track.dart';
 class MusicPlayerState extends Equatable {
   final List<VyroAudioTrack> libraryTracks;
   final List<VyroAudioTrack> exploreTracks;
+  final List<YtMusicCollectionItem> exploreCollections;
+  final List<YtMusicShelf> discoveryShelves;
+  final bool isLoadingDiscoveryFeed;
+  final List<VyroLocalPlaylist> localPlaylists;
   final List<VyroAudioTrack> queue;
   final int currentIndex;
   final bool isPlaying;
@@ -44,6 +48,10 @@ class MusicPlayerState extends Equatable {
   const MusicPlayerState({
     this.libraryTracks = const [],
     this.exploreTracks = const [],
+    this.exploreCollections = const [],
+    this.discoveryShelves = const [],
+    this.isLoadingDiscoveryFeed = false,
+    this.localPlaylists = const [],
     this.queue = const [],
     this.currentIndex = -1,
     this.isPlaying = false,
@@ -134,6 +142,10 @@ class MusicPlayerState extends Equatable {
   MusicPlayerState copyWith({
     List<VyroAudioTrack>? libraryTracks,
     List<VyroAudioTrack>? exploreTracks,
+    List<YtMusicCollectionItem>? exploreCollections,
+    List<YtMusicShelf>? discoveryShelves,
+    bool? isLoadingDiscoveryFeed,
+    List<VyroLocalPlaylist>? localPlaylists,
     List<VyroAudioTrack>? queue,
     int? currentIndex,
     bool? isPlaying,
@@ -174,6 +186,11 @@ class MusicPlayerState extends Equatable {
     return MusicPlayerState(
       libraryTracks: libraryTracks ?? this.libraryTracks,
       exploreTracks: exploreTracks ?? this.exploreTracks,
+      exploreCollections: exploreCollections ?? this.exploreCollections,
+      discoveryShelves: discoveryShelves ?? this.discoveryShelves,
+      isLoadingDiscoveryFeed:
+          isLoadingDiscoveryFeed ?? this.isLoadingDiscoveryFeed,
+      localPlaylists: localPlaylists ?? this.localPlaylists,
       queue: queue ?? this.queue,
       currentIndex: currentIndex ?? this.currentIndex,
       isPlaying: isPlaying ?? this.isPlaying,
@@ -219,6 +236,10 @@ class MusicPlayerState extends Equatable {
   List<Object?> get props => [
         libraryTracks,
         exploreTracks,
+        exploreCollections,
+        discoveryShelves,
+        isLoadingDiscoveryFeed,
+        localPlaylists,
         queue,
         currentIndex,
         isPlaying,

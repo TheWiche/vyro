@@ -157,6 +157,10 @@ void main() {
 
       await tester.tap(find.text('Música'));
       await tester.pump();
+      expect(index, 1);
+
+      await tester.tap(find.text('Descargas'));
+      await tester.pump();
       expect(index, 2);
 
       await tester.tap(find.text('Biblioteca'));

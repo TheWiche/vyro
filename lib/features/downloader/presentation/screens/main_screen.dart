@@ -128,7 +128,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     setState(() {
       _currentIndex = index;
     });
-    if (index == 2 || index == 3) {
+    if (index == 1) {
+      final playerCubit = context.read<MusicPlayerCubit>();
+      playerCubit.prewarmConnections();
+      playerCubit.loadDiscoveryFeed();
+    } else if (index == 3) {
       _refreshMusicLibrary();
     }
   }
@@ -164,20 +168,23 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         final screens = [
           HomeTab(
             key: _homeTabKey,
-            onNavigateToQueue: () => _onTabSelected(1),
+            onNavigateToQueue: () => _onTabSelected(2),
+            onNavigateToMusic: () => _onTabSelected(1),
             onOpenSettings: _openSettingsScreen,
           ),
-          DownloadsTab(
-            onPlayAudioInPlayer: () => VyroNowPlayingScreen.open(context),
-          ),
           MusicTab(
-            onGoToDownloads: () => _onTabSelected(1),
+            onGoToDownloads: () => _onTabSelected(2),
+            onGoToLibrary: () => _onTabSelected(3),
             onListenMusic: () {
               _onTabSelected(0);
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 _homeTabKey.currentState?.openMusicRecognition();
               });
             },
+          ),
+          DownloadsTab(
+            onPlayAudioInPlayer: () => VyroNowPlayingScreen.open(context),
+            onGoToLibrary: () => _onTabSelected(3),
           ),
           LibraryTab(
             onPlayAudioInPlayer: () => VyroNowPlayingScreen.open(context),
@@ -191,7 +198,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             actions: [
               if (state.downloadingCount > 0)
                 GestureDetector(
-                  onTap: () => _onTabSelected(1),
+                  onTap: () => _onTabSelected(2),
                   child: Container(
                     margin: const EdgeInsets.only(right: 6),
                     padding: const EdgeInsets.symmetric(

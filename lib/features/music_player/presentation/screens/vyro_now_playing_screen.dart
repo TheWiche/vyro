@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:share_plus/share_plus.dart';
@@ -16,12 +18,13 @@ import '../../data/models/vyro_audio_track.dart';
 import '../bloc/music_player_cubit.dart';
 import '../bloc/music_player_state.dart';
 import '../widgets/vyro_equalizer_sheet.dart';
+import '../widgets/vyro_playlist_picker_sheet.dart';
 import '../widgets/vyro_timeline_bar.dart';
 
-/// Standalone full-screen VYRO music player detached from navigation tabs.
-/// Supports local saved files, YouTube Music streaming, automatic offline cache
-/// indicators, 1-tap permanent downloading, DSP Equalizer, Sleep Timer, Speed & Queue.
-class VyroNowPlayingScreen extends StatelessWidget {
+/// Standalone immersive full-screen VYRO music player detached from navigation tabs.
+/// Features dynamic ambient artwork colors, horizontal swipe to skip tracks,
+/// reorderable Up Next queue, custom playlists, DSP Equalizer, Sleep Timer, & Speed.
+class VyroNowPlayingScreen extends StatefulWidget {
   const VyroNowPlayingScreen({super.key});
 
   static Future<void> open(BuildContext context) {
@@ -73,384 +76,559 @@ class VyroNowPlayingScreen extends StatelessWidget {
   }
 
   @override
+  State<VyroNowPlayingScreen> createState() => _VyroNowPlayingScreenState();
+}
+
+class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
+  String? _lastColorTrackKey;
+  Color? _dynamicAccent;
+  double _swipeDragDx = 0.0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final track = context.read<MusicPlayerCubit>().state.currentTrack;
+    if (track != null) {
+      _scheduleDynamicColorUpdate(track);
+    }
+  }
+
+  void _scheduleDynamicColorUpdate(VyroAudioTrack track) {
+    final key = '${track.path}|${track.artworkPath ?? ''}|${track.thumbnailUrl ?? ''}';
+    if (key == _lastColorTrackKey) return;
+    _lastColorTrackKey = key;
+    unawaited(_extractAmbientAccent(track, key));
+  }
+
+  Future<void> _extractAmbientAccent(VyroAudioTrack track, String key) async {
+    ImageProvider? provider;
+    if (track.artworkPath != null && track.artworkPath!.isNotEmpty) {
+      final f = File(track.artworkPath!);
+      if (f.existsSync()) {
+        provider = ResizeImage(FileImage(f), width: 24, height: 24);
+      }
+    } else if (track.thumbnailUrl != null && track.thumbnailUrl!.isNotEmpty) {
+      provider = ResizeImage(NetworkImage(track.thumbnailUrl!), width: 24, height: 24);
+    }
+    if (provider == null) {
+      if (mounted && _lastColorTrackKey == key && _dynamicAccent != null) {
+        setState(() => _dynamicAccent = null);
+      }
+      return;
+    }
+
+    final completer = Completer<ui.Image?>();
+    final stream = provider.resolve(const ImageConfiguration());
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener(
+      (info, _) {
+        if (!completer.isCompleted) completer.complete(info.image);
+      },
+      onError: (_, _) {
+        if (!completer.isCompleted) completer.complete(null);
+      },
+    );
+    stream.addListener(listener);
+    ui.Image? uiImage;
+    try {
+      uiImage = await completer.future.timeout(
+        const Duration(seconds: 3),
+        onTimeout: () => null,
+      );
+    } finally {
+      stream.removeListener(listener);
+    }
+
+    if (uiImage == null || !mounted || _lastColorTrackKey != key) return;
+    final byteData = await uiImage.toByteData(format: ui.ImageByteFormat.rawRgba);
+    if (byteData == null || !mounted || _lastColorTrackKey != key) return;
+
+    final bytes = byteData.buffer.asUint8List();
+    double rSum = 0, gSum = 0, bSum = 0, wSum = 0;
+    for (int i = 0; i + 3 < bytes.length; i += 4) {
+      final a = bytes[i + 3];
+      if (a < 120) continue;
+      final r = bytes[i].toDouble();
+      final g = bytes[i + 1].toDouble();
+      final b = bytes[i + 2].toDouble();
+      final maxC = math.max(r, math.max(g, b));
+      final minC = math.min(r, math.min(g, b));
+      final sat = maxC > 0 ? (maxC - minC) / maxC : 0.0;
+      final weight = 0.25 + sat * 2.0;
+      rSum += r * weight;
+      gSum += g * weight;
+      bSum += b * weight;
+      wSum += weight;
+    }
+    if (wSum <= 0 || !mounted || _lastColorTrackKey != key) return;
+    final avgColor = Color.fromARGB(
+      255,
+      (rSum / wSum).round().clamp(0, 255),
+      (gSum / wSum).round().clamp(0, 255),
+      (bSum / wSum).round().clamp(0, 255),
+    );
+    final hsl = HSLColor.fromColor(avgColor);
+    final tuned = hsl
+        .withSaturation((hsl.saturation * 1.15).clamp(0.28, 0.78))
+        .withLightness(0.36)
+        .toColor();
+    setState(() => _dynamicAccent = tuned);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final tokens = VyroThemeTokens.of(context);
 
     return Scaffold(
       backgroundColor: tokens.background,
-      body: SafeArea(
-        child: BlocConsumer<MusicPlayerCubit, MusicPlayerState>(
-          listenWhen: (prev, curr) =>
-              prev.errorMessage != curr.errorMessage && curr.errorMessage != null,
-          listener: (context, state) {
-            final msg = state.errorMessage;
-            if (msg != null && msg.isNotEmpty) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(msg),
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-            }
-          },
-          buildWhen: (prev, curr) =>
-              prev.currentIndex != curr.currentIndex ||
-              prev.queue != curr.queue ||
-              prev.isPlaying != curr.isPlaying ||
-              prev.isBuffering != curr.isBuffering ||
-              prev.shuffleEnabled != curr.shuffleEnabled ||
-              prev.repeatMode != curr.repeatMode ||
-              prev.favoritePaths != curr.favoritePaths ||
-              prev.playbackSpeed != curr.playbackSpeed ||
-              prev.sleepTimerRemainingSeconds !=
-                  curr.sleepTimerRemainingSeconds ||
-              prev.sleepAfterCurrentTrack != curr.sleepAfterCurrentTrack ||
-              prev.equalizerEnabled != curr.equalizerEnabled,
-          builder: (context, state) {
-            final track = state.currentTrack;
-            if (track == null) {
-              return _EmptyNowPlaying(tokens: tokens);
-            }
+      body: BlocConsumer<MusicPlayerCubit, MusicPlayerState>(
+        listenWhen: (prev, curr) =>
+            (prev.errorMessage != curr.errorMessage && curr.errorMessage != null) ||
+            prev.currentTrack?.path != curr.currentTrack?.path,
+        listener: (context, state) {
+          final track = state.currentTrack;
+          if (track != null) {
+            _scheduleDynamicColorUpdate(track);
+          }
+          final msg = state.errorMessage;
+          if (msg != null && msg.isNotEmpty) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(msg),
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          }
+        },
+        buildWhen: (prev, curr) =>
+            prev.currentIndex != curr.currentIndex ||
+            prev.queue != curr.queue ||
+            prev.isPlaying != curr.isPlaying ||
+            prev.isBuffering != curr.isBuffering ||
+            prev.shuffleEnabled != curr.shuffleEnabled ||
+            prev.repeatMode != curr.repeatMode ||
+            prev.favoritePaths != curr.favoritePaths ||
+            prev.playbackSpeed != curr.playbackSpeed ||
+            prev.sleepTimerRemainingSeconds !=
+                curr.sleepTimerRemainingSeconds ||
+            prev.sleepAfterCurrentTrack != curr.sleepAfterCurrentTrack ||
+            prev.equalizerEnabled != curr.equalizerEnabled,
+        builder: (context, state) {
+          final track = state.currentTrack;
+          if (track == null) {
+            return SafeArea(child: _EmptyNowPlaying(tokens: tokens));
+          }
 
-            final isFav = state.favoritePaths.contains(track.path);
-            final speedLabel =
-                state.playbackSpeed == state.playbackSpeed.roundToDouble()
-                    ? '${state.playbackSpeed.toStringAsFixed(0)}.0x'
-                    : '${state.playbackSpeed}x';
+          final accent = _dynamicAccent ?? tokens.primary;
+          final isFav = state.favoritePaths.contains(track.path);
+          final speedLabel =
+              state.playbackSpeed == state.playbackSpeed.roundToDouble()
+                  ? '${state.playbackSpeed.toStringAsFixed(0)}.0x'
+                  : '${state.playbackSpeed}x';
 
-            final sleepLabel = state.sleepAfterCurrentTrack
-                ? 'Fin pista'
-                : (state.sleepTimerRemainingSeconds != null
-                    ? Formatters.formatDuration(
-                        Duration(seconds: state.sleepTimerRemainingSeconds!),
-                      )
-                    : 'Timer');
+          final sleepLabel = state.sleepAfterCurrentTrack
+              ? 'Fin pista'
+              : (state.sleepTimerRemainingSeconds != null
+                  ? Formatters.formatDuration(
+                      Duration(seconds: state.sleepTimerRemainingSeconds!),
+                    )
+                  : 'Timer');
 
-            return Column(
-              children: [
-                // Top Bar
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        tooltip: 'Cerrar',
-                        icon: Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          color: tokens.textPrimary,
-                          size: 30,
-                        ),
-                      ),
-                      Expanded(
-                        child: Center(
-                          child: _OriginStatusPill(
-                            track: track,
-                            isBuffering: state.isBuffering,
-                            tokens: tokens,
-                          ),
-                        ),
-                      ),
-                      if (track.isStreamTrack && track.shareableUrl != null)
+          return AnimatedContainer(
+            duration: const Duration(milliseconds: 420),
+            curve: Curves.easeOutCubic,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  accent.withValues(alpha: tokens.isDark ? 0.34 : 0.16),
+                  tokens.background,
+                  tokens.background,
+                ],
+                stops: const [0.0, 0.56, 1.0],
+              ),
+            ),
+            child: SafeArea(
+              child: Column(
+                children: [
+                  // Top Bar
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+                    child: Row(
+                      children: [
                         IconButton(
-                          onPressed: () => _downloadTrackPermanently(
-                            context,
-                            track,
-                            tokens,
-                          ),
-                          tooltip: 'Descargar permanente',
+                          onPressed: () => Navigator.of(context).pop(),
+                          tooltip: 'Cerrar',
                           icon: Icon(
-                            Icons.download_rounded,
-                            color: tokens.primary,
+                            Icons.keyboard_arrow_down_rounded,
+                            color: tokens.textPrimary,
+                            size: 30,
+                          ),
+                        ),
+                        Expanded(
+                          child: Center(
+                            child: _OriginStatusPill(
+                              track: track,
+                              isBuffering: state.isBuffering,
+                              tokens: tokens,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () =>
+                              VyroPlaylistPickerSheet.show(context, track),
+                          tooltip: 'Guardar en playlist',
+                          icon: Icon(
+                            Icons.playlist_add_rounded,
+                            color: tokens.textPrimary,
                             size: 24,
                           ),
-                        )
-                      else
-                        IconButton(
-                          onPressed: () => _shareTrack(track),
-                          tooltip: 'Compartir',
-                          icon: Icon(
-                            Icons.share_outlined,
-                            color: tokens.textSecondary,
-                            size: 22,
-                          ),
                         ),
-                    ],
-                  ),
-                ),
-
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final artworkSize = math
-                          .min(
-                            constraints.maxWidth - 72,
-                            constraints.maxHeight * 0.42,
+                        if (track.isStreamTrack && track.shareableUrl != null)
+                          IconButton(
+                            onPressed: () => _downloadTrackPermanently(
+                              context,
+                              track,
+                              tokens,
+                            ),
+                            tooltip: 'Descargar permanente',
+                            icon: Icon(
+                              Icons.download_rounded,
+                              color: tokens.primary,
+                              size: 24,
+                            ),
                           )
-                          .clamp(150.0, 290.0);
-
-                      return SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(24, 10, 24, 24),
-                        child: Column(
-                          children: [
-                            // Cover Artwork
-                            Container(
-                              width: artworkSize,
-                              height: artworkSize,
-                              decoration: BoxDecoration(
-                                color: tokens.surface,
-                                borderRadius: VyroDimensions.radiusExtraLarge,
-                                border: Border.all(
-                                  color: state.isPlaying
-                                      ? tokens.primary.withValues(alpha: 0.45)
-                                      : tokens.border,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: tokens.primary.withValues(
-                                      alpha: state.isPlaying ? 0.14 : 0.04,
-                                    ),
-                                    blurRadius: 30,
-                                    offset: const Offset(0, 12),
-                                  ),
-                                ],
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: _buildArtwork(track, tokens),
+                        else
+                          IconButton(
+                            onPressed: () => _shareTrack(track),
+                            tooltip: 'Compartir',
+                            icon: Icon(
+                              Icons.share_outlined,
+                              color: tokens.textSecondary,
+                              size: 22,
                             ),
-                            const SizedBox(height: 24),
-
-                            // Title + Artist + Favorite Heart
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        track.title,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: VyroTypography.headingMedium
-                                            .copyWith(
-                                          color: tokens.textPrimary,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        track.displayArtist,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: VyroTypography.bodyMedium
-                                            .copyWith(
-                                          color: tokens.textSecondary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                IconButton(
-                                  onPressed: () => context
-                                      .read<MusicPlayerCubit>()
-                                      .toggleFavorite(track.path),
-                                  tooltip: isFav
-                                      ? 'Quitar de favoritos'
-                                      : 'Añadir a favoritos',
-                                  icon: Icon(
-                                    isFav
-                                        ? Icons.favorite_rounded
-                                        : Icons.favorite_border_rounded,
-                                    color: isFav
-                                        ? tokens.primary
-                                        : tokens.textSecondary,
-                                    size: 26,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-
-                            // Isolated Scrubber Bar
-                            VyroTimelineBar(tokens: tokens),
-                            const SizedBox(height: 16),
-
-                            // Primary Transport Controls
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                IconButton(
-                                  onPressed: () => context
-                                      .read<MusicPlayerCubit>()
-                                      .toggleShuffle(),
-                                  tooltip: 'Aleatorio',
-                                  icon: Icon(
-                                    Icons.shuffle_rounded,
-                                    color: state.shuffleEnabled
-                                        ? tokens.primary
-                                        : tokens.textSecondary,
-                                    size: 23,
-                                  ),
-                                ),
-                                IconButton(
-                                  onPressed: () => context
-                                      .read<MusicPlayerCubit>()
-                                      .previousTrack(),
-                                  tooltip: 'Anterior',
-                                  icon: Icon(
-                                    Icons.skip_previous_rounded,
-                                    color: tokens.textPrimary,
-                                    size: 36,
-                                  ),
-                                ),
-                                GestureDetector(
-                                  onTap: () => context
-                                      .read<MusicPlayerCubit>()
-                                      .togglePlayPause(),
-                                  child: Container(
-                                    width: 68,
-                                    height: 68,
-                                    decoration: BoxDecoration(
-                                      color: tokens.primary,
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Center(
-                                      child: Icon(
-                                        state.isPlaying
-                                            ? Icons.pause_rounded
-                                            : Icons.play_arrow_rounded,
-                                        color: tokens.onPrimary,
-                                        size: 36,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                IconButton(
-                                  onPressed: () => context
-                                      .read<MusicPlayerCubit>()
-                                      .nextTrack(),
-                                  tooltip: 'Siguiente',
-                                  icon: Icon(
-                                    Icons.skip_next_rounded,
-                                    color: tokens.textPrimary,
-                                    size: 36,
-                                  ),
-                                ),
-                                IconButton(
-                                  onPressed: () => context
-                                      .read<MusicPlayerCubit>()
-                                      .cycleRepeatMode(),
-                                  tooltip: 'Repetir',
-                                  icon: Icon(
-                                    state.repeatMode == VyroRepeatMode.one
-                                        ? Icons.repeat_one_rounded
-                                        : Icons.repeat_rounded,
-                                    color:
-                                        state.repeatMode != VyroRepeatMode.off
-                                            ? tokens.primary
-                                            : tokens.textSecondary,
-                                    size: 23,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 22),
-
-                            // Pro Tools Dock
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: tokens.surface,
-                                borderRadius: VyroDimensions.radiusLarge,
-                                border: Border.all(color: tokens.border),
-                              ),
-                              child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceAround,
-                                children: [
-                                  _ProToolButton(
-                                    icon: Icons.speed_rounded,
-                                    label: speedLabel,
-                                    active:
-                                        (state.playbackSpeed - 1.0).abs() > 0.01,
-                                    tokens: tokens,
-                                    onTap: () => _showSpeedSheet(
-                                      context,
-                                      tokens,
-                                      state,
-                                    ),
-                                  ),
-                                  _ProToolButton(
-                                    icon: Icons.bedtime_outlined,
-                                    label: sleepLabel,
-                                    active: state.hasSleepTimerActive,
-                                    tokens: tokens,
-                                    onTap: () => _showSleepTimerSheet(
-                                      context,
-                                      tokens,
-                                      state,
-                                    ),
-                                  ),
-                                  _ProToolButton(
-                                    icon: Icons.equalizer_rounded,
-                                    label: 'EQ',
-                                    active: state.equalizerEnabled,
-                                    tokens: tokens,
-                                    onTap: () => _openEqualizer(context),
-                                  ),
-                                  _ProToolButton(
-                                    icon: Icons.queue_music_rounded,
-                                    label: 'Cola (${state.queue.length})',
-                                    active: false,
-                                    tokens: tokens,
-                                    onTap: () => _showQueueSheet(
-                                      context,
-                                      tokens,
-                                      state,
-                                    ),
-                                  ),
-                                  if (track.isStreamTrack &&
-                                      track.shareableUrl != null)
-                                    _ProToolButton(
-                                      icon: Icons.download_rounded,
-                                      label: 'Guardar',
-                                      active: false,
-                                      tokens: tokens,
-                                      onTap: () => _downloadTrackPermanently(
-                                        context,
-                                        track,
-                                        tokens,
-                                      ),
-                                    )
-                                  else
-                                    _ProToolButton(
-                                      icon: Icons.info_outline_rounded,
-                                      label: 'Info',
-                                      active: false,
-                                      tokens: tokens,
-                                      onTap: () => _showTrackInfo(
-                                        context,
-                                        tokens,
-                                        track,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            );
-          },
-        ),
+
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final artworkSize = math
+                            .min(
+                              constraints.maxWidth - 72,
+                              constraints.maxHeight * 0.42,
+                            )
+                            .clamp(150.0, 290.0);
+
+                        return SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(24, 10, 24, 24),
+                          child: Column(
+                            children: [
+                              // Swipeable Cover Artwork (Left/Right to skip)
+                              GestureDetector(
+                                onHorizontalDragUpdate: (details) {
+                                  setState(() {
+                                    _swipeDragDx = (_swipeDragDx + details.delta.dx)
+                                        .clamp(-84.0, 84.0);
+                                  });
+                                },
+                                onHorizontalDragEnd: (details) {
+                                  final v = details.primaryVelocity ?? 0.0;
+                                  final cubit = context.read<MusicPlayerCubit>();
+                                  if (_swipeDragDx <= -42 || v < -320) {
+                                    cubit.nextTrack();
+                                  } else if (_swipeDragDx >= 42 || v > 320) {
+                                    cubit.previousTrack();
+                                  }
+                                  setState(() => _swipeDragDx = 0.0);
+                                },
+                                onHorizontalDragCancel: () =>
+                                    setState(() => _swipeDragDx = 0.0),
+                                child: Transform.translate(
+                                  offset: Offset(_swipeDragDx * 0.45, 0),
+                                  child: AnimatedScale(
+                                    scale: state.isPlaying ? 1.0 : 0.96,
+                                    duration: const Duration(milliseconds: 220),
+                                    child: Container(
+                                      width: artworkSize,
+                                      height: artworkSize,
+                                      decoration: BoxDecoration(
+                                        color: tokens.surface,
+                                        borderRadius:
+                                            VyroDimensions.radiusExtraLarge,
+                                        border: Border.all(
+                                          color: state.isPlaying
+                                              ? accent.withValues(alpha: 0.6)
+                                              : tokens.border,
+                                        ),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: accent.withValues(
+                                              alpha: state.isPlaying ? 0.28 : 0.08,
+                                            ),
+                                            blurRadius: 34,
+                                            offset: const Offset(0, 14),
+                                          ),
+                                        ],
+                                      ),
+                                      clipBehavior: Clip.antiAlias,
+                                      child: AnimatedSwitcher(
+                                        duration: const Duration(milliseconds: 240),
+                                        child: SizedBox.expand(
+                                          key: ValueKey('art_${track.path}'),
+                                          child: _buildArtwork(track, tokens),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Desliza la carátula para cambiar canción',
+                                style: VyroTypography.bodySmall.copyWith(
+                                  fontSize: 11,
+                                  color: tokens.textSecondary
+                                      .withValues(alpha: 0.65),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+
+                              // Title + Artist + Favorite Heart
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          track.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: VyroTypography.headingMedium
+                                              .copyWith(
+                                            color: tokens.textPrimary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          track.displayArtist,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: VyroTypography.bodyMedium
+                                              .copyWith(
+                                            color: tokens.textSecondary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  IconButton(
+                                    onPressed: () => context
+                                        .read<MusicPlayerCubit>()
+                                        .toggleFavorite(track.path),
+                                    tooltip: isFav
+                                        ? 'Quitar de favoritos'
+                                        : 'Añadir a favoritos',
+                                    icon: Icon(
+                                      isFav
+                                          ? Icons.favorite_rounded
+                                          : Icons.favorite_border_rounded,
+                                      color: isFav
+                                          ? tokens.primary
+                                          : tokens.textSecondary,
+                                      size: 26,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 16),
+
+                              // Isolated Scrubber Bar
+                              VyroTimelineBar(tokens: tokens),
+                              const SizedBox(height: 16),
+
+                              // Primary Transport Controls
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  IconButton(
+                                    onPressed: () => context
+                                        .read<MusicPlayerCubit>()
+                                        .toggleShuffle(),
+                                    tooltip: 'Aleatorio',
+                                    icon: Icon(
+                                      Icons.shuffle_rounded,
+                                      color: state.shuffleEnabled
+                                          ? tokens.primary
+                                          : tokens.textSecondary,
+                                      size: 23,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    onPressed: () => context
+                                        .read<MusicPlayerCubit>()
+                                        .previousTrack(),
+                                    tooltip: 'Anterior',
+                                    icon: Icon(
+                                      Icons.skip_previous_rounded,
+                                      color: tokens.textPrimary,
+                                      size: 36,
+                                    ),
+                                  ),
+                                  GestureDetector(
+                                    onTap: () => context
+                                        .read<MusicPlayerCubit>()
+                                        .togglePlayPause(),
+                                    child: Container(
+                                      width: 68,
+                                      height: 68,
+                                      decoration: BoxDecoration(
+                                        color: tokens.primary,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Center(
+                                        child: Icon(
+                                          state.isPlaying
+                                              ? Icons.pause_rounded
+                                              : Icons.play_arrow_rounded,
+                                          color: tokens.onPrimary,
+                                          size: 36,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    onPressed: () => context
+                                        .read<MusicPlayerCubit>()
+                                        .nextTrack(),
+                                    tooltip: 'Siguiente',
+                                    icon: Icon(
+                                      Icons.skip_next_rounded,
+                                      color: tokens.textPrimary,
+                                      size: 36,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    onPressed: () => context
+                                        .read<MusicPlayerCubit>()
+                                        .cycleRepeatMode(),
+                                    tooltip: 'Repetir',
+                                    icon: Icon(
+                                      state.repeatMode == VyroRepeatMode.one
+                                          ? Icons.repeat_one_rounded
+                                          : Icons.repeat_rounded,
+                                      color:
+                                          state.repeatMode != VyroRepeatMode.off
+                                              ? tokens.primary
+                                              : tokens.textSecondary,
+                                      size: 23,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 22),
+
+                              // Unified Pro Tools Dock
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: tokens.surface.withValues(alpha: 0.85),
+                                  borderRadius: VyroDimensions.radiusLarge,
+                                  border: Border.all(color: tokens.border),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceAround,
+                                  children: [
+                                    _ProToolButton(
+                                      icon: Icons.speed_rounded,
+                                      label: speedLabel,
+                                      active:
+                                          (state.playbackSpeed - 1.0).abs() > 0.01,
+                                      tokens: tokens,
+                                      onTap: () => _showSpeedSheet(
+                                        context,
+                                        tokens,
+                                        state,
+                                      ),
+                                    ),
+                                    _ProToolButton(
+                                      icon: Icons.bedtime_outlined,
+                                      label: sleepLabel,
+                                      active: state.hasSleepTimerActive,
+                                      tokens: tokens,
+                                      onTap: () => _showSleepTimerSheet(
+                                        context,
+                                        tokens,
+                                        state,
+                                      ),
+                                    ),
+                                    _ProToolButton(
+                                      icon: Icons.equalizer_rounded,
+                                      label: 'EQ',
+                                      active: state.equalizerEnabled,
+                                      tokens: tokens,
+                                      onTap: () => _openEqualizer(context),
+                                    ),
+                                    _ProToolButton(
+                                      icon: Icons.queue_music_rounded,
+                                      label: 'Cola (${state.queue.length})',
+                                      active: false,
+                                      tokens: tokens,
+                                      onTap: () => _showQueueSheet(
+                                        context,
+                                        tokens,
+                                        state,
+                                      ),
+                                    ),
+                                    if (track.isStreamTrack &&
+                                        track.shareableUrl != null)
+                                      _ProToolButton(
+                                        icon: Icons.download_rounded,
+                                        label: 'Guardar',
+                                        active: false,
+                                        tokens: tokens,
+                                        onTap: () => _downloadTrackPermanently(
+                                          context,
+                                          track,
+                                          tokens,
+                                        ),
+                                      )
+                                    else
+                                      _ProToolButton(
+                                        icon: Icons.info_outline_rounded,
+                                        label: 'Info',
+                                        active: false,
+                                        tokens: tokens,
+                                        onTap: () => _showTrackInfo(
+                                          context,
+                                          tokens,
+                                          track,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -750,21 +928,38 @@ class VyroNowPlayingScreen extends StatelessWidget {
                                   ),
                                 ),
                               )
-                            : ListView.builder(
-                                controller: scrollController,
+                            : ReorderableListView.builder(
+                                scrollController: scrollController,
+                                buildDefaultDragHandles: false,
                                 itemCount: liveState.queue.length,
+                                onReorderItem: cubit.reorderQueue,
                                 itemBuilder: (_, index) {
                                   final item = liveState.queue[index];
                                   final isCurrent =
                                       index == liveState.currentIndex;
                                   return ListTile(
-                                    leading: Icon(
-                                      isCurrent
-                                          ? Icons.graphic_eq_rounded
-                                          : Icons.music_note_rounded,
-                                      color: isCurrent
-                                          ? tokens.primary
-                                          : tokens.textSecondary,
+                                    key: ValueKey('q_${index}_${item.path}'),
+                                    leading: ReorderableDragStartListener(
+                                      index: index,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.drag_handle_rounded,
+                                            size: 18,
+                                            color: tokens.textSecondary,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Icon(
+                                            isCurrent
+                                                ? Icons.graphic_eq_rounded
+                                                : Icons.music_note_rounded,
+                                            color: isCurrent
+                                                ? tokens.primary
+                                                : tokens.textSecondary,
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                     title: Text(
                                       item.title,
@@ -948,13 +1143,17 @@ class _OriginStatusPill extends StatelessWidget {
         children: [
           Icon(icon, size: 14, color: accent),
           const SizedBox(width: 6),
-          Text(
-            label,
-            style: VyroTypography.metricSmall.copyWith(
-              color: tokens.textPrimary,
-              fontSize: 10,
-              letterSpacing: 0.7,
-              fontWeight: FontWeight.w700,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: VyroTypography.metricSmall.copyWith(
+                color: tokens.textPrimary,
+                fontSize: 10,
+                letterSpacing: 0.7,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],

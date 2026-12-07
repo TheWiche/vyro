@@ -1,33 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../../core/services/media_opener_service.dart';
 import '../../../../core/theme/vyro_colors.dart';
 import '../../../../core/theme/vyro_dimensions.dart';
 import '../../../../core/theme/vyro_typography.dart';
 import '../../../../shared/widgets/vyro_download_card.dart';
-import '../../../music_player/data/models/vyro_audio_track.dart';
-import '../../../music_player/presentation/bloc/music_player_cubit.dart';
 import '../../data/models/download_task.dart';
 import '../bloc/download_bloc.dart';
 import '../bloc/download_event.dart';
 import '../bloc/download_state.dart';
-import '../widgets/completed_task_card.dart';
 
 enum DownloadsFilter {
   inProgress,
-  completed,
   failed,
 }
 
-/// VYRO Downloads screen — unified queue & history following the 4th mockup:
-/// "Descargas" header with search + menu, 3 filter pills (En proceso, Completadas, Fallidas),
-/// concurrency selector when needed, and clean download cards.
+/// VYRO Downloads screen — focused active & failed download monitor.
+/// Completed downloads are consolidated cleanly inside Biblioteca to eliminate duplication.
 class DownloadsTab extends StatefulWidget {
   final VoidCallback onPlayAudioInPlayer;
+  final VoidCallback? onGoToLibrary;
 
   const DownloadsTab({
     super.key,
     required this.onPlayAudioInPlayer,
+    this.onGoToLibrary,
   });
 
   @override
@@ -53,18 +49,15 @@ class _DownloadsTabState extends State<DownloadsTab> {
     return BlocBuilder<DownloadBloc, DownloadState>(
       builder: (context, state) {
         final inProgress = state.activeTasks;
-        final completed = state.completedTasks;
+        final completedCount = state.completedTasks.length;
         final failed = state.tasks
             .where((t) =>
                 t.status == DownloadStatus.failed ||
                 t.status == DownloadStatus.canceled)
             .toList();
 
-        // Auto-select completed if inProgress is empty and completed is non-empty on first look?
-        // Keep manual filter deterministic, just filter list below.
         final List<DownloadTask> rawItems = switch (_filter) {
           DownloadsFilter.inProgress => inProgress,
-          DownloadsFilter.completed => completed,
           DownloadsFilter.failed => failed,
         };
 
@@ -154,8 +147,8 @@ class _DownloadsTabState extends State<DownloadsTab> {
                             ],
                           ),
                         ),
-                      if (completed.isNotEmpty) const PopupMenuDivider(),
-                      if (completed.isNotEmpty)
+                      if (completedCount > 0) const PopupMenuDivider(),
+                      if (completedCount > 0)
                         PopupMenuItem<String>(
                           value: 'clear_completed',
                           child: Row(
@@ -167,7 +160,7 @@ class _DownloadsTabState extends State<DownloadsTab> {
                               ),
                               const SizedBox(width: 10),
                               Text(
-                                'Limpiar completadas',
+                                'Limpiar historial',
                                 style: VyroTypography.bodyMedium.copyWith(
                                   color: tokens.error,
                                 ),
@@ -215,9 +208,9 @@ class _DownloadsTabState extends State<DownloadsTab> {
                 ),
               ),
 
-            // Filter Pills matching VYRO mockup
+            // 2 Focused Pills (En curso · Fallidas)
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
               child: Row(
                 children: [
                   _FilterPill(
@@ -231,16 +224,6 @@ class _DownloadsTabState extends State<DownloadsTab> {
                   ),
                   const SizedBox(width: 8),
                   _FilterPill(
-                    label: completed.isEmpty
-                        ? 'Completadas'
-                        : 'Completadas (${completed.length})',
-                    active: _filter == DownloadsFilter.completed,
-                    tokens: tokens,
-                    onTap: () =>
-                        setState(() => _filter = DownloadsFilter.completed),
-                  ),
-                  const SizedBox(width: 8),
-                  _FilterPill(
                     label: failed.isEmpty ? 'Fallidas' : 'Fallidas (${failed.length})',
                     active: _filter == DownloadsFilter.failed,
                     tokens: tokens,
@@ -251,32 +234,68 @@ class _DownloadsTabState extends State<DownloadsTab> {
               ),
             ),
 
+            if (completedCount > 0 && widget.onGoToLibrary != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: InkWell(
+                  onTap: widget.onGoToLibrary,
+                  borderRadius: VyroDimensions.radiusMedium,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                    decoration: BoxDecoration(
+                      color: tokens.surface,
+                      borderRadius: VyroDimensions.radiusMedium,
+                      border: Border.all(color: tokens.border),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.folder_copy_outlined,
+                          size: 18,
+                          color: tokens.primary,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            '$completedCount descarga(s) lista(s) en Biblioteca',
+                            style: VyroTypography.bodySmall.copyWith(
+                              color: tokens.textPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          'Abrir',
+                          style: VyroTypography.label.copyWith(
+                            color: tokens.primary,
+                            fontSize: 12,
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 18,
+                          color: tokens.primary,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
             // List or Empty State
             Expanded(
               child: filteredItems.isEmpty
-                  ? _buildEmptyState(tokens)
+                  ? _buildEmptyState(tokens, completedCount)
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                       itemCount: filteredItems.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 12),
                       itemBuilder: (context, index) {
                         final task = filteredItems[index];
-                        if (task.status == DownloadStatus.completed) {
-                          return CompletedTaskCard(
-                            key: ValueKey('completed_${task.id}'),
-                            task: task,
-                            onPlay: () => _handlePlayTask(context, task),
-                            onRemove: (deletePhysical) {
-                              context.read<DownloadBloc>().add(
-                                    RemoveTaskEvent(
-                                      task.id,
-                                      deletePhysicalFile: deletePhysical,
-                                    ),
-                                  );
-                            },
-                          );
-                        }
-
                         return VyroDownloadCard(
                           key: ValueKey(task.id),
                           task: task,
@@ -305,37 +324,14 @@ class _DownloadsTabState extends State<DownloadsTab> {
     );
   }
 
-  Future<void> _handlePlayTask(BuildContext context, DownloadTask task) async {
-    final path = task.savedPath;
-    if (path == null || path.isEmpty) return;
-
-    if (task.mediaType == MediaType.audio) {
-      final track = VyroAudioTrack(
-        path: path,
-        title: task.title,
-        artist: task.author,
-        sizeBytes: task.totalBytes > 0 ? task.totalBytes : task.downloadedBytes,
-        modifiedMs: (task.completedAt ?? task.createdAt).millisecondsSinceEpoch,
-        thumbnailUrl: task.thumbnailUrl,
-      );
-      await context.read<MusicPlayerCubit>().playTrack(track);
-      widget.onPlayAudioInPlayer();
-    } else {
-      await MediaOpenerService.openFile(path, mediaType: MediaType.video);
-    }
-  }
-
-  Widget _buildEmptyState(VyroThemeTokens tokens) {
+  Widget _buildEmptyState(VyroThemeTokens tokens, int completedCount) {
     final (IconData icon, String title, String subtitle) = switch (_filter) {
       DownloadsFilter.inProgress => (
           Icons.download_done_rounded,
           'Sin descargas en proceso',
-          'Las descargas activas o en cola aparecerán aquí.',
-        ),
-      DownloadsFilter.completed => (
-          Icons.folder_open_rounded,
-          'Sin descargas completadas',
-          'Tus archivos descargados estarán listos para reproducir o compartir.',
+          completedCount > 0
+              ? 'Todas tus descargas completadas están organizadas en Biblioteca.'
+              : 'Las descargas activas o en cola aparecerán aquí.',
         ),
       DownloadsFilter.failed => (
           Icons.check_circle_outline_rounded,
