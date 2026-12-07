@@ -813,4 +813,32 @@ class SettingsService {
     );
     _notifyChanged();
   }
+
+  // ─── App Updates (GitHub Releases) ─────────────────────────────────────────
+
+  bool getAutoCheckUpdates() {
+    return _pOrNull?.getBool(AppConstants.prefAutoCheckUpdates) ?? true;
+  }
+
+  Future<void> setAutoCheckUpdates(bool enabled) async {
+    await initialize();
+    await _prefs!.setBool(AppConstants.prefAutoCheckUpdates, enabled);
+    _notifyChanged();
+  }
+
+  String getSkippedUpdateVersion() {
+    return (_pOrNull?.getString(AppConstants.prefSkippedUpdateVersion) ?? '')
+        .trim();
+  }
+
+  Future<void> setSkippedUpdateVersion(String version) async {
+    await initialize();
+    final trimmed = version.trim();
+    if (trimmed.isEmpty) {
+      await _prefs!.remove(AppConstants.prefSkippedUpdateVersion);
+    } else {
+      await _prefs!.setString(AppConstants.prefSkippedUpdateVersion, trimmed);
+    }
+    _notifyChanged();
+  }
 }

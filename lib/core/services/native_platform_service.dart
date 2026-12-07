@@ -210,12 +210,71 @@ class NativePlatformService {
 
   /// Reads versionName+versionCode from Android PackageInfo.
   Future<String> getAppVersion() async {
-    if (!Platform.isAndroid) return '1.7.0+17';
+    if (!Platform.isAndroid) return '3.2.0+34';
     try {
       final version = await _channel.invokeMethod<String>('getAppVersion');
-      return (version != null && version.isNotEmpty) ? version : '1.7.0+17';
+      return (version != null && version.isNotEmpty) ? version : '3.2.0+34';
     } catch (_) {
-      return '1.7.0+17';
+      return '3.2.0+34';
+    }
+  }
+
+  /// Returns Android `Build.SUPPORTED_ABIS` ordered from most to least preferred.
+  Future<List<String>> getSupportedAbis() async {
+    if (!Platform.isAndroid) return const [];
+    try {
+      final abis = await _channel.invokeListMethod<String>('getSupportedAbis');
+      return abis ?? const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Returns Android app cache directory exposed via FileProvider (`<cache-path>`).
+  Future<String?> getCacheDirectory() async {
+    if (!Platform.isAndroid) return null;
+    try {
+      return await _channel.invokeMethod<String>('getCacheDir');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Whether Android allows this app to launch APK package installs (API 26+).
+  Future<bool> canRequestPackageInstalls() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      final allowed = await _channel.invokeMethod<bool>('canRequestPackageInstalls');
+      return allowed ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Opens Android's "Install unknown apps" settings screen for VYRO.
+  Future<bool> openInstallUnknownAppsSettings() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      final opened = await _channel.invokeMethod<bool>('openInstallUnknownAppsSettings');
+      return opened ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Launches the Android system package installer for a downloaded APK.
+  ///
+  /// Returns `'launched'`, `'permission_required'`, `'file_not_found'`, or `'launch_failed'`.
+  Future<String> installApk(String apkPath) async {
+    if (!Platform.isAndroid) return 'unsupported';
+    try {
+      final status = await _channel.invokeMethod<String>(
+        'installApk',
+        {'path': apkPath},
+      );
+      return status ?? 'launch_failed';
+    } catch (_) {
+      return 'launch_failed';
     }
   }
 

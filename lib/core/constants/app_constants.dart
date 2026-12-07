@@ -4,6 +4,12 @@ class AppConstants {
   static const String appFullName = 'VYRO';
   static const String appTagline = 'FIND IT. SAVE IT. PLAY IT.';
   static const int defaultMaxConcurrentDownloads = 2;
+  static const String githubOwner = 'TheWiche';
+  static const String githubRepo = 'vyro';
+  static const String githubLatestReleaseApiUrl =
+      'https://api.github.com/repos/$githubOwner/$githubRepo/releases/latest';
+  static const String githubReleasesUrl =
+      'https://github.com/$githubOwner/$githubRepo/releases';
 
   // Notification Channel Constants
   static const String downloadChannelId = 'vyro_download_progress_channel';
@@ -81,4 +87,8 @@ class AppConstants {
   static const String prefRecognitionUsageMonth = 'pref_recognition_usage_month';
   static const String prefRecognitionUsageCount = 'pref_recognition_usage_count';
   static const String prefRecognitionHistory = 'pref_recognition_history_v1';
+
+  // App updates (GitHub Releases)
+  static const String prefAutoCheckUpdates = 'pref_auto_check_updates_v1';
+  static const String prefSkippedUpdateVersion = 'pref_skipped_update_version_v1';
 }

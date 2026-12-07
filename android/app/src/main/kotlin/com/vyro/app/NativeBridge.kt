@@ -305,6 +305,32 @@ class NativeBridge(
                 result.success(Build.VERSION.SDK_INT)
             }
 
+            "getSupportedAbis" -> {
+                result.success(Build.SUPPORTED_ABIS.toList())
+            }
+
+            "getCacheDir" -> {
+                result.success(context.cacheDir.absolutePath)
+            }
+
+            "canRequestPackageInstalls" -> {
+                val canInstall = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.packageManager.canRequestPackageInstalls()
+                } else {
+                    true
+                }
+                result.success(canInstall)
+            }
+
+            "openInstallUnknownAppsSettings" -> {
+                result.success(openUnknownAppSourcesSettings())
+            }
+
+            "installApk" -> {
+                val path = call.argument<String>("path")
+                result.success(if (path != null) installApkFile(path) else "invalid_path")
+            }
+
             "openFolder" -> {
                 val path = call.argument<String>("path")
                 result.success(if (path != null) launchFolderViewer(path) else false)
@@ -1225,6 +1251,51 @@ class NativeBridge(
             true
         } catch (_: Exception) {
             false
+        }
+    }
+
+    private fun openUnknownAppSourcesSettings(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
+        return try {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${context.packageName}"),
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun installApkFile(apkPath: String): String {
+        val apkFile = File(apkPath)
+        if (!apkFile.exists() || apkFile.length() <= 0L) {
+            return "file_not_found"
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !context.packageManager.canRequestPackageInstalls()
+        ) {
+            return "permission_required"
+        }
+        return try {
+            val authority = "${context.packageName}.vyro.fileprovider"
+            val contentUri = FileProvider.getUriForFile(context, authority, apkFile)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(contentUri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val launcherContext = activity ?: context
+            if (activity != null) {
+                intent.flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_GRANT_READ_URI_PERMISSION
+            }
+            launcherContext.startActivity(intent)
+            "launched"
+        } catch (_: Exception) {
+            "launch_failed"
         }
     }
 

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/services/app_update_service.dart';
 import '../../../../core/services/background_service.dart';
 import '../../../../core/services/native_platform_service.dart';
 import '../../../../core/services/permission_service.dart';
@@ -13,6 +14,7 @@ import '../../../../core/theme/vyro_typography.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../shared/widgets/vyro_card.dart';
 import '../../../../shared/widgets/vyro_logo.dart';
+import '../../../../shared/widgets/vyro_update_dialog.dart';
 import '../../../downloader/data/models/download_task.dart';
 import '../../../downloader/presentation/bloc/download_bloc.dart';
 import '../../../downloader/presentation/bloc/download_event.dart';
@@ -101,13 +103,19 @@ class _SettingsTabState extends State<SettingsTab> {
 
   bool _storagePermissionGranted = false;
   bool _batteryOptimizationIgnored = false;
-  String _appVersion = '3.1.1+33';
+  String _appVersion = '3.2.0+34';
+  String _deviceAbi = 'universal';
+  bool _autoCheckUpdates = true;
+  bool _isCheckingUpdates = false;
+  VyroUpdateCheckResult? _updateResult;
 
   @override
   void initState() {
     super.initState();
     _loadSettingsValues();
+    _updateResult = AppUpdateService.instance.latestCheckNotifier.value;
     SettingsService.instance.changesNotifier.addListener(_onSettingsChanged);
+    AppUpdateService.instance.latestCheckNotifier.addListener(_onUpdateStateChanged);
     _loadPathsAndSystemStatus();
   }
 
@@ -118,9 +126,17 @@ class _SettingsTabState extends State<SettingsTab> {
     });
   }
 
+  void _onUpdateStateChanged() {
+    if (!mounted) return;
+    setState(() {
+      _updateResult = AppUpdateService.instance.latestCheckNotifier.value;
+    });
+  }
+
   @override
   void dispose() {
     SettingsService.instance.changesNotifier.removeListener(_onSettingsChanged);
+    AppUpdateService.instance.latestCheckNotifier.removeListener(_onUpdateStateChanged);
     super.dispose();
   }
 
@@ -149,6 +165,7 @@ class _SettingsTabState extends State<SettingsTab> {
     _shazamProxyUrl = s.getShazamProxyUrl();
     _streamingQuality = s.getStreamingQuality();
     _musicCacheLimitMb = s.getMusicCacheLimitMb();
+    _autoCheckUpdates = s.getAutoCheckUpdates();
   }
 
   MusicPlayerCubit? _tryReadPlayerCubit() {
@@ -289,9 +306,11 @@ class _SettingsTabState extends State<SettingsTab> {
         PermissionService.instance.hasStoragePermission(),
         PermissionService.instance.isBatteryOptimizationIgnored(),
         NativePlatformService.instance.getAppVersion(),
+        NativePlatformService.instance.getSupportedAbis(),
       ]);
 
       if (!mounted) return;
+      final abis = (results[5] as List<String>);
       setState(() {
         _audioDownloadPath = (results[0] as Directory).path;
         _videoDownloadPath = (results[1] as Directory).path;
@@ -302,6 +321,7 @@ class _SettingsTabState extends State<SettingsTab> {
         _storagePermissionGranted = results[2] as bool;
         _batteryOptimizationIgnored = results[3] as bool;
         _appVersion = results[4] as String;
+        _deviceAbi = AppUpdateService.primaryAbiLabel(abis);
       });
     } catch (_) {
       if (!mounted) return;
@@ -310,6 +330,116 @@ class _SettingsTabState extends State<SettingsTab> {
         if (_videoDownloadPath.isEmpty) _videoDownloadPath = 'No disponible';
       });
     }
+  }
+
+  Future<void> _handleCheckUpdatesManually() async {
+    if (_isCheckingUpdates) return;
+    setState(() => _isCheckingUpdates = true);
+    final result = await AppUpdateService.instance.checkForUpdates(
+      ignoreSkipped: true,
+    );
+    if (!mounted) return;
+    setState(() {
+      _isCheckingUpdates = false;
+      _updateResult = result;
+    });
+
+    final release = result.release;
+    if (result.hasUpdate && release != null) {
+      await showVyroUpdateDialog(
+        context,
+        release: release,
+        currentVersion: result.currentVersion,
+        deviceAbi: result.deviceAbi,
+        allowSkipVersion: true,
+      );
+      return;
+    }
+
+    final msg = result.status == VyroUpdateCheckStatus.upToDate
+        ? 'Ya tienes la última versión (v${AppUpdateService.normalizeVersion(result.currentVersion)}).'
+        : (result.errorMessage ?? 'No se pudo comprobar en GitHub Releases.');
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg)),
+    );
+  }
+
+  Future<void> _openAvailableUpdateDialog() async {
+    final release = _updateResult?.release;
+    if (release == null) {
+      await _handleCheckUpdatesManually();
+      return;
+    }
+    await showVyroUpdateDialog(
+      context,
+      release: release,
+      currentVersion: _appVersion,
+      deviceAbi: _deviceAbi,
+      allowSkipVersion: true,
+    );
+  }
+
+  Widget _buildUpdateStatusBadge(VyroThemeTokens tokens) {
+    final result = _updateResult;
+    late final String label;
+    late final Color color;
+    if (_isCheckingUpdates) {
+      label = 'Buscando...';
+      color = tokens.primary;
+    } else if (result?.isNewerReleasePresent == true) {
+      label = 'Nueva v${result!.release!.version}';
+      color = tokens.primary;
+    } else if (result?.status == VyroUpdateCheckStatus.upToDate) {
+      label = 'Al día';
+      color = tokens.audio;
+    } else if (result?.status == VyroUpdateCheckStatus.error) {
+      label = 'Sin comprobar';
+      color = tokens.warning;
+    } else {
+      label = 'v${AppUpdateService.normalizeVersion(_appVersion)}';
+      color = tokens.textSecondary;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Text(
+        label,
+        style: VyroTypography.metricSmall.copyWith(
+          color: color,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+
+  String _buildUpdateActionSubtitle() {
+    final result = _updateResult;
+    if (_isCheckingUpdates) {
+      return 'Consultando GitHub Releases...';
+    }
+    if (result?.isNewerReleasePresent == true) {
+      final release = result!.release!;
+      final asset = release.recommendedAsset;
+      final sizeLabel = (asset != null && asset.sizeBytes > 0)
+          ? ' · ${Formatters.formatBytes(asset.sizeBytes)}'
+          : '';
+      final skippedNote = result.status == VyroUpdateCheckStatus.skippedByUser
+          ? ' (omitida antes)'
+          : '';
+      return 'Disponible v${release.version}$sizeLabel$skippedNote · Toca para descargar o decidir';
+    }
+    if (result?.status == VyroUpdateCheckStatus.upToDate) {
+      return 'Estás en la última versión oficial de GitHub.';
+    }
+    if (result?.status == VyroUpdateCheckStatus.error) {
+      return result!.errorMessage ?? 'Error al consultar GitHub. Toca para reintentar.';
+    }
+    return 'Comprueba si hay una nueva compilación en GitHub Releases.';
   }
 
   Future<void> _onThemeModeChanged(ThemeMode? mode) async {
@@ -1428,25 +1558,108 @@ class _SettingsTabState extends State<SettingsTab> {
 
           const SizedBox(height: VyroDimensions.space6),
 
-          // ── About ───────────────────────────────────────────────────────────
-          const _SectionHeader(label: 'Acerca de'),
+          // ── About & Updates ─────────────────────────────────────────────────
+          const _SectionHeader(label: 'Acerca de y actualizaciones'),
           const SizedBox(height: VyroDimensions.space2),
           VyroCard(
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                  horizontal: VyroDimensions.space4, vertical: 6),
-              leading: const VyroLogo(size: 32),
-              title: Text(
-                AppConstants.appFullName,
-                style: VyroTypography.label
-                    .copyWith(fontSize: 15, color: tokens.textPrimary),
-              ),
-              subtitle: Text(
-                'v$_appVersion · ${AppConstants.appTagline}',
-                style: VyroTypography.metricSmall.copyWith(
-                  color: tokens.textSecondary,
+            child: Column(
+              children: [
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                      horizontal: VyroDimensions.space4, vertical: 6),
+                  leading: const VyroLogo(size: 32),
+                  title: Text(
+                    AppConstants.appFullName,
+                    style: VyroTypography.label
+                        .copyWith(fontSize: 15, color: tokens.textPrimary),
+                  ),
+                  subtitle: Text(
+                    'v$_appVersion · $_deviceAbi',
+                    style: VyroTypography.metricSmall.copyWith(
+                      color: tokens.textSecondary,
+                    ),
+                  ),
+                  trailing: _buildUpdateStatusBadge(tokens),
                 ),
-              ),
+                Divider(height: 1, indent: 16, endIndent: 16, color: tokens.divider),
+                SwitchListTile.adaptive(
+                  contentPadding: const EdgeInsets.symmetric(
+                      horizontal: VyroDimensions.space4, vertical: 4),
+                  secondary: _IconBadge(
+                    icon: Icons.autorenew_rounded,
+                    color: tokens.primary,
+                  ),
+                  title: Text(
+                    'Buscar al iniciar',
+                    style: VyroTypography.label
+                        .copyWith(fontSize: 15, color: tokens.textPrimary),
+                  ),
+                  subtitle: Text(
+                    'Avisar cuando salga una nueva release en GitHub',
+                    style: VyroTypography.bodySmall
+                        .copyWith(color: tokens.textSecondary),
+                  ),
+                  value: _autoCheckUpdates,
+                  onChanged: (val) async {
+                    await SettingsService.instance.setAutoCheckUpdates(val);
+                  },
+                ),
+                Divider(height: 1, indent: 16, endIndent: 16, color: tokens.divider),
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                      horizontal: VyroDimensions.space4, vertical: 4),
+                  leading: _IconBadge(
+                    icon: _updateResult?.isNewerReleasePresent == true
+                        ? Icons.system_update_rounded
+                        : Icons.cloud_sync_outlined,
+                    color: _updateResult?.isNewerReleasePresent == true
+                        ? tokens.primary
+                        : tokens.audio,
+                  ),
+                  title: Text(
+                    _updateResult?.isNewerReleasePresent == true
+                        ? 'Actualización v${_updateResult!.release!.version}'
+                        : 'Buscar actualizaciones',
+                    style: VyroTypography.label
+                        .copyWith(fontSize: 15, color: tokens.textPrimary),
+                  ),
+                  subtitle: Text(
+                    _buildUpdateActionSubtitle(),
+                    style: VyroTypography.bodySmall.copyWith(
+                      color: _updateResult?.isNewerReleasePresent == true
+                          ? tokens.primary
+                          : tokens.textSecondary,
+                    ),
+                  ),
+                  trailing: _isCheckingUpdates
+                      ? SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: tokens.primary,
+                          ),
+                        )
+                      : (_updateResult?.isNewerReleasePresent == true
+                          ? IconButton(
+                              tooltip: 'Volver a comprobar en GitHub',
+                              onPressed: _handleCheckUpdatesManually,
+                              icon: Icon(
+                                Icons.refresh_rounded,
+                                size: VyroDimensions.smallIconSize,
+                                color: tokens.textSecondary,
+                              ),
+                            )
+                          : Icon(
+                              Icons.chevron_right_rounded,
+                              size: VyroDimensions.smallIconSize,
+                              color: tokens.textSecondary,
+                            )),
+                  onTap: _updateResult?.isNewerReleasePresent == true
+                      ? _openAvailableUpdateDialog
+                      : _handleCheckUpdatesManually,
+                ),
+              ],
             ),
           ),
           const SizedBox(height: VyroDimensions.space8),

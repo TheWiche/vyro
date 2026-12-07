@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/services/app_update_service.dart';
 import '../../../../core/services/native_platform_service.dart';
 import '../../../../core/services/settings_service.dart';
 import '../../../../core/services/share_intent_service.dart';
@@ -7,6 +9,7 @@ import '../../../../core/theme/vyro_colors.dart';
 import '../../../../core/theme/vyro_dimensions.dart';
 import '../../../../shared/navigation/vyro_bottom_navigation.dart';
 import '../../../../shared/widgets/vyro_logo.dart';
+import '../../../../shared/widgets/vyro_update_dialog.dart';
 import '../../../music_player/presentation/bloc/music_player_cubit.dart';
 import '../../../music_player/presentation/screens/music_tab.dart';
 import '../../../music_player/presentation/screens/vyro_now_playing_screen.dart';
@@ -36,6 +39,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   int _currentIndex = 0;
   final GlobalKey<HomeTabState> _homeTabKey = GlobalKey<HomeTabState>();
   late ThemeMode _selectedThemeMode;
+  Timer? _startupUpdateTimer;
 
   @override
   void initState() {
@@ -68,8 +72,33 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _refreshMusicLibrary();
+        _scheduleStartupUpdateCheck();
       }
     });
+  }
+
+  void _scheduleStartupUpdateCheck() {
+    if (!SettingsService.instance.getAutoCheckUpdates()) return;
+    _startupUpdateTimer?.cancel();
+    _startupUpdateTimer = Timer(const Duration(milliseconds: 1600), () {
+      _runStartupUpdateCheck();
+    });
+  }
+
+  Future<void> _runStartupUpdateCheck() async {
+    if (!mounted) return;
+    final result = await AppUpdateService.instance.checkForUpdates();
+    if (!mounted) return;
+    final release = result.release;
+    if (result.hasUpdate && release != null) {
+      await showVyroUpdateDialog(
+        context,
+        release: release,
+        currentVersion: result.currentVersion,
+        deviceAbi: result.deviceAbi,
+        allowSkipVersion: true,
+      );
+    }
   }
 
   void _refreshMusicLibrary() {
@@ -118,6 +147,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _startupUpdateTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     ShareIntentService.instance.dispose();
     super.dispose();
