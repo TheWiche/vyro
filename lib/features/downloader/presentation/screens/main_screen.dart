@@ -5,7 +5,6 @@ import '../../../../core/services/settings_service.dart';
 import '../../../../core/services/share_intent_service.dart';
 import '../../../../core/theme/vyro_colors.dart';
 import '../../../../core/theme/vyro_dimensions.dart';
-import '../../../../core/theme/vyro_typography.dart';
 import '../../../../shared/navigation/vyro_bottom_navigation.dart';
 import '../../../../shared/widgets/vyro_logo.dart';
 import '../../../music_player/presentation/bloc/music_player_cubit.dart';
@@ -169,7 +168,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           HomeTab(
             key: _homeTabKey,
             onNavigateToQueue: () => _onTabSelected(2),
-            onNavigateToMusic: () => _onTabSelected(1),
             onOpenSettings: _openSettingsScreen,
           ),
           MusicTab(
@@ -196,45 +194,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             titleSpacing: VyroDimensions.space5,
             title: const VyroLogo(size: 26, showWordmark: true),
             actions: [
-              if (state.downloadingCount > 0)
-                GestureDetector(
-                  onTap: () => _onTabSelected(2),
-                  child: Container(
-                    margin: const EdgeInsets.only(right: 6),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: tokens.primary.withValues(alpha: 0.14),
-                      borderRadius: VyroDimensions.radiusFull,
-                      border: Border.all(
-                        color: tokens.primary.withValues(alpha: 0.35),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(
-                          width: 11,
-                          height: 11,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: tokens.primary,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '${state.downloadingCount}',
-                          style: VyroTypography.metricSmall.copyWith(
-                            color: tokens.primary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
               IconButton(
                 icon: Icon(
                   Icons.settings_outlined,

@@ -20,7 +20,6 @@ import '../bloc/music_player_state.dart';
 import '../widgets/vyro_equalizer_sheet.dart';
 import '../widgets/vyro_playlist_picker_sheet.dart';
 import 'vyro_collection_detail_screen.dart';
-import 'vyro_now_playing_screen.dart';
 
 enum _MusicSubTab {
   discover,
@@ -369,8 +368,6 @@ class _MusicTabState extends State<MusicTab> {
             prev.errorMessage != curr.errorMessage ||
             prev.equalizerEnabled != curr.equalizerEnabled,
         builder: (context, playerState) {
-          final hasActiveTrack = playerState.currentTrack != null;
-
           return Column(
             children: [
               // Header
@@ -386,52 +383,6 @@ class _MusicTabState extends State<MusicTab> {
                         ),
                       ),
                     ),
-                    if (hasActiveTrack)
-                      InkWell(
-                        onTap: () => VyroNowPlayingScreen.open(context),
-                        borderRadius: VyroDimensions.radiusFull,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: tokens.primary.withValues(alpha: 0.14),
-                            borderRadius: VyroDimensions.radiusFull,
-                            border: Border.all(
-                              color: tokens.primary.withValues(alpha: 0.35),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.graphic_eq_rounded,
-                                size: 15,
-                                color: tokens.primary,
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                'Reproductor',
-                                style: VyroTypography.metricSmall.copyWith(
-                                  color: tokens.primary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    if (widget.onGoToLibrary != null)
-                      IconButton(
-                        onPressed: widget.onGoToLibrary,
-                        tooltip: 'Ir a Biblioteca offline',
-                        icon: Icon(
-                          Icons.folder_outlined,
-                          color: tokens.textSecondary,
-                          size: 21,
-                        ),
-                      ),
                     IconButton(
                       onPressed: () => _openEqualizer(context),
                       tooltip: 'Ecualizador',

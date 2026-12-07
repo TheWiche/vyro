@@ -14,7 +14,9 @@ import 'package:vyro/features/music_player/data/datasources/vyro_audio_player_se
 import 'package:vyro/features/music_player/data/models/vyro_audio_track.dart';
 import 'package:vyro/features/music_player/presentation/bloc/music_player_cubit.dart';
 import 'package:vyro/features/music_player/presentation/screens/music_tab.dart';
+import 'package:vyro/features/music_player/presentation/screens/vyro_now_playing_screen.dart';
 import 'package:vyro/features/music_player/presentation/widgets/vyro_equalizer_sheet.dart';
+import 'package:vyro/features/music_player/presentation/widgets/vyro_mini_player.dart';
 
 class _FakeAudioPlayerService implements VyroAudioPlayerService {
   final StreamController<NativePlayerStateEvent> _ctrl =
@@ -378,10 +380,15 @@ void main() {
           ],
           child: MaterialApp(
             theme: VyroTheme.buildDark(),
-            home: Scaffold(
-              body: MusicTab(
-                onGoToDownloads: () {},
-                onListenMusic: () {},
+            home: Builder(
+              builder: (ctx) => Scaffold(
+                body: MusicTab(
+                  onGoToDownloads: () {},
+                  onListenMusic: () {},
+                ),
+                bottomNavigationBar: VyroMiniPlayer(
+                  onOpenFullPlayer: () => VyroNowPlayingScreen.open(ctx),
+                ),
               ),
             ),
           ),
@@ -389,15 +396,15 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Header & unclipped non-redundant pills
+      // Header & unclipped non-redundant pills (no duplicate Reproductor pill!)
       expect(find.text('Música'), findsOneWidget);
       expect(find.text('Descubrir'), findsOneWidget);
       expect(find.text('Favoritos'), findsOneWidget);
       expect(find.text('Playlists'), findsOneWidget);
+      expect(find.text('Reproductor'), findsNothing);
 
-      // Open standalone VyroNowPlayingScreen via header Reproductor chip
-      expect(find.text('Reproductor'), findsOneWidget);
-      await tester.tap(find.text('Reproductor'));
+      // Open standalone VyroNowPlayingScreen cleanly via VyroMiniPlayer
+      await tester.tap(find.byType(VyroMiniPlayer));
       await tester.pumpAndSettle();
 
       // Player artwork, metadata & secondary option controls inside standalone player

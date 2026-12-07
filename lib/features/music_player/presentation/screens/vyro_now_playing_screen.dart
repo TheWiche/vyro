@@ -280,35 +280,20 @@ class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
                               VyroPlaylistPickerSheet.show(context, track),
                           tooltip: 'Guardar en playlist',
                           icon: Icon(
-                            Icons.playlist_add_rounded,
+                            Icons.library_add_outlined,
                             color: tokens.textPrimary,
-                            size: 24,
+                            size: 22,
                           ),
                         ),
-                        if (track.isStreamTrack && track.shareableUrl != null)
-                          IconButton(
-                            onPressed: () => _downloadTrackPermanently(
-                              context,
-                              track,
-                              tokens,
-                            ),
-                            tooltip: 'Descargar permanente',
-                            icon: Icon(
-                              Icons.download_rounded,
-                              color: tokens.primary,
-                              size: 24,
-                            ),
-                          )
-                        else
-                          IconButton(
-                            onPressed: () => _shareTrack(track),
-                            tooltip: 'Compartir',
-                            icon: Icon(
-                              Icons.share_outlined,
-                              color: tokens.textSecondary,
-                              size: 22,
-                            ),
+                        IconButton(
+                          onPressed: () => _shareTrack(track),
+                          tooltip: 'Compartir',
+                          icon: Icon(
+                            Icons.share_outlined,
+                            color: tokens.textSecondary,
+                            size: 22,
                           ),
+                        ),
                       ],
                     ),
                   ),

@@ -28,13 +28,11 @@ import '../widgets/playlist_preview_card.dart';
 
 class HomeTab extends StatefulWidget {
   final VoidCallback onNavigateToQueue;
-  final VoidCallback? onNavigateToMusic;
   final VoidCallback? onOpenSettings;
 
   const HomeTab({
     super.key,
     required this.onNavigateToQueue,
-    this.onNavigateToMusic,
     this.onOpenSettings,
   });
 
@@ -944,96 +942,6 @@ class HomeTabState extends State<HomeTab> {
                   ),
                 ),
 
-              // ── Music Hub Quick Bridge ─────────────────────────────────────
-              if (!hasPreview && widget.onNavigateToMusic != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: VyroCard(
-                    onTap: widget.onNavigateToMusic,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 13,
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: tokens.primary.withValues(alpha: 0.14),
-                            borderRadius: VyroDimensions.radiusSmall,
-                          ),
-                          child: Icon(
-                            Icons.headphones_rounded,
-                            color: tokens.primary,
-                            size: 19,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '¿Sin enlace? Explora Música',
-                                style: VyroTypography.label.copyWith(
-                                  color: tokens.textPrimary,
-                                ),
-                              ),
-                              Text(
-                                'Tendencias, álbumes, playlists y streaming',
-                                style: VyroTypography.bodySmall.copyWith(
-                                  color: tokens.textSecondary,
-                                  fontSize: 11.5,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Icon(
-                          Icons.chevron_right_rounded,
-                          color: tokens.textSecondary,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-              // ── Active Downloads Quick Pill ────────────────────────────────
-              if (state.activeTasks.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 16),
-                  child: VyroCard(
-                    onTap: widget.onNavigateToQueue,
-                    borderColor: tokens.primary.withValues(alpha: 0.4),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 14,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.downloading_rounded,
-                          color: tokens.primary,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            '${state.activeTasks.length} descarga(s) en curso',
-                            style: VyroTypography.label.copyWith(
-                              color: tokens.textPrimary,
-                            ),
-                          ),
-                        ),
-                        Icon(
-                          Icons.chevron_right_rounded,
-                          color: tokens.textSecondary,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
             ],
           ),
         );
