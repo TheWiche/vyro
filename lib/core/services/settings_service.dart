@@ -814,6 +814,18 @@ class SettingsService {
     _notifyChanged();
   }
 
+  // ─── Auto Radio / Similar Tracks ───────────────────────────────────────────
+
+  bool getAutoRadioSimilar() {
+    return _pOrNull?.getBool(AppConstants.prefAutoRadioSimilar) ?? true;
+  }
+
+  Future<void> setAutoRadioSimilar(bool enabled) async {
+    await initialize();
+    await _prefs!.setBool(AppConstants.prefAutoRadioSimilar, enabled);
+    _notifyChanged();
+  }
+
   // ─── App Updates (GitHub Releases) ─────────────────────────────────────────
 
   bool getAutoCheckUpdates() {

@@ -79,6 +79,7 @@ class AppConstants {
   static const String prefStreamingQuality = 'pref_vyro_streaming_quality_v1';
   static const String prefCachedYtMusicTracks = 'pref_vyro_cached_yt_music_tracks_v1';
   static const String prefLocalPlaylists = 'pref_vyro_local_playlists_v1';
+  static const String prefAutoRadioSimilar = 'pref_vyro_auto_radio_similar_v1';
 
   // Music recognition (Shazam) keys
   static const String prefShazamProvider = 'pref_shazam_provider';

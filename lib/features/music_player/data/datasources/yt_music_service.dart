@@ -78,6 +78,16 @@ class YtMusicShelf {
   bool get isEmpty => tracks.isEmpty && collections.isEmpty;
 }
 
+class YtMusicUpNextPage {
+  final List<VyroAudioTrack> tracks;
+  final String? continuationToken;
+
+  const YtMusicUpNextPage({
+    this.tracks = const [],
+    this.continuationToken,
+  });
+}
+
 class YtMusicCollectionDetail {
   final String browseId;
   final String title;
@@ -179,6 +189,7 @@ class YtMusicService {
   final http.Client _client;
   final Map<String, _CachedSearchEntry> _searchCache = {};
   final Map<String, YtMusicCollectionDetail> _detailCache = {};
+  final Map<String, String> _radioContinuationsBySeed = {};
   _CachedFeedEntry? _feedCache;
   DateTime? _lastWarmUpAt;
 
@@ -728,6 +739,60 @@ class YtMusicService {
     return out;
   }
 
+  /// Fetches YT Music Up Next radio recommendations (`RDAMVM<videoId>`) or
+  /// paginates an active radio via [continuationToken].
+  Future<YtMusicUpNextPage> getUpNextRadioPage({
+    String? videoId,
+    String? continuationToken,
+    int limit = 25,
+  }) async {
+    final vid = videoId?.trim() ?? '';
+    final cont = continuationToken?.trim() ?? '';
+    if (cont.isEmpty) {
+      if (vid.isEmpty) return const YtMusicUpNextPage();
+      final tracks = await getUpNext(vid, limit: limit);
+      return YtMusicUpNextPage(
+        tracks: tracks,
+        continuationToken: _radioContinuationsBySeed[vid],
+      );
+    }
+
+    try {
+      final response = await _client
+          .post(
+            Uri.parse('$_baseUrl/next?prettyPrint=false'),
+            headers: _headers,
+            body: jsonEncode({
+              'context': _clientContext,
+              'continuation': cont,
+              'isAudioOnly': true,
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return const YtMusicUpNextPage();
+      }
+      final json = jsonDecode(response.body);
+      if (json is! Map<String, dynamic>) return const YtMusicUpNextPage();
+      final page = parseUpNextPageResponse(
+        json,
+        excludeVideoId: vid.isEmpty ? null : vid,
+      );
+      if (vid.isNotEmpty &&
+          page.continuationToken != null &&
+          page.continuationToken!.isNotEmpty) {
+        _radioContinuationsBySeed[vid] = page.continuationToken!;
+      }
+      if (page.tracks.length <= limit) return page;
+      return YtMusicUpNextPage(
+        tracks: page.tracks.take(limit).toList(),
+        continuationToken: page.continuationToken,
+      );
+    } catch (_) {
+      return const YtMusicUpNextPage();
+    }
+  }
+
   /// Fetches YT Music Up Next radio recommendations for a seed [videoId].
   Future<List<VyroAudioTrack>> getUpNext(
     String videoId, {
@@ -744,6 +809,9 @@ class YtMusicService {
             body: jsonEncode({
               'context': _clientContext,
               'videoId': vid,
+              'playlistId': 'RDAMVM$vid',
+              'enablePersistentPlaylistPanel': true,
+              'params': 'wAEB',
               'isAudioOnly': true,
             }),
           )
@@ -753,7 +821,12 @@ class YtMusicService {
       }
       final json = jsonDecode(response.body);
       if (json is! Map<String, dynamic>) return const [];
-      return parseUpNextResponse(json, excludeVideoId: vid).take(limit).toList();
+      final page = parseUpNextPageResponse(json, excludeVideoId: vid);
+      if (page.continuationToken != null &&
+          page.continuationToken!.isNotEmpty) {
+        _radioContinuationsBySeed[vid] = page.continuationToken!;
+      }
+      return page.tracks.take(limit).toList();
     } catch (_) {
       return const [];
     }
@@ -1057,13 +1130,16 @@ class YtMusicService {
     return tracks;
   }
 
-  /// Parses `playlistPanelVideoRenderer` entries out of Innertube `/next` JSON.
-  static List<VyroAudioTrack> parseUpNextResponse(
+  /// Parses `playlistPanelVideoRenderer` entries and radio continuation token
+  /// out of Innertube `/next` JSON.
+  static YtMusicUpNextPage parseUpNextPageResponse(
     Map<String, dynamic> root, {
     String? excludeVideoId,
   }) {
     final renderers = <Map<String, dynamic>>[];
-    _collectMapsByKey(root, 'playlistPanelVideoRenderer', renderers);
+    final radioContNodes = <Map<String, dynamic>>[];
+    final nextContNodes = <Map<String, dynamic>>[];
+    _collectUpNextNodes(root, renderers, radioContNodes, nextContNodes);
 
     final seen = <String>{};
     if (excludeVideoId != null && excludeVideoId.isNotEmpty) {
@@ -1078,7 +1154,57 @@ class YtMusicService {
       if (vid == null || !seen.add(vid)) continue;
       tracks.add(track);
     }
-    return tracks;
+
+    String? nextToken;
+    for (final node in [...radioContNodes, ...nextContNodes]) {
+      final tok = (node['continuation'] as String?)?.trim();
+      if (tok != null && tok.isNotEmpty) {
+        nextToken = tok;
+        break;
+      }
+    }
+
+    return YtMusicUpNextPage(
+      tracks: tracks,
+      continuationToken: nextToken,
+    );
+  }
+
+  /// Parses `playlistPanelVideoRenderer` entries out of Innertube `/next` JSON.
+  static List<VyroAudioTrack> parseUpNextResponse(
+    Map<String, dynamic> root, {
+    String? excludeVideoId,
+  }) {
+    return parseUpNextPageResponse(root, excludeVideoId: excludeVideoId).tracks;
+  }
+
+  static void _collectUpNextNodes(
+    dynamic node,
+    List<Map<String, dynamic>> renderersOut,
+    List<Map<String, dynamic>> radioContOut,
+    List<Map<String, dynamic>> nextContOut,
+  ) {
+    if (node is Map<String, dynamic>) {
+      final renderer = node['playlistPanelVideoRenderer'];
+      if (renderer is Map<String, dynamic>) {
+        renderersOut.add(renderer);
+      }
+      final radioCont = node['nextRadioContinuationData'];
+      if (radioCont is Map<String, dynamic>) {
+        radioContOut.add(radioCont);
+      }
+      final nextCont = node['nextContinuationData'];
+      if (nextCont is Map<String, dynamic>) {
+        nextContOut.add(nextCont);
+      }
+      for (final value in node.values) {
+        _collectUpNextNodes(value, renderersOut, radioContOut, nextContOut);
+      }
+    } else if (node is List) {
+      for (final item in node) {
+        _collectUpNextNodes(item, renderersOut, radioContOut, nextContOut);
+      }
+    }
   }
 
   static VyroAudioTrack? _parseResponsiveListItem(

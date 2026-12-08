@@ -900,9 +900,75 @@ class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
                                 ),
                               ),
                             ),
+                            InkWell(
+                              borderRadius: BorderRadius.circular(999),
+                              onTap: cubit.toggleAutoRadio,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 11,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: liveState.autoRadioEnabled
+                                      ? tokens.primary.withValues(alpha: 0.16)
+                                      : tokens.elevated,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: liveState.autoRadioEnabled
+                                        ? tokens.primary.withValues(alpha: 0.5)
+                                        : tokens.border,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.radio_rounded,
+                                      size: 14,
+                                      color: liveState.autoRadioEnabled
+                                          ? tokens.primary
+                                          : tokens.textSecondary,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'Radio similar',
+                                      style: VyroTypography.label.copyWith(
+                                        fontSize: 12,
+                                        color: liveState.autoRadioEnabled
+                                            ? tokens.primary
+                                            : tokens.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                       ),
+                      if (liveState.isLoadingRadio)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: tokens.primary,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Buscando canciones similares...',
+                                style: VyroTypography.bodySmall.copyWith(
+                                  color: tokens.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       Expanded(
                         child: liveState.queue.isEmpty
                             ? Center(
@@ -996,6 +1062,48 @@ class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
                                 },
                               ),
                       ),
+                      if (liveState.queue.any((t) => t.isStreamTrack))
+                        SafeArea(
+                          top: false,
+                          child: Container(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                            decoration: BoxDecoration(
+                              border: Border(
+                                top: BorderSide(color: tokens.divider),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    liveState.autoRadioEnabled
+                                        ? 'Añade canciones similares automáticamente al terminar'
+                                        : 'Radio automática desactivada',
+                                    style: VyroTypography.bodySmall.copyWith(
+                                      color: tokens.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                                TextButton.icon(
+                                  onPressed: liveState.isLoadingRadio
+                                      ? null
+                                      : cubit.loadMoreRadioTracks,
+                                  icon: Icon(
+                                    Icons.add_rounded,
+                                    size: 16,
+                                    color: tokens.primary,
+                                  ),
+                                  label: Text(
+                                    'Similares',
+                                    style: VyroTypography.label.copyWith(
+                                      color: tokens.primary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                     ],
                   );
                 },

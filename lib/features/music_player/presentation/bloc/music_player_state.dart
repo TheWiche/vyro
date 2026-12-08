@@ -17,6 +17,8 @@ class MusicPlayerState extends Equatable {
   final Duration duration;
   final bool shuffleEnabled;
   final VyroRepeatMode repeatMode;
+  final bool autoRadioEnabled;
+  final bool isLoadingRadio;
   final Set<String> favoritePaths;
   final List<String> recentPaths;
   final bool isScanning;
@@ -60,6 +62,8 @@ class MusicPlayerState extends Equatable {
     this.duration = Duration.zero,
     this.shuffleEnabled = false,
     this.repeatMode = VyroRepeatMode.off,
+    this.autoRadioEnabled = true,
+    this.isLoadingRadio = false,
     this.favoritePaths = const {},
     this.recentPaths = const [],
     this.isScanning = false,
@@ -154,6 +158,8 @@ class MusicPlayerState extends Equatable {
     Duration? duration,
     bool? shuffleEnabled,
     VyroRepeatMode? repeatMode,
+    bool? autoRadioEnabled,
+    bool? isLoadingRadio,
     Set<String>? favoritePaths,
     List<String>? recentPaths,
     bool? isScanning,
@@ -199,6 +205,8 @@ class MusicPlayerState extends Equatable {
       duration: duration ?? this.duration,
       shuffleEnabled: shuffleEnabled ?? this.shuffleEnabled,
       repeatMode: repeatMode ?? this.repeatMode,
+      autoRadioEnabled: autoRadioEnabled ?? this.autoRadioEnabled,
+      isLoadingRadio: isLoadingRadio ?? this.isLoadingRadio,
       favoritePaths: favoritePaths ?? this.favoritePaths,
       recentPaths: recentPaths ?? this.recentPaths,
       isScanning: isScanning ?? this.isScanning,
@@ -248,6 +256,8 @@ class MusicPlayerState extends Equatable {
         duration,
         shuffleEnabled,
         repeatMode,
+        autoRadioEnabled,
+        isLoadingRadio,
         favoritePaths,
         recentPaths,
         isScanning,

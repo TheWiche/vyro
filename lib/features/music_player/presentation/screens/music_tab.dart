@@ -274,6 +274,23 @@ class _MusicTabState extends State<MusicTab> {
               ),
               const SizedBox(height: 12),
               ListTile(
+                leading: Icon(Icons.radio_rounded, color: tokens.primary),
+                title: Text(
+                  'Iniciar radio similar',
+                  style: VyroTypography.label.copyWith(color: tokens.textPrimary),
+                ),
+                subtitle: Text(
+                  'Reproducir esta canción y seguir con temas parecidos',
+                  style: VyroTypography.bodySmall.copyWith(
+                    color: tokens.textSecondary,
+                  ),
+                ),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  cubit.startSimilarRadio(track);
+                },
+              ),
+              ListTile(
                 leading: Icon(Icons.playlist_play_rounded, color: tokens.primary),
                 title: Text(
                   'Reproducir siguiente',
@@ -917,7 +934,7 @@ class _MusicTabState extends State<MusicTab> {
                 isPlaying: isActive && state.isPlaying,
                 isFavorite: state.favoritePaths.contains(track.path),
                 tokens: tokens,
-                onTap: () => cubit.playTrack(track, queue: tracks),
+                onTap: () => cubit.playFromSearch(track, searchResults: tracks),
                 onFavoriteToggle: () => cubit.toggleFavorite(track.path),
                 onDownloadTap: track.shareableUrl != null
                     ? () => _downloadTrackPermanently(context, track)
