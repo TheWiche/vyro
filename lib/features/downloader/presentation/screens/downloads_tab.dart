@@ -286,34 +286,56 @@ class _DownloadsTabState extends State<DownloadsTab> {
                 ),
               ),
 
-            // List or Empty State
+            // List / 2-Column Desktop Grid or Empty State
             Expanded(
               child: filteredItems.isEmpty
                   ? _buildEmptyState(tokens, completedCount)
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                      itemCount: filteredItems.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 12),
-                      itemBuilder: (context, index) {
-                        final task = filteredItems[index];
-                        return VyroDownloadCard(
-                          key: ValueKey(task.id),
-                          task: task,
-                          onPause: () => context
-                              .read<DownloadBloc>()
-                              .add(PauseDownloadEvent(task.id)),
-                          onResume: () => context
-                              .read<DownloadBloc>()
-                              .add(ResumeDownloadEvent(task.id)),
-                          onCancel: () => context
-                              .read<DownloadBloc>()
-                              .add(CancelDownloadEvent(task.id)),
-                          onRetry: () => context
-                              .read<DownloadBloc>()
-                              .add(RetryDownloadEvent(task.id)),
-                          onRemove: () => context
-                              .read<DownloadBloc>()
-                              .add(RemoveTaskEvent(task.id)),
+                  : LayoutBuilder(
+                      builder: (context, constraints) {
+                        Widget buildCard(int index) {
+                          final task = filteredItems[index];
+                          return VyroDownloadCard(
+                            key: ValueKey(task.id),
+                            task: task,
+                            onPause: () => context
+                                .read<DownloadBloc>()
+                                .add(PauseDownloadEvent(task.id)),
+                            onResume: () => context
+                                .read<DownloadBloc>()
+                                .add(ResumeDownloadEvent(task.id)),
+                            onCancel: () => context
+                                .read<DownloadBloc>()
+                                .add(CancelDownloadEvent(task.id)),
+                            onRetry: () => context
+                                .read<DownloadBloc>()
+                                .add(RetryDownloadEvent(task.id)),
+                            onRemove: () => context
+                                .read<DownloadBloc>()
+                                .add(RemoveTaskEvent(task.id)),
+                          );
+                        }
+
+                        if (constraints.maxWidth >= 820) {
+                          return GridView.builder(
+                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              crossAxisSpacing: 14,
+                              mainAxisSpacing: 12,
+                              mainAxisExtent: 124,
+                            ),
+                            itemCount: filteredItems.length,
+                            itemBuilder: (_, index) => buildCard(index),
+                          );
+                        }
+
+                        return ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                          itemCount: filteredItems.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: 12),
+                          itemBuilder: (_, index) => buildCard(index),
                         );
                       },
                     ),

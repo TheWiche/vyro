@@ -58,10 +58,10 @@ class NativeAndroidAudioCaptureService implements AudioCaptureService {
 
   @override
   Future<void> startCapture({int sampleRate = 44100}) async {
-    if (!Platform.isAndroid) {
+    if (!Platform.isAndroid && !Platform.isWindows) {
       throw const RecognitionException(
         RecognitionErrorType.unsupportedPlatform,
-        'El reconocimiento de audio requiere un dispositivo Android.',
+        'El reconocimiento de audio solo está disponible en Android y Windows.',
       );
     }
 

@@ -44,9 +44,15 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
       body: SafeArea(
-        child: SettingsTab(
-          currentThemeMode: currentThemeMode,
-          onThemeModeChanged: onThemeModeChanged,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 880),
+            child: SettingsTab(
+              currentThemeMode: currentThemeMode,
+              onThemeModeChanged: onThemeModeChanged,
+            ),
+          ),
         ),
       ),
     );
@@ -103,7 +109,7 @@ class _SettingsTabState extends State<SettingsTab> {
 
   bool _storagePermissionGranted = false;
   bool _batteryOptimizationIgnored = false;
-  String _appVersion = '3.3.0+35';
+  String _appVersion = '3.4.0+36';
   String _deviceAbi = 'universal';
   bool _autoCheckUpdates = true;
   bool _isCheckingUpdates = false;
@@ -834,10 +840,11 @@ class _SettingsTabState extends State<SettingsTab> {
             ),
           ),
 
-          const SizedBox(height: VyroDimensions.space6),
+          if (Platform.isAndroid) ...[
+            const SizedBox(height: VyroDimensions.space6),
 
-          // ── Reproductor predeterminado (apps instaladas) ──────────────────
-          const _SectionHeader(label: 'Reproductor predeterminado'),
+            // ── Reproductor predeterminado (apps instaladas) ──────────────────
+            const _SectionHeader(label: 'Reproductor predeterminado'),
           const SizedBox(height: VyroDimensions.space2),
           VyroCard(
             child: Column(
@@ -906,11 +913,13 @@ class _SettingsTabState extends State<SettingsTab> {
               ],
             ),
           ),
+          ],
 
-          const SizedBox(height: VyroDimensions.space6),
+          if (Platform.isAndroid) ...[
+            const SizedBox(height: VyroDimensions.space6),
 
-          // ── Al compartir enlace ────────────────────────────────────────────
-          const _SectionHeader(label: 'Al compartir enlace'),
+            // ── Al compartir enlace ────────────────────────────────────────────
+            const _SectionHeader(label: 'Al compartir enlace'),
           const SizedBox(height: VyroDimensions.space2),
           VyroCard(
             child: Column(
@@ -980,6 +989,7 @@ class _SettingsTabState extends State<SettingsTab> {
               ],
             ),
           ),
+          ],
 
           const SizedBox(height: VyroDimensions.space6),
 
@@ -1170,30 +1180,33 @@ class _SettingsTabState extends State<SettingsTab> {
                     await BackgroundService.instance.notifySettingsUpdated();
                   },
                 ),
-                Divider(height: 1, indent: 16, endIndent: 16, color: tokens.divider),
-                SwitchListTile.adaptive(
-                  contentPadding: const EdgeInsets.symmetric(
-                      horizontal: VyroDimensions.space4, vertical: 4),
-                  secondary: _IconBadge(
-                    icon: Icons.perm_media_outlined,
-                    color: tokens.audio,
+                if (Platform.isAndroid) ...[
+                  Divider(
+                      height: 1, indent: 16, endIndent: 16, color: tokens.divider),
+                  SwitchListTile.adaptive(
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: VyroDimensions.space4, vertical: 4),
+                    secondary: _IconBadge(
+                      icon: Icons.perm_media_outlined,
+                      color: tokens.audio,
+                    ),
+                    title: Text(
+                      'Indexar en Galería y Música',
+                      style: VyroTypography.label
+                          .copyWith(fontSize: 15, color: tokens.textPrimary),
+                    ),
+                    subtitle: Text(
+                      'Mostrar al instante en reproductores del sistema',
+                      style: VyroTypography.bodySmall
+                          .copyWith(color: tokens.textSecondary),
+                    ),
+                    value: _scanMediaLibrary,
+                    onChanged: (val) async {
+                      await SettingsService.instance.setScanMediaLibrary(val);
+                      await BackgroundService.instance.notifySettingsUpdated();
+                    },
                   ),
-                  title: Text(
-                    'Indexar en Galería y Música',
-                    style: VyroTypography.label
-                        .copyWith(fontSize: 15, color: tokens.textPrimary),
-                  ),
-                  subtitle: Text(
-                    'Mostrar al instante en reproductores del sistema',
-                    style: VyroTypography.bodySmall
-                        .copyWith(color: tokens.textSecondary),
-                  ),
-                  value: _scanMediaLibrary,
-                  onChanged: (val) async {
-                    await SettingsService.instance.setScanMediaLibrary(val);
-                    await BackgroundService.instance.notifySettingsUpdated();
-                  },
-                ),
+                ],
               ],
             ),
           ),
@@ -1253,80 +1266,86 @@ class _SettingsTabState extends State<SettingsTab> {
                     await BackgroundService.instance.notifySettingsUpdated();
                   },
                 ),
-                Divider(height: 1, indent: 16, endIndent: 16, color: tokens.divider),
-                ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                      horizontal: VyroDimensions.space4, vertical: 4),
-                  leading: _IconBadge(
-                    icon: _storagePermissionGranted
-                        ? Icons.verified_user_rounded
-                        : Icons.folder_off_rounded,
-                    color:
-                        _storagePermissionGranted ? tokens.audio : tokens.warning,
-                  ),
-                  title: Text(
-                    'Permiso de almacenamiento',
-                    style: VyroTypography.label
-                        .copyWith(fontSize: 15, color: tokens.textPrimary),
-                  ),
-                  subtitle: Text(
-                    _storagePermissionGranted
-                        ? 'Concedido · Lectura y escritura lista'
-                        : 'Toca para conceder acceso a carpetas',
-                    style: VyroTypography.bodySmall.copyWith(
+                if (Platform.isAndroid) ...[
+                  Divider(
+                      height: 1, indent: 16, endIndent: 16, color: tokens.divider),
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: VyroDimensions.space4, vertical: 4),
+                    leading: _IconBadge(
+                      icon: _storagePermissionGranted
+                          ? Icons.verified_user_rounded
+                          : Icons.folder_off_rounded,
                       color: _storagePermissionGranted
                           ? tokens.audio
                           : tokens.warning,
                     ),
+                    title: Text(
+                      'Permiso de almacenamiento',
+                      style: VyroTypography.label
+                          .copyWith(fontSize: 15, color: tokens.textPrimary),
+                    ),
+                    subtitle: Text(
+                      _storagePermissionGranted
+                          ? 'Concedido · Lectura y escritura lista'
+                          : 'Toca para conceder acceso a carpetas',
+                      style: VyroTypography.bodySmall.copyWith(
+                        color: _storagePermissionGranted
+                            ? tokens.audio
+                            : tokens.warning,
+                      ),
+                    ),
+                    trailing: Icon(
+                      Icons.chevron_right_rounded,
+                      size: VyroDimensions.smallIconSize,
+                      color: tokens.textSecondary,
+                    ),
+                    onTap: () async {
+                      await PermissionService.instance
+                          .requestManageExternalStorage();
+                      await PermissionService.instance
+                          .requestStoragePermission();
+                      await _loadPathsAndSystemStatus();
+                    },
                   ),
-                  trailing: Icon(
-                    Icons.chevron_right_rounded,
-                    size: VyroDimensions.smallIconSize,
-                    color: tokens.textSecondary,
-                  ),
-                  onTap: () async {
-                    await PermissionService.instance
-                        .requestManageExternalStorage();
-                    await PermissionService.instance.requestStoragePermission();
-                    await _loadPathsAndSystemStatus();
-                  },
-                ),
-                Divider(height: 1, indent: 16, endIndent: 16, color: tokens.divider),
-                ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                      horizontal: VyroDimensions.space4, vertical: 4),
-                  leading: _IconBadge(
-                    icon: Icons.battery_saver_rounded,
-                    color: _batteryOptimizationIgnored
-                        ? tokens.audio
-                        : tokens.warning,
-                  ),
-                  title: Text(
-                    'Segundo plano (Batería)',
-                    style: VyroTypography.label
-                        .copyWith(fontSize: 15, color: tokens.textPrimary),
-                  ),
-                  subtitle: Text(
-                    _batteryOptimizationIgnored
-                        ? 'Sin restricciones · Descargas largas protegidas'
-                        : 'Toca para evitar cierres en segundo plano',
-                    style: VyroTypography.bodySmall.copyWith(
+                  Divider(
+                      height: 1, indent: 16, endIndent: 16, color: tokens.divider),
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: VyroDimensions.space4, vertical: 4),
+                    leading: _IconBadge(
+                      icon: Icons.battery_saver_rounded,
                       color: _batteryOptimizationIgnored
                           ? tokens.audio
                           : tokens.warning,
                     ),
+                    title: Text(
+                      'Segundo plano (Batería)',
+                      style: VyroTypography.label
+                          .copyWith(fontSize: 15, color: tokens.textPrimary),
+                    ),
+                    subtitle: Text(
+                      _batteryOptimizationIgnored
+                          ? 'Sin restricciones · Descargas largas protegidas'
+                          : 'Toca para evitar cierres en segundo plano',
+                      style: VyroTypography.bodySmall.copyWith(
+                        color: _batteryOptimizationIgnored
+                            ? tokens.audio
+                            : tokens.warning,
+                      ),
+                    ),
+                    trailing: Icon(
+                      Icons.chevron_right_rounded,
+                      size: VyroDimensions.smallIconSize,
+                      color: tokens.textSecondary,
+                    ),
+                    onTap: () async {
+                      await PermissionService.instance
+                          .requestIgnoreBatteryOptimization();
+                      await _loadPathsAndSystemStatus();
+                    },
                   ),
-                  trailing: Icon(
-                    Icons.chevron_right_rounded,
-                    size: VyroDimensions.smallIconSize,
-                    color: tokens.textSecondary,
-                  ),
-                  onTap: () async {
-                    await PermissionService.instance
-                        .requestIgnoreBatteryOptimization();
-                    await _loadPathsAndSystemStatus();
-                  },
-                ),
+                ],
               ],
             ),
           ),

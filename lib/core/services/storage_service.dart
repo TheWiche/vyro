@@ -22,7 +22,22 @@ class StorageService {
         baseDir = Directory(
           '${publicDownload.path}/${AppConstants.appDownloadFolderName}/$subfolder',
         );
-      } else {
+      } else if (Platform.isWindows) {
+      String root;
+      try {
+        final dl = await getDownloadsDirectory();
+        root = dl?.path ?? (await getApplicationDocumentsDirectory()).path;
+      } catch (_) {
+        try {
+          root = (await getApplicationDocumentsDirectory()).path;
+        } catch (_) {
+          root = Directory.systemTemp.path;
+        }
+      }
+      baseDir = Directory(
+        '$root${Platform.pathSeparator}${AppConstants.appDownloadFolderName}${Platform.pathSeparator}$subfolder',
+      );
+    } else {
         String root;
         try {
           final extDir = await getExternalStorageDirectory();
@@ -34,6 +49,21 @@ class StorageService {
           '$root/${AppConstants.appDownloadFolderName}/$subfolder',
         );
       }
+    } else if (Platform.isWindows) {
+      String root;
+      try {
+        final dl = await getDownloadsDirectory();
+        root = dl?.path ?? (await getApplicationDocumentsDirectory()).path;
+      } catch (_) {
+        try {
+          root = (await getApplicationDocumentsDirectory()).path;
+        } catch (_) {
+          root = Directory.systemTemp.path;
+        }
+      }
+      baseDir = Directory(
+        '$root${Platform.pathSeparator}${AppConstants.appDownloadFolderName}${Platform.pathSeparator}$subfolder',
+      );
     } else {
       String root;
       try {

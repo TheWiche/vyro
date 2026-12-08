@@ -423,32 +423,74 @@ class _LibraryTabState extends State<LibraryTab> {
                               subtitle:
                                   'Las canciones que escuches completas en Música se guardarán aquí automáticamente para reproducirlas sin internet.',
                             )
-                          : ListView.builder(
-                              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                              itemExtent: 82,
-                              itemCount: filteredCached.length,
-                              itemBuilder: (context, index) {
-                                final track = filteredCached[index];
-                                return RepaintBoundary(
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(bottom: 10),
-                                    child: _CachedStreamTile(
-                                      track: track,
-                                      tokens: tokens,
-                                      onTap: () async {
-                                        await cubit.playTrack(
-                                          track,
-                                          queue: filteredCached,
-                                        );
-                                        widget.onPlayAudioInPlayer();
-                                      },
-                                      onAddToPlaylist: () =>
-                                          VyroPlaylistPickerSheet.show(
-                                        context,
-                                        track,
-                                      ),
+                          : LayoutBuilder(
+                              builder: (context, constraints) {
+                                final isWide = constraints.maxWidth >= 820;
+                                if (isWide) {
+                                  return GridView.builder(
+                                    padding:
+                                        const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                                    gridDelegate:
+                                        const SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: 2,
+                                      crossAxisSpacing: 14,
+                                      mainAxisSpacing: 10,
+                                      mainAxisExtent: 74,
                                     ),
-                                  ),
+                                    itemCount: filteredCached.length,
+                                    itemBuilder: (context, index) {
+                                      final track = filteredCached[index];
+                                      return RepaintBoundary(
+                                        child: _CachedStreamTile(
+                                          track: track,
+                                          tokens: tokens,
+                                          onTap: () async {
+                                            await cubit.playTrack(
+                                              track,
+                                              queue: filteredCached,
+                                            );
+                                            widget.onPlayAudioInPlayer();
+                                          },
+                                          onAddToPlaylist: () =>
+                                              VyroPlaylistPickerSheet.show(
+                                            context,
+                                            track,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  );
+                                }
+                                return ListView.builder(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                                  itemExtent: 82,
+                                  itemCount: filteredCached.length,
+                                  itemBuilder: (context, index) {
+                                    final track = filteredCached[index];
+                                    return RepaintBoundary(
+                                      child: Padding(
+                                        padding:
+                                            const EdgeInsets.only(bottom: 10),
+                                        child: _CachedStreamTile(
+                                          track: track,
+                                          tokens: tokens,
+                                          onTap: () async {
+                                            await cubit.playTrack(
+                                              track,
+                                              queue: filteredCached,
+                                            );
+                                            widget.onPlayAudioInPlayer();
+                                          },
+                                          onAddToPlaylist: () =>
+                                              VyroPlaylistPickerSheet.show(
+                                            context,
+                                            track,
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
                                 );
                               },
                             ))
@@ -460,64 +502,92 @@ class _LibraryTabState extends State<LibraryTab> {
                               subtitle:
                                   'Los audios y videos que descargues se organizarán automáticamente aquí.',
                             )
-                          : ListView.builder(
-                              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                              itemExtent: 82,
-                              itemCount: filtered.length,
-                              itemBuilder: (context, index) {
-                                final entry = filtered[index];
-                                return RepaintBoundary(
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(bottom: 10),
-                                    child: _LibraryTile(
-                                      entry: entry,
-                                      tokens: tokens,
-                                      onTap: () => _openEntry(
-                                        context,
-                                        entry,
-                                        playerState.localSavedTracks,
-                                      ),
-                                      onAddToPlaylist:
-                                          entry.mediaType == MediaType.audio
-                                              ? () =>
-                                                  VyroPlaylistPickerSheet.show(
-                                                    context,
-                                                    VyroAudioTrack(
-                                                      path: entry.path,
-                                                      title: entry.title,
-                                                      artist: entry.subtitle,
-                                                      durationMs: entry.duration
-                                                              ?.inMilliseconds ??
-                                                          0,
-                                                      sizeBytes: entry.sizeBytes,
-                                                      modifiedMs:
-                                                          entry.timestampMs,
-                                                      artworkPath:
-                                                          entry.artworkPath,
-                                                      thumbnailUrl:
-                                                          entry.thumbnailUrl,
-                                                    ),
-                                                  )
-                                              : null,
-                                      onShare: () async {
-                                        if (entry.path.isEmpty) return;
-                                        await SharePlus.instance.share(
-                                          ShareParams(
-                                            files: [XFile(entry.path)],
-                                            title: entry.title,
-                                          ),
-                                        );
-                                      },
-                                      onDelete: entry.task != null
-                                          ? () {
-                                              context.read<DownloadBloc>().add(
-                                                    RemoveTaskEvent(
-                                                      entry.task!.id,
-                                                      deletePhysicalFile: true,
-                                                    ),
-                                                  );
-                                            }
-                                          : null,
+                          : LayoutBuilder(
+                              builder: (context, constraints) {
+                                final isWide = constraints.maxWidth >= 820;
+                                Widget buildEntryTile(int index) {
+                                  final entry = filtered[index];
+                                  return _LibraryTile(
+                                    entry: entry,
+                                    tokens: tokens,
+                                    onTap: () => _openEntry(
+                                      context,
+                                      entry,
+                                      playerState.localSavedTracks,
+                                    ),
+                                    onAddToPlaylist:
+                                        entry.mediaType == MediaType.audio
+                                            ? () => VyroPlaylistPickerSheet.show(
+                                                  context,
+                                                  VyroAudioTrack(
+                                                    path: entry.path,
+                                                    title: entry.title,
+                                                    artist: entry.subtitle,
+                                                    durationMs: entry.duration
+                                                            ?.inMilliseconds ??
+                                                        0,
+                                                    sizeBytes: entry.sizeBytes,
+                                                    modifiedMs:
+                                                        entry.timestampMs,
+                                                    artworkPath:
+                                                        entry.artworkPath,
+                                                    thumbnailUrl:
+                                                        entry.thumbnailUrl,
+                                                  ),
+                                                )
+                                            : null,
+                                    onShare: () async {
+                                      if (entry.path.isEmpty) return;
+                                      await SharePlus.instance.share(
+                                        ShareParams(
+                                          files: [XFile(entry.path)],
+                                          title: entry.title,
+                                        ),
+                                      );
+                                    },
+                                    onDelete: entry.task != null
+                                        ? () {
+                                            context.read<DownloadBloc>().add(
+                                                  RemoveTaskEvent(
+                                                    entry.task!.id,
+                                                    deletePhysicalFile: true,
+                                                  ),
+                                                );
+                                          }
+                                        : null,
+                                  );
+                                }
+
+                                if (isWide) {
+                                  return GridView.builder(
+                                    padding:
+                                        const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                                    gridDelegate:
+                                        const SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: 2,
+                                      crossAxisSpacing: 14,
+                                      mainAxisSpacing: 10,
+                                      mainAxisExtent: 74,
+                                    ),
+                                    itemCount: filtered.length,
+                                    itemBuilder: (context, index) =>
+                                        RepaintBoundary(
+                                      child: buildEntryTile(index),
+                                    ),
+                                  );
+                                }
+
+                                return ListView.builder(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                                  itemExtent: 82,
+                                  itemCount: filtered.length,
+                                  itemBuilder: (context, index) =>
+                                      RepaintBoundary(
+                                    child: Padding(
+                                      padding:
+                                          const EdgeInsets.only(bottom: 10),
+                                      child: buildEntryTile(index),
                                     ),
                                   ),
                                 );

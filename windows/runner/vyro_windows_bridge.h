@@ -1,0 +1,64 @@
+#ifndef RUNNER_VYRO_WINDOWS_BRIDGE_H_
+#define RUNNER_VYRO_WINDOWS_BRIDGE_H_
+
+#include <flutter/encodable_value.h>
+#include <flutter/flutter_view_controller.h>
+#include <flutter/method_channel.h>
+#include <windows.h>
+
+#include <atomic>
+#include <cstdint>
+#include <fstream>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <vector>
+
+constexpr UINT WM_VYRO_AMPLITUDE = WM_APP + 101;
+
+class VyroWindowsBridge {
+ public:
+  explicit VyroWindowsBridge(HWND hwnd);
+  ~VyroWindowsBridge();
+
+  void AttachToController(flutter::FlutterViewController* controller);
+  void Detach();
+  void OnAmplitudeMessage(int quantized_level);
+
+ private:
+  void HandleMethodCall(
+      const flutter::MethodCall<flutter::EncodableValue>& call,
+      std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
+
+  std::string PickDirectoryDialog();
+  bool OpenShellPath(const std::string& path);
+
+  bool StartAudioCapture(int sample_rate, std::string* error_code,
+                         std::string* error_message);
+  flutter::EncodableValue StopAudioCapture();
+  void CancelAudioCapture(bool delete_file);
+
+  static void CALLBACK WaveInProc(HWAVEIN hwi, UINT uMsg, DWORD_PTR dwInstance,
+                                  DWORD_PTR dwParam1, DWORD_PTR dwParam2);
+  void ProcessAudioBuffer(WAVEHDR* header);
+
+  static std::wstring Utf8ToWide(const std::string& utf8);
+  static std::string WideToUtf8(const std::wstring& wide);
+
+  HWND hwnd_;
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;
+
+  std::mutex capture_mutex_;
+  std::atomic<bool> capturing_{false};
+  HWAVEIN wave_in_{nullptr};
+  std::vector<WAVEHDR> headers_;
+  std::vector<std::vector<char>> buffers_;
+  std::ofstream capture_stream_;
+  std::wstring capture_file_wide_;
+  std::string capture_file_utf8_;
+  int capture_sample_rate_{44100};
+  ULONGLONG capture_start_ticks_{0};
+  int64_t captured_bytes_{0};
+};
+
+#endif  // RUNNER_VYRO_WINDOWS_BRIDGE_H_

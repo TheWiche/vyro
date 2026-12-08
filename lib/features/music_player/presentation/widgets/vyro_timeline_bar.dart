@@ -11,8 +11,13 @@ import '../bloc/music_player_state.dart';
 /// duration, buffering, and active track changes so 250ms ticks never rebuild parent screens.
 class VyroTimelineBar extends StatefulWidget {
   final VyroThemeTokens tokens;
+  final bool compact;
 
-  const VyroTimelineBar({super.key, required this.tokens});
+  const VyroTimelineBar({
+    super.key,
+    required this.tokens,
+    this.compact = false,
+  });
 
   @override
   State<VyroTimelineBar> createState() => _VyroTimelineBarState();
@@ -43,44 +48,79 @@ class _VyroTimelineBarState extends State<VyroTimelineBar> {
                 .clamp(0.0, totalMs);
         final displayDuration = Duration(milliseconds: resolvedDurationMs);
 
+        final sliderTheme = SliderTheme.of(context).copyWith(
+          trackHeight: widget.compact ? 3 : 4,
+          thumbShape: RoundSliderThumbShape(
+            enabledThumbRadius: widget.compact ? 5 : 7,
+          ),
+          overlayShape: RoundSliderOverlayShape(
+            overlayRadius: widget.compact ? 11 : 15,
+          ),
+          activeTrackColor: widget.tokens.primary,
+          inactiveTrackColor: widget.tokens.progressTrack,
+          thumbColor: widget.tokens.primary,
+        );
+
+        final sliderWidget = SliderTheme(
+          data: sliderTheme,
+          child: Slider(
+            value: sliderValueMs,
+            min: 0,
+            max: totalMs,
+            onChanged: resolvedDurationMs > 0
+                ? (val) => setState(() => _scrubValueMs = val)
+                : null,
+            onChangeEnd: (val) async {
+              if (_isCommittingSeek || resolvedDurationMs <= 0) return;
+              _isCommittingSeek = true;
+              setState(() => _scrubValueMs = val);
+              await context
+                  .read<MusicPlayerCubit>()
+                  .seekTo(Duration(milliseconds: val.round()));
+              if (mounted) {
+                setState(() {
+                  _scrubValueMs = null;
+                  _isCommittingSeek = false;
+                });
+              }
+            },
+          ),
+        );
+
+        if (widget.compact) {
+          return Row(
+            children: [
+              Text(
+                Formatters.formatDuration(
+                  Duration(milliseconds: sliderValueMs.round()),
+                ),
+                style: VyroTypography.metricSmall.copyWith(
+                  fontSize: 11,
+                  color: widget.tokens.textSecondary,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: SizedBox(
+                  height: 22,
+                  child: sliderWidget,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                Formatters.formatDuration(displayDuration),
+                style: VyroTypography.metricSmall.copyWith(
+                  fontSize: 11,
+                  color: widget.tokens.textSecondary,
+                ),
+              ),
+            ],
+          );
+        }
+
         return Column(
           children: [
-            SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                trackHeight: 4,
-                thumbShape: const RoundSliderThumbShape(
-                  enabledThumbRadius: 7,
-                ),
-                overlayShape: const RoundSliderOverlayShape(
-                  overlayRadius: 15,
-                ),
-                activeTrackColor: widget.tokens.primary,
-                inactiveTrackColor: widget.tokens.progressTrack,
-                thumbColor: widget.tokens.primary,
-              ),
-              child: Slider(
-                value: sliderValueMs,
-                min: 0,
-                max: totalMs,
-                onChanged: resolvedDurationMs > 0
-                    ? (val) => setState(() => _scrubValueMs = val)
-                    : null,
-                onChangeEnd: (val) async {
-                  if (_isCommittingSeek || resolvedDurationMs <= 0) return;
-                  _isCommittingSeek = true;
-                  setState(() => _scrubValueMs = val);
-                  await context
-                      .read<MusicPlayerCubit>()
-                      .seekTo(Duration(milliseconds: val.round()));
-                  if (mounted) {
-                    setState(() {
-                      _scrubValueMs = null;
-                      _isCommittingSeek = false;
-                    });
-                  }
-                },
-              ),
-            ),
+            sliderWidget,
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6),
               child: Row(

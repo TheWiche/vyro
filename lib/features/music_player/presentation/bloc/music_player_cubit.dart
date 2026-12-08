@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/services/settings_service.dart';
 import '../../../downloader/data/datasources/youtube_extractor.dart';
 import '../../../downloader/data/models/download_task.dart';
 import '../../data/datasources/vyro_audio_player_service.dart';
+import '../../data/datasources/windows_audio_player_service.dart';
 import '../../data/datasources/yt_music_service.dart';
 import '../../data/models/vyro_audio_track.dart';
 import 'music_player_state.dart';
@@ -106,7 +108,10 @@ class MusicPlayerCubit extends Cubit<MusicPlayerState> {
     VyroAudioPlayerService? playerService,
     YtMusicService? ytMusicService,
     this.streamResolver,
-  })  : _playerService = playerService ?? NativeAndroidAudioPlayerService(),
+  })  : _playerService = playerService ??
+            (Platform.isWindows
+                ? WindowsAudioPlayerService()
+                : NativeAndroidAudioPlayerService()),
         _ytMusicService = ytMusicService ?? YtMusicService(),
         super(
           MusicPlayerState(

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../core/services/app_update_service.dart';
 import '../../core/services/native_platform_service.dart';
@@ -210,9 +211,11 @@ class _VyroUpdateDialogState extends State<VyroUpdateDialog> {
           ),
         ],
       ),
-      content: SizedBox(
-        width: double.maxFinite,
-        child: Column(
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: SizedBox(
+          width: double.maxFinite,
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -227,8 +230,13 @@ class _VyroUpdateDialogState extends State<VyroUpdateDialog> {
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.android_rounded,
-                        size: 18, color: tokens.audio),
+                    Icon(
+                      Platform.isWindows
+                          ? Icons.desktop_windows_rounded
+                          : Icons.android_rounded,
+                      size: 18,
+                      color: tokens.audio,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -331,7 +339,9 @@ class _VyroUpdateDialogState extends State<VyroUpdateDialog> {
                   ),
                   const SizedBox(width: 10),
                   Text(
-                    'Abriendo instalador de Android...',
+                    Platform.isWindows
+                        ? 'Abriendo instalador de Windows...'
+                        : 'Abriendo instalador de Android...',
                     style: VyroTypography.bodySmall.copyWith(
                       color: tokens.textPrimary,
                     ),
@@ -380,6 +390,7 @@ class _VyroUpdateDialogState extends State<VyroUpdateDialog> {
             ],
           ],
         ),
+      ),
       ),
       actions: _buildActions(tokens, asset != null),
     );

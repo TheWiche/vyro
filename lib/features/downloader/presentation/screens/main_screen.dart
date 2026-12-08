@@ -8,6 +8,7 @@ import '../../../../core/services/share_intent_service.dart';
 import '../../../../core/theme/vyro_colors.dart';
 import '../../../../core/theme/vyro_dimensions.dart';
 import '../../../../shared/navigation/vyro_bottom_navigation.dart';
+import '../../../../shared/navigation/vyro_desktop_navigation.dart';
 import '../../../../shared/widgets/vyro_logo.dart';
 import '../../../../shared/widgets/vyro_update_dialog.dart';
 import '../../../music_player/presentation/bloc/music_player_cubit.dart';
@@ -218,6 +219,46 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             onPlayAudioInPlayer: () => VyroNowPlayingScreen.open(context),
           ),
         ];
+
+        final isDesktop =
+            MediaQuery.sizeOf(context).width >= kVyroDesktopBreakpoint;
+
+        if (isDesktop) {
+          return Scaffold(
+            body: Row(
+              children: [
+                VyroDesktopSidebar(
+                  currentIndex: _currentIndex,
+                  activeDownloadsCount: activeCount,
+                  onDestinationSelected: _onTabSelected,
+                  onOpenSettings: _openSettingsScreen,
+                ),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1120),
+                      child: IndexedStack(
+                        index: _currentIndex,
+                        children: screens,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            bottomNavigationBar: VyroDesktopPlayerBar(
+              onOpenFullPlayer: () => VyroNowPlayingScreen.open(context),
+              onOpenEqualizer: () =>
+                  VyroNowPlayingScreen.openEqualizerSheet(context),
+              onOpenQueue: () => VyroNowPlayingScreen.openQueueSheet(
+                context,
+                tokens,
+                context.read<MusicPlayerCubit>().state,
+              ),
+            ),
+          );
+        }
 
         return Scaffold(
           appBar: AppBar(

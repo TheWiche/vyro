@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:media_kit/media_kit.dart';
 import 'core/services/background_service.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/settings_service.dart';
@@ -14,14 +16,21 @@ import 'features/share_modal/presentation/screens/share_modal_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (Platform.isWindows) {
+    try {
+      MediaKit.ensureInitialized();
+    } catch (_) {}
+  }
   await SettingsService.instance.initialize();
   await NotificationService.instance.initialize();
   BackgroundService.instance.initialize();
 
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-    DeviceOrientation.portraitDown,
-  ]);
+  if (Platform.isAndroid || Platform.isIOS) {
+    await SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
+  }
 
   final initialMode = SettingsService.instance.getThemeMode();
   runApp(VyroApp(initialThemeMode: initialMode));

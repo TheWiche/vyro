@@ -98,9 +98,9 @@ class NativePlatformService {
     _ensureMethodCallHandler();
   }
 
-  /// Opens Android's native directory picker (`ACTION_OPEN_DOCUMENT_TREE`).
+  /// Opens native directory picker (SAF on Android, IFileOpenDialog on Windows).
   Future<String?> pickDirectory() async {
-    if (!Platform.isAndroid) return null;
+    if (!Platform.isAndroid && !Platform.isWindows) return null;
     try {
       return await _channel.invokeMethod<String>('pickDirectory');
     } catch (_) {
@@ -145,13 +145,13 @@ class NativePlatformService {
     }
   }
 
-  /// Opens a media file using a specific Android package (via FileProvider) or fails cleanly.
+  /// Opens a media file using a specific Android package or Windows Shell.
   Future<bool> openMediaFile(
     String path, {
     required String mimeType,
     String? packageName,
   }) async {
-    if (!Platform.isAndroid) return false;
+    if (!Platform.isAndroid && !Platform.isWindows) return false;
     try {
       final ok = await _channel.invokeMethod<bool>('openMediaFile', {
         'path': path,
@@ -178,9 +178,9 @@ class NativePlatformService {
     }
   }
 
-  /// Returns true if the device currently has an active Wi-Fi or Ethernet connection.
+  /// Returns true if the device currently has an active network connection.
   Future<bool> isWifiConnected() async {
-    if (!Platform.isAndroid) return true;
+    if (!Platform.isAndroid && !Platform.isWindows) return true;
     try {
       final result = await _channel.invokeMethod<bool>('isWifiConnected');
       return result ?? true;
@@ -208,20 +208,20 @@ class NativePlatformService {
     }
   }
 
-  /// Reads versionName+versionCode from Android PackageInfo.
+  /// Reads versionName+versionCode from Android PackageInfo or Windows Runner.
   Future<String> getAppVersion() async {
-    if (!Platform.isAndroid) return '3.3.0+35';
+    if (!Platform.isAndroid && !Platform.isWindows) return '3.4.0+36';
     try {
       final version = await _channel.invokeMethod<String>('getAppVersion');
-      return (version != null && version.isNotEmpty) ? version : '3.3.0+35';
+      return (version != null && version.isNotEmpty) ? version : '3.4.0+36';
     } catch (_) {
-      return '3.3.0+35';
+      return '3.4.0+36';
     }
   }
 
-  /// Returns Android `Build.SUPPORTED_ABIS` ordered from most to least preferred.
+  /// Returns device ABIs (e.g. `['arm64-v8a']` on Android or `['windows-x64']` on Windows).
   Future<List<String>> getSupportedAbis() async {
-    if (!Platform.isAndroid) return const [];
+    if (!Platform.isAndroid && !Platform.isWindows) return const [];
     try {
       final abis = await _channel.invokeListMethod<String>('getSupportedAbis');
       return abis ?? const [];
@@ -230,9 +230,9 @@ class NativePlatformService {
     }
   }
 
-  /// Returns Android app cache directory exposed via FileProvider (`<cache-path>`).
+  /// Returns OS temp/cache directory exposed for OTA downloads.
   Future<String?> getCacheDirectory() async {
-    if (!Platform.isAndroid) return null;
+    if (!Platform.isAndroid && !Platform.isWindows) return null;
     try {
       return await _channel.invokeMethod<String>('getCacheDir');
     } catch (_) {
@@ -278,9 +278,23 @@ class NativePlatformService {
     }
   }
 
-  /// Attempts to open the specified folder in Android's file explorer.
+  /// Launches a downloaded Windows `.exe` installer via ShellExecute.
+  Future<bool> launchWindowsInstaller(String exePath) async {
+    if (!Platform.isWindows) return false;
+    try {
+      final ok = await _channel.invokeMethod<bool>(
+        'launchWindowsInstaller',
+        {'path': exePath},
+      );
+      return ok ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Opens the specified folder in the native file explorer.
   Future<bool> openFolder(String path) async {
-    if (!Platform.isAndroid) return false;
+    if (!Platform.isAndroid && !Platform.isWindows) return false;
     try {
       final ok = await _channel.invokeMethod<bool>('openFolder', {'path': path});
       return ok ?? false;
@@ -357,9 +371,9 @@ class NativePlatformService {
     }
   }
 
-  /// Starts native 44.1 kHz mono 16-bit PCM capture on Android (microphone).
+  /// Starts native 44.1 kHz mono 16-bit PCM capture (Android or Windows).
   Future<bool> startAudioCapture({int sampleRate = 44100}) async {
-    if (!Platform.isAndroid) return false;
+    if (!Platform.isAndroid && !Platform.isWindows) return false;
     _ensureMethodCallHandler();
     final ok = await _channel.invokeMethod<bool>(
       'startAudioCapture',
@@ -436,7 +450,7 @@ class NativePlatformService {
 
   /// Stops native PCM capture and returns metadata including temp file `path`.
   Future<Map<String, dynamic>?> stopAudioCapture() async {
-    if (!Platform.isAndroid) return null;
+    if (!Platform.isAndroid && !Platform.isWindows) return null;
     final raw = await _channel.invokeMethod<Map<dynamic, dynamic>>(
       'stopAudioCapture',
     );
@@ -446,7 +460,7 @@ class NativePlatformService {
 
   /// Cancels any active capture and deletes its temporary audio file.
   Future<void> cancelAudioCapture() async {
-    if (!Platform.isAndroid) return;
+    if (!Platform.isAndroid && !Platform.isWindows) return;
     try {
       await _channel.invokeMethod<bool>('cancelAudioCapture');
     } catch (_) {}

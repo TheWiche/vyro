@@ -18,11 +18,13 @@ class PermissionService {
 
   /// Check if microphone permission is granted
   Future<bool> hasMicrophonePermission() async {
+    if (Platform.isWindows) return true;
     return await Permission.microphone.isGranted;
   }
 
   /// Request microphone permission for music recognition
   Future<PermissionStatus> requestMicrophonePermission() async {
+    if (Platform.isWindows) return PermissionStatus.granted;
     final status = await Permission.microphone.status;
     if (status.isGranted) return status;
     return await Permission.microphone.request();

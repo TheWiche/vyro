@@ -1,5 +1,6 @@
 #include "flutter_window.h"
 
+#include <dwmapi.h>
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
@@ -25,6 +26,13 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  windows_bridge_ = std::make_unique<VyroWindowsBridge>(GetHandle());
+  windows_bridge_->AttachToController(flutter_controller_.get());
+
+  BOOL use_dark_mode = TRUE;
+  ::DwmSetWindowAttribute(GetHandle(), 20, &use_dark_mode,
+                          sizeof(use_dark_mode));
+
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -40,6 +48,10 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  if (windows_bridge_) {
+    windows_bridge_->Detach();
+    windows_bridge_.reset();
+  }
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -62,6 +74,19 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   }
 
   switch (message) {
+    case WM_VYRO_AMPLITUDE:
+      if (windows_bridge_) {
+        windows_bridge_->OnAmplitudeMessage(static_cast<int>(wparam));
+      }
+      return 0;
+    case WM_GETMINMAXINFO: {
+      auto* mmi = reinterpret_cast<MINMAXINFO*>(lparam);
+      const UINT dpi = ::GetDpiForWindow(hwnd);
+      const double scale = dpi > 0 ? static_cast<double>(dpi) / 96.0 : 1.0;
+      mmi->ptMinTrackSize.x = static_cast<LONG>(880.0 * scale);
+      mmi->ptMinTrackSize.y = static_cast<LONG>(600.0 * scale);
+      return 0;
+    }
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();
       break;

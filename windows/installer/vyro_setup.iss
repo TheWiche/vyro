@@ -1,0 +1,51 @@
+#ifndef AppVersion
+  #define AppVersion "3.4.0"
+#endif
+#ifndef SourceDir
+  #define SourceDir "..\..\build\windows\x64\runner\Release"
+#endif
+#ifndef OutputDir
+  #define OutputDir "..\..\build\release_assets"
+#endif
+
+[Setup]
+AppId=VYRO.Desktop.App
+AppName=VYRO
+AppVersion={#AppVersion}
+AppPublisher=VYRO
+AppPublisherURL=https://github.com/TheWiche/vyro
+AppSupportURL=https://github.com/TheWiche/vyro/releases
+AppUpdatesURL=https://github.com/TheWiche/vyro/releases
+DefaultDirName={localappdata}\Programs\VYRO
+DefaultGroupName=VYRO
+PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog
+OutputDir={#OutputDir}
+OutputBaseFilename=vyro_v{#AppVersion}_windows_x64_setup
+SetupIconFile=..\runner\resources\app_icon.ico
+UninstallDisplayIcon={app}\VYRO.exe
+Compression=lzma2/max
+SolidCompression=yes
+WizardStyle=modern dark windows11
+CloseApplications=yes
+RestartApplications=yes
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+
+[Languages]
+Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+
+[Files]
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{group}\VYRO"; Filename: "{app}\VYRO.exe"
+Name: "{group}\{cm:UninstallProgram,VYRO}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\VYRO"; Filename: "{app}\VYRO.exe"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\VYRO.exe"; Description: "{cm:LaunchProgram,VYRO}"; Flags: nowait postinstall skipifsilent

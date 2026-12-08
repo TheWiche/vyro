@@ -73,7 +73,7 @@ class VyroUpdateRelease {
         .toList();
 
     final recommended =
-        AppUpdateService.selectBestApkAsset(assets, supportedAbis);
+        AppUpdateService.selectBestPackageAsset(assets, supportedAbis);
 
     return VyroUpdateRelease(
       tagName: tagName,
@@ -182,6 +182,30 @@ class AppUpdateService {
 
   static bool isNewerVersion(String candidate, String current) {
     return compareVersions(candidate, current) > 0;
+  }
+
+  /// Selects the best update package asset for either Windows (`windows-x64`
+  /// `.exe` installer / `.zip`) or Android (`.apk` matching ABI or `universal`).
+  static VyroUpdateAsset? selectBestPackageAsset(
+    List<VyroUpdateAsset> assets,
+    List<String> supportedAbis, {
+    bool? isWindows,
+  }) {
+    final targetWindows = isWindows ??
+        supportedAbis.any((a) => a.toLowerCase().contains('windows'));
+    if (targetWindows) {
+      VyroUpdateAsset? findWin(bool Function(String lowerName) test) {
+        for (final asset in assets) {
+          if (test(asset.name.toLowerCase())) return asset;
+        }
+        return null;
+      }
+
+      return findWin((n) => n.endsWith('.exe') && n.contains('windows')) ??
+          findWin((n) => n.endsWith('.exe')) ??
+          findWin((n) => n.endsWith('.zip') && n.contains('windows'));
+    }
+    return selectBestApkAsset(assets, supportedAbis);
   }
 
   /// Selects the most appropriate `.apk` asset for [supportedAbis], falling
@@ -472,7 +496,16 @@ class AppUpdateService {
     }
   }
 
+  Future<String> installUpdatePackage(String packagePath) async {
+    if (Platform.isWindows) {
+      final launched =
+          await NativePlatformService.instance.launchWindowsInstaller(packagePath);
+      return launched ? 'launched' : 'launch_failed';
+    }
+    return NativePlatformService.instance.installApk(packagePath);
+  }
+
   Future<String> installApk(String apkPath) {
-    return NativePlatformService.instance.installApk(apkPath);
+    return installUpdatePackage(apkPath);
   }
 }

@@ -856,7 +856,6 @@ class _MusicTabState extends State<MusicTab> {
 
     final hasMoreSlot =
         state.isLoadingMoreOnline || state.exploreContinuationToken != null;
-    final totalItems = cols.length + tracks.length + (hasMoreSlot ? 1 : 0);
 
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
@@ -873,60 +872,14 @@ class _MusicTabState extends State<MusicTab> {
         }
         return false;
       },
-      child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-        itemCount: totalItems,
-        itemBuilder: (context, index) {
-          if (index < cols.length) {
-            final item = cols[index];
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: _CollectionRowTile(
-                item: item,
-                tokens: tokens,
-                onTap: () =>
-                    VyroCollectionDetailScreen.openCollection(context, item),
-              ),
-            );
-          }
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isWide = constraints.maxWidth >= 820;
 
-          final trackIdx = index - cols.length;
-          if (trackIdx >= tracks.length) {
-            if (state.isLoadingMoreOnline) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                child: Center(
-                  child: SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: tokens.primary,
-                    ),
-                  ),
-                ),
-              );
-            }
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Center(
-                child: TextButton.icon(
-                  onPressed: cubit.loadMoreOnlineMusic,
-                  icon: Icon(Icons.expand_more_rounded, color: tokens.primary),
-                  label: Text(
-                    'Cargar más resultados',
-                    style: VyroTypography.label.copyWith(color: tokens.primary),
-                  ),
-                ),
-              ),
-            );
-          }
-
-          final track = tracks[trackIdx];
-          final isActive = state.currentTrack?.path == track.path;
-          return RepaintBoundary(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 8),
+          Widget buildTrackRow(int trackIdx) {
+            final track = tracks[trackIdx];
+            final isActive = state.currentTrack?.path == track.path;
+            return RepaintBoundary(
               child: _VyroTrackRow(
                 key: ValueKey('ytm_${track.path}'),
                 track: track,
@@ -942,7 +895,118 @@ class _MusicTabState extends State<MusicTab> {
                 onLongPress: () =>
                     _showTrackContextMenu(context, tokens, track),
               ),
-            ),
+            );
+          }
+
+          return CustomScrollView(
+            slivers: [
+              if (cols.isNotEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  sliver: isWide
+                      ? SliverGrid(
+                          delegate: SliverChildBuilderDelegate(
+                            (context, idx) => _CollectionRowTile(
+                              item: cols[idx],
+                              tokens: tokens,
+                              onTap: () =>
+                                  VyroCollectionDetailScreen.openCollection(
+                                context,
+                                cols[idx],
+                              ),
+                            ),
+                            childCount: cols.length,
+                          ),
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 14,
+                            mainAxisSpacing: 8,
+                            mainAxisExtent: 74,
+                          ),
+                        )
+                      : SliverList(
+                          delegate: SliverChildBuilderDelegate(
+                            (context, idx) => Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: _CollectionRowTile(
+                                item: cols[idx],
+                                tokens: tokens,
+                                onTap: () =>
+                                    VyroCollectionDetailScreen.openCollection(
+                                  context,
+                                  cols[idx],
+                                ),
+                              ),
+                            ),
+                            childCount: cols.length,
+                          ),
+                        ),
+                ),
+              if (tracks.isNotEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                  sliver: isWide
+                      ? SliverGrid(
+                          delegate: SliverChildBuilderDelegate(
+                            (_, idx) => buildTrackRow(idx),
+                            childCount: tracks.length,
+                          ),
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 14,
+                            mainAxisSpacing: 8,
+                            mainAxisExtent: 76,
+                          ),
+                        )
+                      : SliverList(
+                          delegate: SliverChildBuilderDelegate(
+                            (_, idx) => Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: buildTrackRow(idx),
+                            ),
+                            childCount: tracks.length,
+                          ),
+                        ),
+                ),
+              if (hasMoreSlot)
+                SliverToBoxAdapter(
+                  child: state.isLoadingMoreOnline
+                      ? Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          child: Center(
+                            child: SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: tokens.primary,
+                              ),
+                            ),
+                          ),
+                        )
+                      : Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: Center(
+                            child: TextButton.icon(
+                              onPressed: cubit.loadMoreOnlineMusic,
+                              icon: Icon(
+                                Icons.expand_more_rounded,
+                                color: tokens.primary,
+                              ),
+                              label: Text(
+                                'Cargar más resultados',
+                                style: VyroTypography.label.copyWith(
+                                  color: tokens.primary,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                ),
+              const SliverToBoxAdapter(child: SizedBox(height: 16)),
+            ],
           );
         },
       ),

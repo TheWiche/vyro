@@ -759,7 +759,8 @@ class DownloadQueueManager {
           await _safeDeleteFile(secondaryAudioTempFile!);
         }
       } else if (await tempFile!.exists()) {
-        if (requiresAudioExtraction && Platform.isAndroid) {
+        if (requiresAudioExtraction &&
+            (Platform.isAndroid || Platform.isWindows)) {
           _notificationService.showProgressNotification(
             id: task.notificationId,
             title: task.title,

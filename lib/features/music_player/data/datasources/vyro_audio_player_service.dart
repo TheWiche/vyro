@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/services/settings_service.dart';
+import '../../../../core/services/storage_service.dart';
 import '../../../downloader/data/models/download_task.dart';
 import '../models/vyro_audio_track.dart';
 
@@ -572,6 +573,22 @@ class LocalAudioLibraryScanner {
       dirs.add(
         '/storage/emulated/0/Download/${AppConstants.legacyDownloadFolderName}/${AppConstants.defaultAudioSubfolder}',
       );
+    } else if (Platform.isWindows) {
+      final profile = Platform.environment['USERPROFILE'];
+      if (profile != null && profile.isNotEmpty) {
+        final winCandidate = Directory(
+          '$profile${Platform.pathSeparator}Downloads${Platform.pathSeparator}${AppConstants.appDownloadFolderName}${Platform.pathSeparator}${AppConstants.defaultAudioSubfolder}',
+        );
+        if (winCandidate.existsSync()) {
+          dirs.add(winCandidate.path);
+        }
+      } else {
+        try {
+          final winDefault =
+              await StorageService.instance.getDownloadDirectory(MediaType.audio);
+          dirs.add(winDefault.path);
+        } catch (_) {}
+      }
     }
 
     for (final task in completedAudioTasks) {
