@@ -210,12 +210,12 @@ class NativePlatformService {
 
   /// Reads versionName+versionCode from Android PackageInfo or Windows Runner.
   Future<String> getAppVersion() async {
-    if (!Platform.isAndroid && !Platform.isWindows) return '3.4.0+36';
+    if (!Platform.isAndroid && !Platform.isWindows) return '3.5.0+37';
     try {
       final version = await _channel.invokeMethod<String>('getAppVersion');
-      return (version != null && version.isNotEmpty) ? version : '3.4.0+36';
+      return (version != null && version.isNotEmpty) ? version : '3.5.0+37';
     } catch (_) {
-      return '3.4.0+36';
+      return '3.5.0+37';
     }
   }
 

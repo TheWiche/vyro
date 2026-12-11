@@ -2,9 +2,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/vyro_colors.dart';
-import '../../../../core/theme/vyro_dimensions.dart';
+import '../../../../core/theme/vyro_motion.dart';
 import '../../../../core/theme/vyro_typography.dart';
-import '../../../../shared/widgets/vyro_card.dart';
 import '../bloc/music_player_cubit.dart';
 import '../bloc/music_player_state.dart';
 
@@ -31,12 +30,12 @@ class VyroEqualizerSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = VyroThemeTokens.of(context);
     final bottomPadding = MediaQuery.of(context).padding.bottom;
+    const tabular = [FontFeature.tabularFigures()];
 
     return Container(
       decoration: BoxDecoration(
-        color: tokens.background,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border(top: BorderSide(color: tokens.border)),
+        color: tokens.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: DraggableScrollableSheet(
         expand: false,
@@ -61,48 +60,34 @@ class VyroEqualizerSheet extends StatelessWidget {
                       width: 38,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: tokens.border,
-                        borderRadius: VyroDimensions.radiusFull,
+                        color: tokens.textSecondary.withValues(alpha: 0.3),
+                        borderRadius: BorderRadius.circular(2),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 18),
 
-                  // Header + Master Toggle + Reset
+                  // Title + master toggle + reset
                   Row(
                     children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: tokens.surface,
-                          borderRadius: VyroDimensions.radiusMedium,
-                          border: Border.all(color: tokens.border),
-                        ),
-                        child: Icon(
-                          Icons.equalizer_rounded,
-                          color: state.equalizerEnabled
-                              ? tokens.primary
-                              : tokens.textSecondary,
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Ecualizador DSP',
-                              style: VyroTypography.headingSmall.copyWith(
+                              'Ecualizador',
+                              style: VyroTypography.headingLarge.copyWith(
+                                fontSize: 28,
+                                fontWeight: FontWeight.w800,
                                 color: tokens.textPrimary,
                               ),
                             ),
+                            const SizedBox(height: 2),
                             Text(
                               state.equalizerEnabled
-                                  ? 'Perfil: ${state.equalizerPresetName}'
+                                  ? 'Perfil ${state.equalizerPresetName}'
                                   : 'Desactivado',
-                              style: VyroTypography.bodySmall.copyWith(
+                              style: VyroTypography.bodyMedium.copyWith(
                                 color: state.equalizerEnabled
                                     ? tokens.primary
                                     : tokens.textSecondary,
@@ -117,7 +102,7 @@ class VyroEqualizerSheet extends StatelessWidget {
                         icon: Icon(
                           Icons.restart_alt_rounded,
                           color: tokens.textSecondary,
-                          size: 20,
+                          size: 22,
                         ),
                       ),
                       Switch.adaptive(
@@ -127,11 +112,11 @@ class VyroEqualizerSheet extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 18),
 
-                  // Presets Strip
+                  // Presets strip: tonal chips, mint when selected
                   SizedBox(
-                    height: 36,
+                    height: 44,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       itemCount: kVyroEqualizerPresets.length,
@@ -140,26 +125,25 @@ class VyroEqualizerSheet extends StatelessWidget {
                         final preset = kVyroEqualizerPresets[index];
                         final active = state.equalizerEnabled &&
                             state.equalizerPresetName == preset.name;
-                        return InkWell(
+                        return GestureDetector(
+                          behavior: HitTestBehavior.opaque,
                           onTap: () => cubit.applyEqualizerPreset(preset),
-                          borderRadius: VyroDimensions.radiusFull,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
-                            ),
+                          child: AnimatedContainer(
+                            duration: tokens.reduceAnimations
+                                ? Duration.zero
+                                : VyroMotion.base,
+                            curve: VyroMotion.snap,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
                             decoration: BoxDecoration(
-                              color: active ? tokens.primary : tokens.surface,
-                              borderRadius: VyroDimensions.radiusFull,
-                              border: Border.all(
-                                color: active ? tokens.primary : tokens.border,
-                              ),
+                              color: active ? tokens.primary : tokens.elevated,
+                              borderRadius:
+                                  BorderRadius.circular(active ? 22 : 14),
                             ),
                             alignment: Alignment.center,
                             child: Text(
                               preset.name,
                               style: VyroTypography.label.copyWith(
-                                fontSize: 12,
+                                fontSize: 13,
                                 color: active
                                     ? tokens.onPrimary
                                     : tokens.textSecondary,
@@ -170,33 +154,33 @@ class VyroEqualizerSheet extends StatelessWidget {
                       },
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 22),
 
-                  // Vertical Band Equalizer
-                  VyroCard(
-                    padding: const EdgeInsets.fromLTRB(12, 16, 12, 14),
-                    borderRadius: VyroDimensions.radiusLarge,
+                  // Bands
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(10, 18, 10, 14),
+                    decoration: BoxDecoration(
+                      color: tokens.elevated,
+                      borderRadius: BorderRadius.circular(24),
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                'BANDAS DE FRECUENCIA',
-                                style: VyroTypography.bodySmall.copyWith(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 1.0,
-                                  color: tokens.textSecondary,
+                                'Bandas',
+                                style: VyroTypography.headingSmall.copyWith(
+                                  color: tokens.textPrimary,
                                 ),
                               ),
                               Text(
                                 'dB',
-                                style: VyroTypography.metricSmall.copyWith(
-                                  fontSize: 11,
+                                style: VyroTypography.label.copyWith(
+                                  fontSize: 12,
                                   color: tokens.textSecondary,
                                 ),
                               ),
@@ -217,11 +201,13 @@ class VyroEqualizerSheet extends StatelessWidget {
                                   children: [
                                     Text(
                                       _formatDb(levelMb),
-                                      style: VyroTypography.metricSmall.copyWith(
+                                      style: VyroTypography.label.copyWith(
                                         fontSize: 10,
-                                        color: state.equalizerEnabled && levelMb != 0
-                                            ? tokens.primary
-                                            : tokens.textSecondary,
+                                        fontFeatures: tabular,
+                                        color:
+                                            state.equalizerEnabled && levelMb != 0
+                                                ? tokens.primary
+                                                : tokens.textSecondary,
                                       ),
                                     ),
                                     const SizedBox(height: 4),
@@ -243,8 +229,9 @@ class VyroEqualizerSheet extends StatelessWidget {
                                                 state.equalizerEnabled
                                                     ? tokens.primary
                                                     : tokens.disabled,
-                                            inactiveTrackColor:
-                                                tokens.progressTrack,
+                                            inactiveTrackColor: tokens
+                                                .textSecondary
+                                                .withValues(alpha: 0.22),
                                             thumbColor: state.equalizerEnabled
                                                 ? tokens.primary
                                                 : tokens.textSecondary,
@@ -267,7 +254,7 @@ class VyroEqualizerSheet extends StatelessWidget {
                                     const SizedBox(height: 4),
                                     Text(
                                       _formatHz(freqHz),
-                                      style: VyroTypography.metricSmall.copyWith(
+                                      style: VyroTypography.label.copyWith(
                                         fontSize: 11,
                                         color: tokens.textPrimary,
                                       ),
@@ -283,26 +270,26 @@ class VyroEqualizerSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 14),
 
-                  // Hardware DSP Effects (Bass Boost, Virtualizer, Loudness)
-                  VyroCard(
-                    padding: const EdgeInsets.all(16),
-                    borderRadius: VyroDimensions.radiusLarge,
+                  // Effects
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
+                    decoration: BoxDecoration(
+                      color: tokens.elevated,
+                      borderRadius: BorderRadius.circular(24),
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'EFECTOS DE AUDIO DSP',
-                          style: VyroTypography.bodySmall.copyWith(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.0,
-                            color: tokens.textSecondary,
+                          'Efectos',
+                          style: VyroTypography.headingSmall.copyWith(
+                            color: tokens.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 14),
                         _EffectSliderRow(
                           icon: Icons.speaker_outlined,
-                          label: 'Refuerzo de graves (Bass Boost)',
+                          label: 'Refuerzo de graves',
                           valueLabel:
                               '${(state.bassBoostStrength / 10).round()}%',
                           value: state.bassBoostStrength.toDouble(),
@@ -311,10 +298,10 @@ class VyroEqualizerSheet extends StatelessWidget {
                           tokens: tokens,
                           onChanged: (v) => cubit.setBassBoost(v.round()),
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 8),
                         _EffectSliderRow(
                           icon: Icons.surround_sound_outlined,
-                          label: 'Audio espacial 3D (Virtualizer)',
+                          label: 'Audio espacial',
                           valueLabel:
                               '${(state.virtualizerStrength / 10).round()}%',
                           value: state.virtualizerStrength.toDouble(),
@@ -323,10 +310,10 @@ class VyroEqualizerSheet extends StatelessWidget {
                           tokens: tokens,
                           onChanged: (v) => cubit.setVirtualizer(v.round()),
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 8),
                         _EffectSliderRow(
                           icon: Icons.volume_up_outlined,
-                          label: 'Ganancia / Preamp (Loudness)',
+                          label: 'Ganancia',
                           valueLabel:
                               '+${(state.loudnessGainMb / 100).toStringAsFixed(1)} dB',
                           value: state.loudnessGainMb.toDouble(),
@@ -371,42 +358,43 @@ class _EffectSliderRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lit = enabled && value > 0;
     return Column(
       children: [
         Row(
           children: [
             Icon(
               icon,
-              size: 18,
-              color: enabled && value > 0 ? tokens.primary : tokens.textSecondary,
+              size: 20,
+              color: lit ? tokens.primary : tokens.textSecondary,
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             Expanded(
               child: Text(
                 label,
                 style: VyroTypography.label.copyWith(
-                  fontSize: 13,
+                  fontSize: 14,
                   color: tokens.textPrimary,
                 ),
               ),
             ),
             Text(
               valueLabel,
-              style: VyroTypography.metricSmall.copyWith(
-                fontSize: 12,
-                color:
-                    enabled && value > 0 ? tokens.primary : tokens.textSecondary,
+              style: VyroTypography.label.copyWith(
+                fontSize: 13,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                color: lit ? tokens.primary : tokens.textSecondary,
               ),
             ),
           ],
         ),
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
-            trackHeight: 3.5,
-            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-            overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+            trackHeight: 4,
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
             activeTrackColor: enabled ? tokens.primary : tokens.disabled,
-            inactiveTrackColor: tokens.progressTrack,
+            inactiveTrackColor: tokens.textSecondary.withValues(alpha: 0.22),
             thumbColor: enabled ? tokens.primary : tokens.textSecondary,
           ),
           child: Slider(

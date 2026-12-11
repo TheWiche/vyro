@@ -227,7 +227,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('ACERCA DE Y ACTUALIZACIONES'), findsOneWidget);
+      expect(find.text('Acerca de y actualizaciones'), findsOneWidget);
       expect(find.text('Buscar al iniciar'), findsOneWidget);
       expect(find.text('Actualización v3.3.0'), findsOneWidget);
     });

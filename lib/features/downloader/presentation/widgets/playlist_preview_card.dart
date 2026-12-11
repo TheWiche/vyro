@@ -70,7 +70,7 @@ class _PlaylistPreviewCardState extends State<PlaylistPreviewCard> {
 
     return VyroCard(
       padding: const EdgeInsets.all(14),
-      borderRadius: VyroDimensions.radiusLarge,
+      borderRadius: const BorderRadius.all(Radius.circular(20)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -79,7 +79,7 @@ class _PlaylistPreviewCardState extends State<PlaylistPreviewCard> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ClipRRect(
-                borderRadius: VyroDimensions.radiusMedium,
+                borderRadius: VyroDimensions.radiusLarge,
                 child: Container(
                   width: 60,
                   height: 60,
@@ -130,26 +130,15 @@ class _PlaylistPreviewCardState extends State<PlaylistPreviewCard> {
                     ),
                     const SizedBox(height: 6),
                     Wrap(
-                      spacing: 6,
+                      spacing: 8,
                       runSpacing: 4,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: tokens.primary.withValues(alpha: 0.14),
-                            borderRadius: VyroDimensions.radiusFull,
-                          ),
-                          child: Text(
-                            playlist.platformLabel,
-                            style: VyroTypography.bodySmall.copyWith(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              color: tokens.primary,
-                            ),
+                        Text(
+                          playlist.platformLabel,
+                          style: VyroTypography.bodySmall.copyWith(
+                            fontSize: 11,
+                            color: tokens.textSecondary,
                           ),
                         ),
                         Text(
@@ -180,11 +169,12 @@ class _PlaylistPreviewCardState extends State<PlaylistPreviewCard> {
               ),
               IconButton(
                 onPressed: widget.onClear,
-                tooltip: 'Limpiar',
-                visualDensity: VisualDensity.compact,
+                tooltip: 'Quitar',
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                padding: EdgeInsets.zero,
                 icon: Icon(
                   Icons.close_rounded,
-                  size: 18,
+                  size: 20,
                   color: tokens.textSecondary,
                 ),
               ),
@@ -192,8 +182,6 @@ class _PlaylistPreviewCardState extends State<PlaylistPreviewCard> {
           ),
 
           const SizedBox(height: 12),
-          Divider(height: 1, color: tokens.border),
-          const SizedBox(height: 8),
 
           if (playlist.items.length > 8) ...[
             TextField(
@@ -205,10 +193,24 @@ class _PlaylistPreviewCardState extends State<PlaylistPreviewCard> {
               ),
               decoration: InputDecoration(
                 isDense: true,
-                hintText: 'Filtrar canciones de esta lista...',
+                filled: true,
+                fillColor: tokens.elevated,
+                border: const OutlineInputBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(14)),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: const OutlineInputBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(14)),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: const OutlineInputBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(14)),
+                  borderSide: BorderSide.none,
+                ),
+                hintText: 'Buscar en la lista',
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 12,
-                  vertical: 9,
+                  vertical: 12,
                 ),
                 prefixIcon: Icon(
                   Icons.search_rounded,
@@ -370,7 +372,7 @@ class _PlaylistTrackRow extends StatelessWidget {
         ? Formatters.formatDuration(item.duration!)
         : null;
     final subLine =
-        durStr != null ? '${item.artist} · $durStr' : item.artist;
+        durStr != null ? '${item.artist}, $durStr' : item.artist;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
@@ -381,14 +383,9 @@ class _PlaylistTrackRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             color: item.selected
-                ? tokens.primary.withValues(alpha: 0.08)
+                ? tokens.primary.withValues(alpha: 0.14)
                 : tokens.elevated,
             borderRadius: VyroDimensions.radiusMedium,
-            border: Border.all(
-              color: item.selected
-                  ? tokens.primary.withValues(alpha: 0.45)
-                  : tokens.border,
-            ),
           ),
           child: Row(
             children: [
@@ -401,7 +398,7 @@ class _PlaylistTrackRow extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               ClipRRect(
-                borderRadius: VyroDimensions.radiusSmall,
+                borderRadius: const BorderRadius.all(Radius.circular(10)),
                 child: Container(
                   width: 40,
                   height: 40,
@@ -463,7 +460,8 @@ class _PlaylistTrackRow extends StatelessWidget {
               IconButton(
                 onPressed: onDownloadSingle,
                 tooltip: 'Descargar esta canción',
-                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                padding: EdgeInsets.zero,
                 icon: Icon(
                   Icons.download_rounded,
                   size: 19,

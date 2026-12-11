@@ -177,9 +177,8 @@ class _VyroUpdateDialogState extends State<VyroUpdateDialog> {
 
     return AlertDialog(
       backgroundColor: tokens.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: VyroDimensions.radiusLarge,
-        side: BorderSide(color: tokens.border),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(28)),
       ),
       titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
       contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
@@ -226,7 +225,6 @@ class _VyroUpdateDialogState extends State<VyroUpdateDialog> {
                 decoration: BoxDecoration(
                   color: tokens.elevated,
                   borderRadius: VyroDimensions.radiusMedium,
-                  border: Border.all(color: tokens.border),
                 ),
                 child: Row(
                   children: [
@@ -356,9 +354,6 @@ class _VyroUpdateDialogState extends State<VyroUpdateDialog> {
                 decoration: BoxDecoration(
                   color: tokens.warning.withValues(alpha: 0.12),
                   borderRadius: VyroDimensions.radiusMedium,
-                  border: Border.all(
-                    color: tokens.warning.withValues(alpha: 0.4),
-                  ),
                 ),
                 child: Text(
                   _errorMessage ??
@@ -376,9 +371,6 @@ class _VyroUpdateDialogState extends State<VyroUpdateDialog> {
                 decoration: BoxDecoration(
                   color: tokens.error.withValues(alpha: 0.12),
                   borderRadius: VyroDimensions.radiusMedium,
-                  border: Border.all(
-                    color: tokens.error.withValues(alpha: 0.4),
-                  ),
                 ),
                 child: Text(
                   _errorMessage!,
@@ -426,6 +418,9 @@ class _VyroUpdateDialogState extends State<VyroUpdateDialog> {
             style: FilledButton.styleFrom(
               backgroundColor: tokens.primary,
               foregroundColor: tokens.background,
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(14)),
+              ),
             ),
             child: const Text('Instalar ahora'),
           ),
@@ -443,6 +438,9 @@ class _VyroUpdateDialogState extends State<VyroUpdateDialog> {
               style: FilledButton.styleFrom(
                 backgroundColor: tokens.primary,
                 foregroundColor: tokens.background,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(14)),
+                ),
               ),
               child: const Text('Reintentar'),
             ),
@@ -470,6 +468,9 @@ class _VyroUpdateDialogState extends State<VyroUpdateDialog> {
             style: FilledButton.styleFrom(
               backgroundColor: tokens.primary,
               foregroundColor: tokens.background,
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(14)),
+              ),
             ),
             child: const Text('Descargar e instalar'),
           ),

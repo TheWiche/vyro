@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/vyro_colors.dart';
-import '../../../../core/theme/vyro_dimensions.dart';
+import '../../../../core/theme/vyro_motion.dart';
 import '../../../../core/theme/vyro_typography.dart';
 import '../../../../shared/widgets/vyro_download_card.dart';
 import '../../data/models/download_task.dart';
@@ -14,8 +14,8 @@ enum DownloadsFilter {
   failed,
 }
 
-/// VYRO Downloads screen — focused active & failed download monitor.
-/// Completed downloads are consolidated cleanly inside Biblioteca to eliminate duplication.
+/// 'Cola' pane of the Capture layer: quiet monitor for active & failed downloads.
+/// Finished downloads live in Offline.
 class DownloadsTab extends StatefulWidget {
   final VoidCallback onPlayAudioInPlayer;
   final VoidCallback? onGoToLibrary;
@@ -71,19 +71,29 @@ class _DownloadsTabState extends State<DownloadsTab> {
 
         return Column(
           children: [
-            // Header
+            // Slim toolbar: text toggles + quiet tools
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 16, 10),
+              padding: const EdgeInsets.fromLTRB(20, 0, 8, 0),
               child: Row(
                 children: [
-                  Expanded(
-                    child: Text(
-                      'Descargas',
-                      style: VyroTypography.headingLarge.copyWith(
-                        color: tokens.textPrimary,
-                      ),
-                    ),
+                  _FilterToggle(
+                    label: 'En curso',
+                    count: inProgress.length,
+                    active: _filter == DownloadsFilter.inProgress,
+                    tokens: tokens,
+                    onTap: () =>
+                        setState(() => _filter = DownloadsFilter.inProgress),
                   ),
+                  const SizedBox(width: 6),
+                  _FilterToggle(
+                    label: 'Fallidas',
+                    count: failed.length,
+                    active: _filter == DownloadsFilter.failed,
+                    tokens: tokens,
+                    onTap: () =>
+                        setState(() => _filter = DownloadsFilter.failed),
+                  ),
+                  const Spacer(),
                   IconButton(
                     onPressed: () {
                       setState(() {
@@ -95,19 +105,27 @@ class _DownloadsTabState extends State<DownloadsTab> {
                       });
                     },
                     tooltip: 'Buscar',
+                    constraints:
+                        const BoxConstraints(minWidth: 44, minHeight: 44),
                     icon: Icon(
-                      _showSearch ? Icons.search_off_rounded : Icons.search_rounded,
-                      color: _showSearch ? tokens.primary : tokens.textSecondary,
+                      _showSearch
+                          ? Icons.search_off_rounded
+                          : Icons.search_rounded,
+                      color:
+                          _showSearch ? tokens.primary : tokens.textSecondary,
                       size: 22,
                     ),
                   ),
                   PopupMenuButton<String>(
+                    tooltip: 'Más opciones',
+                    constraints:
+                        const BoxConstraints(minWidth: 44, minHeight: 44),
                     icon: Icon(
-                      Icons.more_vert_rounded,
+                      Icons.more_horiz_rounded,
                       color: tokens.textSecondary,
                       size: 22,
                     ),
-                    color: tokens.surface,
+                    color: tokens.elevated,
                     onSelected: (value) {
                       if (value == 'clear_completed') {
                         context
@@ -176,7 +194,7 @@ class _DownloadsTabState extends State<DownloadsTab> {
 
             if (_showSearch)
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
                 child: TextField(
                   controller: _searchController,
                   autofocus: true,
@@ -185,7 +203,22 @@ class _DownloadsTabState extends State<DownloadsTab> {
                     color: tokens.textPrimary,
                   ),
                   decoration: InputDecoration(
-                    hintText: 'Filtrar descargas...',
+                    hintText: 'Filtrar descargas',
+                    filled: true,
+                    fillColor: tokens.surface,
+                    isDense: true,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      borderSide: BorderSide.none,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      borderSide: BorderSide.none,
+                    ),
                     prefixIcon: Icon(
                       Icons.search_rounded,
                       color: tokens.textSecondary,
@@ -197,6 +230,7 @@ class _DownloadsTabState extends State<DownloadsTab> {
                               _searchController.clear();
                               setState(() => _query = '');
                             },
+                            tooltip: 'Borrar búsqueda',
                             icon: Icon(
                               Icons.close_rounded,
                               color: tokens.textSecondary,
@@ -208,85 +242,40 @@ class _DownloadsTabState extends State<DownloadsTab> {
                 ),
               ),
 
-            // 2 Focused Pills (En curso · Fallidas)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-              child: Row(
-                children: [
-                  _FilterPill(
-                    label: inProgress.isEmpty
-                        ? 'En proceso'
-                        : 'En proceso (${inProgress.length})',
-                    active: _filter == DownloadsFilter.inProgress,
-                    tokens: tokens,
-                    onTap: () =>
-                        setState(() => _filter = DownloadsFilter.inProgress),
-                  ),
-                  const SizedBox(width: 8),
-                  _FilterPill(
-                    label: failed.isEmpty ? 'Fallidas' : 'Fallidas (${failed.length})',
-                    active: _filter == DownloadsFilter.failed,
-                    tokens: tokens,
-                    onTap: () =>
-                        setState(() => _filter = DownloadsFilter.failed),
-                  ),
-                ],
-              ),
-            ),
-
             if (completedCount > 0 && widget.onGoToLibrary != null)
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                child: InkWell(
-                  onTap: widget.onGoToLibrary,
-                  borderRadius: VyroDimensions.radiusMedium,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 11,
+                padding: const EdgeInsets.fromLTRB(20, 2, 8, 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        completedCount == 1
+                            ? '1 descarga lista en Offline'
+                            : '$completedCount descargas listas en Offline',
+                        style: VyroTypography.bodySmall.copyWith(
+                          color: tokens.textSecondary,
+                        ),
+                      ),
                     ),
-                    decoration: BoxDecoration(
-                      color: tokens.surface,
-                      borderRadius: VyroDimensions.radiusMedium,
-                      border: Border.all(color: tokens.border),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.folder_copy_outlined,
-                          size: 18,
+                    TextButton(
+                      onPressed: widget.onGoToLibrary,
+                      style: TextButton.styleFrom(
+                        foregroundColor: tokens.primary,
+                        minimumSize: const Size(44, 44),
+                      ),
+                      child: Text(
+                        'Abrir',
+                        style: VyroTypography.label.copyWith(
                           color: tokens.primary,
+                          fontSize: 13,
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            '$completedCount descarga(s) lista(s) en Biblioteca',
-                            style: VyroTypography.bodySmall.copyWith(
-                              color: tokens.textPrimary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          'Abrir',
-                          style: VyroTypography.label.copyWith(
-                            color: tokens.primary,
-                            fontSize: 12,
-                          ),
-                        ),
-                        const SizedBox(width: 2),
-                        Icon(
-                          Icons.chevron_right_rounded,
-                          size: 18,
-                          color: tokens.primary,
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
 
-            // List / 2-Column Desktop Grid or Empty State
+            // List / 2-column desktop grid or empty state
             Expanded(
               child: filteredItems.isEmpty
                   ? _buildEmptyState(tokens, completedCount)
@@ -315,15 +304,18 @@ class _DownloadsTabState extends State<DownloadsTab> {
                           );
                         }
 
+                        final bottomPad =
+                            MediaQuery.paddingOf(context).bottom + 32;
+
                         if (constraints.maxWidth >= 820) {
                           return GridView.builder(
-                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                            padding: EdgeInsets.fromLTRB(20, 8, 20, bottomPad),
                             gridDelegate:
                                 const SliverGridDelegateWithFixedCrossAxisCount(
                               crossAxisCount: 2,
-                              crossAxisSpacing: 14,
-                              mainAxisSpacing: 12,
-                              mainAxisExtent: 124,
+                              crossAxisSpacing: 10,
+                              mainAxisSpacing: 10,
+                              mainAxisExtent: 132,
                             ),
                             itemCount: filteredItems.length,
                             itemBuilder: (_, index) => buildCard(index),
@@ -331,10 +323,10 @@ class _DownloadsTabState extends State<DownloadsTab> {
                         }
 
                         return ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                          padding: EdgeInsets.fromLTRB(20, 8, 20, bottomPad),
                           itemCount: filteredItems.length,
                           separatorBuilder: (_, _) =>
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 10),
                           itemBuilder: (_, index) => buildCard(index),
                         );
                       },
@@ -347,48 +339,36 @@ class _DownloadsTabState extends State<DownloadsTab> {
   }
 
   Widget _buildEmptyState(VyroThemeTokens tokens, int completedCount) {
-    final (IconData icon, String title, String subtitle) = switch (_filter) {
+    final (String title, String subtitle) = switch (_filter) {
       DownloadsFilter.inProgress => (
-          Icons.download_done_rounded,
-          'Sin descargas en proceso',
+          'Nada en cola',
           completedCount > 0
-              ? 'Todas tus descargas completadas están organizadas en Biblioteca.'
-              : 'Las descargas activas o en cola aparecerán aquí.',
+              ? 'Tus descargas terminadas ya están en Offline. Pega un enlace en Guardar para sumar más.'
+              : 'Pega un enlace en Guardar y la descarga aparecerá aquí.',
         ),
       DownloadsFilter.failed => (
-          Icons.check_circle_outline_rounded,
-          'Todo en orden',
-          'No tienes descargas fallidas ni canceladas.',
+          'Sin fallidas',
+          'Todo lo que pediste se descargó sin problemas.',
         ),
     };
 
-    return Center(
+    return Align(
+      alignment: Alignment.topLeft,
       child: Padding(
-        padding: const EdgeInsets.all(28),
+        padding: const EdgeInsets.fromLTRB(20, 40, 20, 0),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 68,
-              height: 68,
-              decoration: BoxDecoration(
-                color: tokens.surface,
-                shape: BoxShape.circle,
-                border: Border.all(color: tokens.border),
-              ),
-              child: Icon(icon, color: tokens.textSecondary, size: 30),
-            ),
-            const SizedBox(height: 16),
             Text(
               title,
-              style: VyroTypography.headingSmall.copyWith(
+              style: VyroTypography.headingMedium.copyWith(
                 color: tokens.textPrimary,
               ),
             ),
             const SizedBox(height: 6),
             Text(
               subtitle,
-              textAlign: TextAlign.center,
               style: VyroTypography.bodyMedium.copyWith(
                 color: tokens.textSecondary,
               ),
@@ -400,14 +380,17 @@ class _DownloadsTabState extends State<DownloadsTab> {
   }
 }
 
-class _FilterPill extends StatelessWidget {
+/// Quiet text toggle with a count. Active = primary text + mint underline dot.
+class _FilterToggle extends StatelessWidget {
   final String label;
+  final int count;
   final bool active;
   final VyroThemeTokens tokens;
   final VoidCallback onTap;
 
-  const _FilterPill({
+  const _FilterToggle({
     required this.label,
+    required this.count,
     required this.active,
     required this.tokens,
     required this.onTap,
@@ -415,30 +398,60 @@ class _FilterPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
+    final duration =
+        tokens.reduceAnimations ? Duration.zero : VyroMotion.fast;
+    return Semantics(
+      button: true,
+      selected: active,
+      label: count > 0 ? '$label, $count' : label,
       child: InkWell(
         onTap: onTap,
-        borderRadius: VyroDimensions.radiusFull,
-        child: AnimatedContainer(
-          duration: Duration(milliseconds: tokens.reduceAnimations ? 0 : 180),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
-          decoration: BoxDecoration(
-            color: active ? tokens.primary : tokens.surface,
-            borderRadius: VyroDimensions.radiusFull,
-            border: Border.all(
-              color: active ? tokens.primary : tokens.border,
-            ),
-          ),
-          alignment: Alignment.center,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              label,
-              maxLines: 1,
-              style: VyroTypography.label.copyWith(
-                fontSize: 12,
-                color: active ? tokens.onPrimary : tokens.textSecondary,
-              ),
+        borderRadius: BorderRadius.circular(14),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                AnimatedDefaultTextStyle(
+                  duration: duration,
+                  curve: VyroMotion.settle,
+                  style: VyroTypography.label.copyWith(
+                    fontSize: 14,
+                    fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                    color: active ? tokens.textPrimary : tokens.textSecondary,
+                  ),
+                  child: Text(label),
+                ),
+                if (count > 0) ...[
+                  const SizedBox(width: 6),
+                  AnimatedContainer(
+                    duration: duration,
+                    curve: VyroMotion.snap,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: active
+                          ? tokens.primary.withValues(alpha: 0.16)
+                          : tokens.surface,
+                      borderRadius: BorderRadius.circular(active ? 10 : 6),
+                    ),
+                    child: Text(
+                      '$count',
+                      style: VyroTypography.metricSmall.copyWith(
+                        fontSize: 11,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color:
+                            active ? tokens.primary : tokens.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ),

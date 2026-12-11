@@ -7,7 +7,6 @@ import '../../../../core/theme/vyro_colors.dart';
 import '../../../../core/theme/vyro_dimensions.dart';
 import '../../../../core/theme/vyro_typography.dart';
 import '../../../../core/utils/formatters.dart';
-import '../../../../shared/widgets/vyro_card.dart';
 import '../../data/models/download_task.dart';
 
 class CompletedTaskCard extends StatelessWidget {
@@ -153,166 +152,136 @@ class CompletedTaskCard extends StatelessWidget {
         ? dateFormat.format(task.completedAt!)
         : 'Reciente';
 
-    return VyroCard(
-      padding: const EdgeInsets.all(VyroDimensions.space4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final icon =
+        isAudio ? Icons.music_note_rounded : Icons.videocam_outlined;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Row(
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ClipRRect(
-                borderRadius: VyroDimensions.radiusSmall,
-                child: Container(
-                  width: 52,
-                  height: 52,
-                  color: tokens.elevated,
-                  child: task.thumbnailUrl != null
-                      ? Image.network(
-                          task.thumbnailUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => Icon(
-                            isAudio
-                                ? Icons.music_note_rounded
-                                : Icons.videocam_outlined,
-                            color: tokens.primary,
-                            size: 22,
-                          ),
-                        )
-                      : Icon(
-                          isAudio
-                              ? Icons.music_note_rounded
-                              : Icons.videocam_outlined,
-                          color: tokens.primary,
-                          size: 22,
-                        ),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              width: 52,
+              height: 52,
+              color: tokens.elevated,
+              child: task.thumbnailUrl != null
+                  ? Image.network(
+                      task.thumbnailUrl!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) =>
+                          Icon(icon, color: tokens.primary, size: 22),
+                    )
+                  : Icon(icon, color: tokens.primary, size: 22),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  task.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: VyroTypography.label.copyWith(
+                    fontSize: 14,
+                    color: tokens.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${task.fileExtension.toUpperCase()}   ${Formatters.formatBytes(task.downloadedBytes)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: VyroTypography.bodySmall.copyWith(
+                    fontSize: 12,
+                    color: tokens.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  formattedDate,
+                  maxLines: 1,
+                  style: VyroTypography.metricSmall.copyWith(
+                    fontSize: 11,
+                    color: tokens.textSecondary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 4),
+          Tooltip(
+            message: 'Reproducir',
+            child: Material(
+              color: tokens.primary.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                onTap: () => _openFile(context),
+                borderRadius: BorderRadius.circular(16),
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Icon(
+                    Icons.play_arrow_rounded,
+                    size: 24,
+                    color: tokens.primary,
+                  ),
                 ),
               ),
-              const SizedBox(width: VyroDimensions.space3),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            ),
+          ),
+          PopupMenuButton<String>(
+            tooltip: 'Más opciones',
+            color: tokens.elevated,
+            icon: Icon(
+              Icons.more_vert_rounded,
+              size: 22,
+              color: tokens.textSecondary,
+            ),
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            onSelected: (value) {
+              if (value == 'share') {
+                _shareFile();
+              } else if (value == 'delete') {
+                _showDeleteDialog(context);
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem<String>(
+                value: 'share',
+                child: Row(
                   children: [
+                    Icon(Icons.share_outlined,
+                        size: 18, color: tokens.textSecondary),
+                    const SizedBox(width: 10),
                     Text(
-                      task.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: VyroTypography.label.copyWith(
-                        fontSize: 15,
-                        color: tokens.textPrimary,
-                      ),
+                      'Compartir',
+                      style: VyroTypography.bodyMedium
+                          .copyWith(color: tokens.textPrimary),
                     ),
-                    const SizedBox(height: VyroDimensions.space1),
-                    Wrap(
-                      spacing: VyroDimensions.space2,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: tokens.primary.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            task.fileExtension.toUpperCase(),
-                            style: VyroTypography.metricSmall.copyWith(
-                              fontSize: 11,
-                              color: tokens.primary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          '${Formatters.formatBytes(task.downloadedBytes)} · $formattedDate',
-                          style: VyroTypography.metricSmall.copyWith(
-                            color: tokens.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (task.specSummary != null &&
-                        task.specSummary!.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        task.specSummary!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: VyroTypography.bodySmall.copyWith(
-                          color: tokens.textSecondary,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: VyroDimensions.space3),
-          Divider(height: 1, color: tokens.border),
-          const SizedBox(height: VyroDimensions.space3),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 42),
-                    side: BorderSide(color: tokens.border),
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: VyroDimensions.radiusMedium,
+              PopupMenuItem<String>(
+                value: 'delete',
+                child: Row(
+                  children: [
+                    Icon(Icons.delete_outline_rounded,
+                        size: 18, color: tokens.error),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Eliminar',
+                      style: VyroTypography.bodyMedium
+                          .copyWith(color: tokens.error),
                     ),
-                  ),
-                  onPressed: () => _openFile(context),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.play_arrow_rounded,
-                        size: 18,
-                        color: tokens.primary,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Reproducir',
-                        style: VyroTypography.label
-                            .copyWith(color: tokens.textPrimary),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: VyroDimensions.space2),
-              IconButton(
-                icon: Icon(Icons.share_outlined, color: tokens.textPrimary, size: 20),
-                onPressed: _shareFile,
-                tooltip: 'Compartir',
-                style: IconButton.styleFrom(
-                  minimumSize: const Size(42, 42),
-                  backgroundColor: tokens.elevated,
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: VyroDimensions.radiusMedium,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              IconButton(
-                icon: Icon(
-                  Icons.delete_outline_rounded,
-                  color: tokens.error,
-                  size: 20,
-                ),
-                onPressed: () => _showDeleteDialog(context),
-                tooltip: 'Eliminar',
-                style: IconButton.styleFrom(
-                  minimumSize: const Size(42, 42),
-                  backgroundColor: tokens.error.withValues(alpha: 0.12),
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: VyroDimensions.radiusMedium,
-                  ),
+                  ],
                 ),
               ),
             ],

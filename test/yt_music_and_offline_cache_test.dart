@@ -464,7 +464,7 @@ void main() {
     });
 
     testWidgets(
-        'VyroNowPlayingScreen displays offline cache badge, Download action, and interactive Cola sheet',
+        'VyroNowPlayingScreen displays offline cache badge, Download action, and interactive queue sheet',
         (tester) async {
       final fakeService = _TestStreamAudioPlayerService();
       final downloadBloc = DownloadBloc(
@@ -507,17 +507,20 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      // The now-playing screen runs continuous animations (waveform / pulse),
+      // so pumpAndSettle would never settle; advance time explicitly.
+      await tester.pump(const Duration(milliseconds: 600));
 
-      expect(find.text('EN CACHÉ OFFLINE'), findsOneWidget);
+      expect(find.text('En caché offline'), findsOneWidget);
+      expect(find.byTooltip('Guardar en el dispositivo'), findsOneWidget);
       expect(find.text('Starlight Synth'), findsOneWidget);
       expect(find.text('Retro Vibes'), findsOneWidget);
-      expect(find.text('Cola (1)'), findsOneWidget);
-      expect(find.text('Guardar'), findsOneWidget);
+      expect(find.byTooltip('Cola (1)'), findsOneWidget);
 
-      await tester.tap(find.text('Cola (1)'));
-      await tester.pumpAndSettle();
-      expect(find.text('Cola · A continuación (1)'), findsOneWidget);
+      await tester.tap(find.byTooltip('Cola (1)'));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('A continuación'), findsOneWidget);
+      expect(find.text('1 canciones en la cola'), findsOneWidget);
 
       await cubit.close();
     });

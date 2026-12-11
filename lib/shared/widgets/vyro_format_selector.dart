@@ -91,11 +91,9 @@ class VyroFormatSelector extends StatelessWidget {
         Row(
           children: [
             Text(
-              'FORMATO',
-              style: VyroTypography.bodySmall.copyWith(
-                color: tokens.textSecondary,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.9,
+              'Formato',
+              style: VyroTypography.label.copyWith(
+                color: tokens.textPrimary,
               ),
             ),
             if (isResolvingFormats) ...[
@@ -152,7 +150,9 @@ class VyroFormatSelector extends StatelessWidget {
             const SizedBox(height: VyroDimensions.space3),
             Text(
               'Formato de audio',
-              style: VyroTypography.label.copyWith(color: tokens.textSecondary),
+              style: VyroTypography.bodySmall.copyWith(
+                color: tokens.textSecondary,
+              ),
             ),
             const SizedBox(height: VyroDimensions.space2),
             Row(
@@ -182,7 +182,9 @@ class VyroFormatSelector extends StatelessWidget {
             const SizedBox(height: VyroDimensions.space2),
             Text(
               'Calidad y bitrate',
-              style: VyroTypography.label.copyWith(color: tokens.textSecondary),
+              style: VyroTypography.bodySmall.copyWith(
+                color: tokens.textSecondary,
+              ),
             ),
             const SizedBox(height: VyroDimensions.space1 + 2),
             if (compact)
@@ -242,7 +244,9 @@ class VyroFormatSelector extends StatelessWidget {
           const SizedBox(height: VyroDimensions.space3),
           Text(
             'Resolución de video',
-            style: VyroTypography.label.copyWith(color: tokens.textSecondary),
+            style: VyroTypography.bodySmall.copyWith(
+              color: tokens.textSecondary,
+            ),
           ),
           const SizedBox(height: VyroDimensions.space2),
           if (compact)
@@ -290,7 +294,9 @@ class VyroFormatSelector extends StatelessWidget {
             const SizedBox(height: VyroDimensions.space2),
             Text(
               'Formato y códec',
-              style: VyroTypography.label.copyWith(color: tokens.textSecondary),
+              style: VyroTypography.bodySmall.copyWith(
+                color: tokens.textSecondary,
+              ),
             ),
             const SizedBox(height: VyroDimensions.space1 + 2),
             if (compact)
@@ -332,7 +338,7 @@ class VyroFormatSelector extends StatelessWidget {
                     title:
                         '${opt.container.toUpperCase()} · ${opt.videoCodec} + ${opt.audioCodec}',
                     subtitle: '$extraTag · ${opt.compatibilityNote}',
-                    badge: opt.isMuxed ? 'RÁPIDO' : '${opt.height}p',
+                    badge: opt.isMuxed ? 'Rápido' : '${opt.height}p',
                     sizeBytes: opt.totalSizeBytes,
                     selected: isSelected,
                     tokens: tokens,
@@ -368,6 +374,40 @@ class VyroFormatSelector extends StatelessWidget {
   }
 }
 
+const _kTileRadius = BorderRadius.all(Radius.circular(16));
+const _kChipRadius = BorderRadius.all(Radius.circular(12));
+
+/// Tonal selectable surface: elevated when idle, mint when selected. No border.
+class _TonalSelectable extends StatelessWidget {
+  final bool selected;
+  final BorderRadius radius;
+  final VyroThemeTokens tokens;
+  final VoidCallback onTap;
+  final Widget child;
+
+  const _TonalSelectable({
+    required this.selected,
+    required this.radius,
+    required this.tokens,
+    required this.onTap,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? tokens.primary : tokens.elevated,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(onTap: onTap, borderRadius: radius, child: child),
+      ),
+    );
+  }
+}
+
 class _FormatTile extends StatelessWidget {
   final String title;
   final String subtitle;
@@ -388,81 +428,53 @@ class _FormatTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = VyroThemeTokens.of(context);
-    final bg = isSelected
-        ? tokens.primary.withValues(alpha: tokens.isDark ? 0.11 : 0.08)
-        : tokens.elevated;
-    final border = isSelected ? tokens.primary : tokens.border;
+    final fg = isSelected ? tokens.onPrimary : tokens.textPrimary;
+    final fgSoft = isSelected
+        ? tokens.onPrimary.withValues(alpha: 0.72)
+        : tokens.textSecondary;
 
-    return Material(
-      color: bg,
-      shape: RoundedRectangleBorder(
-        borderRadius: VyroDimensions.radiusMedium,
-        side: BorderSide(color: border, width: isSelected ? 1.5 : 1),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: VyroDimensions.radiusMedium,
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: VyroDimensions.space3,
-            vertical: compact ? VyroDimensions.space3 : 14,
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? tokens.primary.withValues(alpha: 0.18)
-                      : tokens.surface,
-                  borderRadius: VyroDimensions.radiusSmall,
-                ),
-                child: Icon(
-                  icon,
-                  color: isSelected ? tokens.primary : tokens.textSecondary,
-                  size: 19,
-                ),
-              ),
-              const SizedBox(width: VyroDimensions.space3),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: VyroTypography.label.copyWith(
-                        color: tokens.textPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
+    return _TonalSelectable(
+      selected: isSelected,
+      radius: _kTileRadius,
+      tokens: tokens,
+      onTap: onTap,
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: VyroDimensions.space3,
+          vertical: compact ? VyroDimensions.space3 : 14,
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: fg, size: 22),
+            const SizedBox(width: VyroDimensions.space3),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: VyroTypography.label.copyWith(
+                      color: fg,
+                      fontWeight: FontWeight.w700,
                     ),
-                    const SizedBox(height: 1),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: VyroTypography.metricSmall.copyWith(
-                        color:
-                            isSelected ? tokens.primary : tokens.textSecondary,
-                        fontSize: 10.5,
-                      ),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: VyroTypography.metricSmall.copyWith(
+                      color: fgSoft,
+                      fontSize: 10.5,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              if (isSelected)
-                Icon(
-                  Icons.check_circle_rounded,
-                  size: 18,
-                  color: tokens.primary,
-                ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -486,25 +498,22 @@ class _FormatPillChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: selected
-          ? tokens.primary.withValues(alpha: tokens.isDark ? 0.15 : 0.1)
-          : tokens.elevated,
-      shape: RoundedRectangleBorder(
-        borderRadius: VyroDimensions.radiusSmall,
-        side: BorderSide(
-          color: selected ? tokens.primary : tokens.border,
-          width: selected ? 1.4 : 1,
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: VyroDimensions.radiusSmall,
+    final fg = selected ? tokens.onPrimary : tokens.textPrimary;
+    final fgSoft = selected
+        ? tokens.onPrimary.withValues(alpha: 0.72)
+        : tokens.textSecondary;
+    return _TonalSelectable(
+      selected: selected,
+      radius: _kChipRadius,
+      tokens: tokens,
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Text(
@@ -512,9 +521,9 @@ class _FormatPillChip extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: VyroTypography.metricSmall.copyWith(
-                  fontSize: 12,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w700,
-                  color: selected ? tokens.primary : tokens.textPrimary,
+                  color: fg,
                 ),
               ),
               const SizedBox(height: 1),
@@ -523,8 +532,8 @@ class _FormatPillChip extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: VyroTypography.bodySmall.copyWith(
-                  fontSize: 9.5,
-                  color: tokens.textSecondary,
+                  fontSize: 10,
+                  color: fgSoft,
                 ),
               ),
             ],
@@ -558,102 +567,93 @@ class _DetailedStreamRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: selected
-          ? tokens.primary.withValues(alpha: tokens.isDark ? 0.12 : 0.08)
-          : tokens.elevated,
-      shape: RoundedRectangleBorder(
-        borderRadius: VyroDimensions.radiusSmall,
-        side: BorderSide(
-          color: selected ? tokens.primary : tokens.border,
-          width: selected ? 1.3 : 1,
+    final fg = selected ? tokens.onPrimary : tokens.textPrimary;
+    final fgSoft = selected
+        ? tokens.onPrimary.withValues(alpha: 0.72)
+        : tokens.textSecondary;
+    return _TonalSelectable(
+      selected: selected,
+      radius: _kChipRadius,
+      tokens: tokens,
+      onTap: onTap,
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: VyroDimensions.space3,
+          vertical: compact ? 8 : 10,
         ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: VyroDimensions.radiusSmall,
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: VyroDimensions.space3,
-            vertical: compact ? 8 : 10,
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 18,
-                height: 18,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: selected ? tokens.primary : tokens.disabled,
-                    width: selected ? 5 : 1.5,
-                  ),
-                ),
-              ),
-              const SizedBox(width: VyroDimensions.space3),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: VyroTypography.label.copyWith(
-                              fontSize: compact ? 12.5 : 13,
-                              color: tokens.textPrimary,
-                            ),
+        child: Row(
+          children: [
+            Icon(
+              selected
+                  ? Icons.check_circle_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              size: 20,
+              color: selected ? tokens.onPrimary : tokens.disabled,
+            ),
+            const SizedBox(width: VyroDimensions.space3),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: VyroTypography.label.copyWith(
+                            fontSize: compact ? 12.5 : 13,
+                            color: fg,
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 1.5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: tokens.primary.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                          child: Text(
-                            badge,
-                            style: VyroTypography.metricSmall.copyWith(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
-                              color: tokens.primary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: VyroTypography.bodySmall.copyWith(
-                        fontSize: 11,
-                        color: tokens.textSecondary,
                       ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? tokens.onPrimary.withValues(alpha: 0.14)
+                              : tokens.primary.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          badge,
+                          style: VyroTypography.metricSmall.copyWith(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: selected ? tokens.onPrimary : tokens.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: VyroTypography.bodySmall.copyWith(
+                      fontSize: 11,
+                      color: fgSoft,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const SizedBox(width: VyroDimensions.space2),
-              Text(
-                sizeBytes > 0 ? Formatters.formatBytes(sizeBytes) : '...',
-                style: VyroTypography.metricSmall.copyWith(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: selected ? tokens.primary : tokens.textSecondary,
-                ),
+            ),
+            const SizedBox(width: VyroDimensions.space2),
+            Text(
+              sizeBytes > 0 ? Formatters.formatBytes(sizeBytes) : '...',
+              style: VyroTypography.metricSmall.copyWith(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: selected ? tokens.onPrimary : tokens.textSecondary,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -677,33 +677,24 @@ class _QualityChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: selected
-          ? tokens.primary.withValues(alpha: tokens.isDark ? 0.16 : 0.12)
-          : tokens.elevated,
-      shape: RoundedRectangleBorder(
-        borderRadius: VyroDimensions.radiusSmall,
-        side: BorderSide(
-          color: selected ? tokens.primary : tokens.border,
-          width: selected ? 1.4 : 1,
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: VyroDimensions.radiusSmall,
+    final fg = selected ? tokens.onPrimary : tokens.textPrimary;
+    return _TonalSelectable(
+      selected: selected,
+      radius: _kChipRadius,
+      tokens: tokens,
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44, minWidth: 52),
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: VyroDimensions.space3,
-            vertical: VyroDimensions.space2,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: VyroDimensions.space3),
           child: Row(
             mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
                 quality.shortLabel,
                 style: VyroTypography.metricSmall.copyWith(
-                  color: selected ? tokens.primary : tokens.textPrimary,
+                  color: fg,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 ),
               ),
@@ -715,7 +706,9 @@ class _QualityChip extends StatelessWidget {
                     vertical: 1,
                   ),
                   decoration: BoxDecoration(
-                    color: tokens.primary.withValues(alpha: 0.14),
+                    color: selected
+                        ? tokens.onPrimary.withValues(alpha: 0.14)
+                        : tokens.primary.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
@@ -723,7 +716,7 @@ class _QualityChip extends StatelessWidget {
                     style: VyroTypography.metricSmall.copyWith(
                       fontSize: 9,
                       fontWeight: FontWeight.w700,
-                      color: tokens.primary,
+                      color: selected ? tokens.onPrimary : tokens.primary,
                     ),
                   ),
                 ),
@@ -753,44 +746,34 @@ class _CompactOptionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: selected
-          ? tokens.primary.withValues(alpha: tokens.isDark ? 0.16 : 0.12)
-          : tokens.elevated,
-      shape: RoundedRectangleBorder(
-        borderRadius: VyroDimensions.radiusSmall,
-        side: BorderSide(
-          color: selected ? tokens.primary : tokens.border,
-          width: selected ? 1.3 : 1,
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: VyroDimensions.radiusSmall,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: VyroTypography.label.copyWith(
-                  fontSize: 11.5,
-                  color: selected ? tokens.primary : tokens.textPrimary,
-                ),
+    final fg = selected ? tokens.onPrimary : tokens.textPrimary;
+    final fgSoft = selected
+        ? tokens.onPrimary.withValues(alpha: 0.72)
+        : tokens.textSecondary;
+    return _TonalSelectable(
+      selected: selected,
+      radius: _kChipRadius,
+      tokens: tokens,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: VyroTypography.label.copyWith(fontSize: 11.5, color: fg),
+            ),
+            const SizedBox(height: 1),
+            Text(
+              subtitle,
+              style: VyroTypography.metricSmall.copyWith(
+                fontSize: 10,
+                color: fgSoft,
               ),
-              const SizedBox(height: 1),
-              Text(
-                subtitle,
-                style: VyroTypography.metricSmall.copyWith(
-                  fontSize: 10,
-                  color: tokens.textSecondary,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

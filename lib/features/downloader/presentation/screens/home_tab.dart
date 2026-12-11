@@ -9,7 +9,6 @@ import '../../../../core/theme/vyro_colors.dart';
 import '../../../../core/theme/vyro_dimensions.dart';
 import '../../../../core/theme/vyro_typography.dart';
 import '../../../../shared/widgets/vyro_button.dart';
-import '../../../../shared/widgets/vyro_card.dart';
 import '../../../../shared/widgets/vyro_format_selector.dart';
 import '../../../../shared/widgets/vyro_toast.dart';
 import '../../../music_recognition/data/models/recognized_track.dart';
@@ -436,20 +435,20 @@ class HomeTabState extends State<HomeTab> {
     );
   }
 
-  void _cycleQuickFormat() {
+  void _clearAll() {
+    context.read<DownloadBloc>().add(const ClearMetadataEvent());
     setState(() {
-      _selectedMediaType = _selectedMediaType == MediaType.audio
-          ? MediaType.video
-          : MediaType.audio;
+      _urlController.clear();
+      _localError = null;
+      _selectedVideoOption = null;
+      _selectedAudioOption = null;
+      _lastRecognizedTrack = null;
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final tokens = VyroThemeTokens.of(context);
-    final quickFormatLabel = _selectedMediaType == MediaType.audio
-        ? _selectedAudioFormat.shortLabel
-        : _selectedVideoFormat.shortLabel;
 
     return BlocBuilder<DownloadBloc, DownloadState>(
       builder: (context, state) {
@@ -473,245 +472,157 @@ class HomeTabState extends State<HomeTab> {
             ? _selectedQuality
             : qualities.first;
 
+        final busy = isAnalyzing && playlist == null;
+        final String actionLabel = busy
+            ? 'Analizando...'
+            : (meta != null
+                ? 'Guardar'
+                : (playlist != null
+                    ? 'Guardar (${playlist.selectedCount})'
+                    : 'Analizar'));
+        final VoidCallback? action = busy
+            ? null
+            : (meta != null
+                ? () => _addToQueue(meta)
+                : (playlist != null
+                    ? (playlist.selectedCount == 0
+                        ? null
+                        : () => _enqueueSelectedPlaylist(playlist))
+                    : _analyzeUrl));
+
         return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // ── Didactic 3-Step Guide Bar (when idle) ──────────────────────
-              if (!hasPreview) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 9,
-                  ),
-                  margin: const EdgeInsets.only(bottom: 12),
-                  decoration: BoxDecoration(
-                    color: tokens.surface,
-                    borderRadius: VyroDimensions.radiusMedium,
-                    border: Border.all(color: tokens.border),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.auto_awesome_outlined,
-                        size: 16,
-                        color: tokens.primary,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          '1. Pega enlace o escucha · 2. Elige formato · 3. Disfruta en Biblioteca',
-                          style: VyroTypography.bodySmall.copyWith(
-                            color: tokens.textSecondary,
-                            fontSize: 11.5,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+              // Link field
+              Container(
+                height: 56,
+                padding: const EdgeInsets.only(left: 18, right: 4),
+                decoration: BoxDecoration(
+                  color: tokens.elevated,
+                  borderRadius: VyroDimensions.radiusFull,
                 ),
-              ],
-
-              // ── Card 1: Descargar contenido (VYRO 2nd mockup) ───────────────
-              VyroCard(
-                padding: const EdgeInsets.all(18),
-                borderRadius: VyroDimensions.radiusLarge,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                child: Row(
                   children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.link_rounded,
-                          color: tokens.primary,
+                    Expanded(
+                      child: TextField(
+                        controller: _urlController,
+                        style: VyroTypography.bodyMedium.copyWith(
+                          color: tokens.textPrimary,
+                        ),
+                        cursorColor: tokens.primary,
+                        keyboardType: TextInputType.url,
+                        textInputAction: TextInputAction.search,
+                        onSubmitted: (_) => _analyzeUrl(),
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          filled: false,
+                          isCollapsed: true,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          errorBorder: InputBorder.none,
+                          disabledBorder: InputBorder.none,
+                          contentPadding: EdgeInsets.zero,
+                          hintText: 'Pega un enlace',
+                          hintStyle: VyroTypography.bodyMedium.copyWith(
+                            color: tokens.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (_urlController.text.isNotEmpty)
+                      IconButton(
+                        onPressed: _clearAll,
+                        tooltip: 'Borrar',
+                        constraints:
+                            const BoxConstraints(minWidth: 48, minHeight: 48),
+                        icon: Icon(
+                          Icons.close_rounded,
                           size: 20,
+                          color: tokens.textSecondary,
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'Descargar contenido',
-                            style: VyroTypography.headingSmall.copyWith(
-                              color: tokens.textPrimary,
-                            ),
-                          ),
+                      )
+                    else
+                      IconButton(
+                        onPressed: _pasteFromClipboard,
+                        tooltip: 'Pegar',
+                        constraints:
+                            const BoxConstraints(minWidth: 48, minHeight: 48),
+                        icon: Icon(
+                          Icons.content_paste_rounded,
+                          size: 20,
+                          color: tokens.primary,
                         ),
-                        TextButton(
-                          onPressed: _pasteFromClipboard,
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(0, 32),
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                          ),
-                          child: Text(
-                            'Pegar',
-                            style: VyroTypography.label.copyWith(
-                              color: tokens.primary,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    TextField(
-                      controller: _urlController,
-                      style: VyroTypography.bodyMedium.copyWith(
-                        color: tokens.textPrimary,
                       ),
-                      textInputAction: TextInputAction.search,
-                      onSubmitted: (_) => _analyzeUrl(),
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        hintText: 'Pega aquí tu enlace',
-                        suffixIcon: _urlController.text.isNotEmpty
-                            ? IconButton(
-                                onPressed: () {
-                                  context
-                                      .read<DownloadBloc>()
-                                      .add(const ClearMetadataEvent());
-                                  setState(() {
-                                    _urlController.clear();
-                                    _localError = null;
-                                    _selectedVideoOption = null;
-                                    _selectedAudioOption = null;
-                                    _lastRecognizedTrack = null;
-                                  });
-                                },
-                                icon: Icon(
-                                  Icons.close_rounded,
-                                  size: 18,
-                                  color: tokens.textSecondary,
-                                ),
-                              )
-                            : null,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        InkWell(
-                          onTap: _cycleQuickFormat,
-                          borderRadius: VyroDimensions.radiusMedium,
-                          child: Container(
-                            height: 48,
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
-                            decoration: BoxDecoration(
-                              color: tokens.elevated,
-                              borderRadius: VyroDimensions.radiusMedium,
-                              border: Border.all(color: tokens.border),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  _selectedMediaType == MediaType.audio
-                                      ? Icons.music_note_rounded
-                                      : Icons.videocam_outlined,
-                                  size: 16,
-                                  color: tokens.primary,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  quickFormatLabel,
-                                  style: VyroTypography.label.copyWith(
-                                    color: tokens.textPrimary,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                Icon(
-                                  Icons.keyboard_arrow_down_rounded,
-                                  size: 18,
-                                  color: tokens.textSecondary,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: SizedBox(
-                            height: 48,
-                            child: VyroButton(
-                              label: isAnalyzing && playlist == null
-                                  ? 'Analizando...'
-                                  : (meta != null
-                                      ? 'Descargar'
-                                      : (playlist != null
-                                          ? 'Descargar (${playlist.selectedCount})'
-                                          : 'Analizar enlace')),
-                              icon: hasPreview
-                                  ? Icons.download_rounded
-                                  : Icons.search_rounded,
-                              isLoading: isAnalyzing && playlist == null,
-                              onPressed: (isAnalyzing && playlist == null)
-                                  ? null
-                                  : (meta != null
-                                      ? () => _addToQueue(meta)
-                                      : (playlist != null
-                                          ? () => _enqueueSelectedPlaylist(
-                                                playlist,
-                                              )
-                                          : _analyzeUrl)),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
                   ],
                 ),
+              ),
+              const SizedBox(height: 12),
+
+              // Audio / Video quick switch
+              Row(
+                children: [
+                  _ModeChip(
+                    label: 'Audio',
+                    icon: Icons.music_note_rounded,
+                    selected: _selectedMediaType == MediaType.audio,
+                    tokens: tokens,
+                    onTap: () =>
+                        setState(() => _selectedMediaType = MediaType.audio),
+                  ),
+                  const SizedBox(width: 8),
+                  _ModeChip(
+                    label: 'Video',
+                    icon: Icons.videocam_rounded,
+                    selected: _selectedMediaType == MediaType.video,
+                    tokens: tokens,
+                    onTap: () =>
+                        setState(() => _selectedMediaType = MediaType.video),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              // Single action
+              VyroButton(
+                label: actionLabel,
+                icon: hasPreview
+                    ? Icons.download_rounded
+                    : Icons.search_rounded,
+                isLoading: busy,
+                onPressed: action,
               ),
 
               if (errorText != null) ...[
                 const SizedBox(height: 12),
-                VyroCard(
-                  borderColor: tokens.error.withValues(alpha: 0.45),
-                  backgroundColor: tokens.error.withValues(alpha: 0.08),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.error_outline_rounded,
-                        color: tokens.error,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          errorText,
-                          style: VyroTypography.bodySmall.copyWith(
-                            color: tokens.error,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                _ErrorStrip(message: errorText, tokens: tokens),
               ],
 
               if (_lastRecognizedTrack != null) ...[
                 const SizedBox(height: 12),
-                VyroCard(
-                  borderColor: tokens.primary.withValues(alpha: 0.4),
-                  backgroundColor: tokens.primary.withValues(alpha: 0.07),
+                Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
-                    vertical: 10,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: tokens.primary.withValues(alpha: 0.12),
+                    borderRadius: const BorderRadius.all(Radius.circular(16)),
                   ),
                   child: Row(
                     children: [
                       Icon(
                         Icons.graphic_eq_rounded,
                         color: tokens.primary,
-                        size: 18,
+                        size: 20,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Identificada: ${_lastRecognizedTrack!.artist} — ${_lastRecognizedTrack!.title}',
+                          'Reconocida: ${_lastRecognizedTrack!.artist} - ${_lastRecognizedTrack!.title}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: VyroTypography.bodySmall.copyWith(
@@ -725,72 +636,9 @@ class HomeTabState extends State<HomeTab> {
                 ),
               ],
 
-              // ── Card 2: ¿Qué canción está sonando? ─────────────────────────
-              if (!hasPreview) ...[
-                const SizedBox(height: 14),
-                VyroCard(
-                  padding: const EdgeInsets.all(18),
-                  borderRadius: VyroDimensions.radiusLarge,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: tokens.elevated,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: tokens.border),
-                            ),
-                            child: Icon(
-                              Icons.graphic_eq_rounded,
-                              color: tokens.primary,
-                              size: 22,
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '¿Qué canción está sonando?',
-                                  style: VyroTypography.headingSmall.copyWith(
-                                    fontSize: 16,
-                                    color: tokens.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'Reconoce música al instante',
-                                  style: VyroTypography.bodySmall.copyWith(
-                                    color: tokens.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      SizedBox(
-                        height: 48,
-                        child: VyroButton(
-                          label: 'Escuchar ahora',
-                          icon: Icons.mic_none_rounded,
-                          onPressed: openMusicRecognition,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-
-              // ── Mixed Video + Playlist Mode Toggle (watch?v=...&list=...) ──
+              // Mixed video + playlist toggle (watch?v=...&list=...)
               if (state.hasMixedVideoAndPlaylist && hasPreview) ...[
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 _MixedVideoPlaylistToggle(
                   viewingPlaylist: state.viewingPlaylist,
                   tokens: tokens,
@@ -800,9 +648,9 @@ class HomeTabState extends State<HomeTab> {
                 ),
               ],
 
-              // ── Progressive Media Preview & Format Selector ────────────────
+              // Media preview + format selector
               if (meta != null && !state.viewingPlaylist) ...[
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 MediaPreviewCard(
                   metadata: meta,
                   onClear: () {
@@ -849,17 +697,11 @@ class HomeTabState extends State<HomeTab> {
                         meta.bestVideoOptionFor(q, _selectedVideoFormat);
                   }),
                 ),
-                const SizedBox(height: 16),
-                VyroButton(
-                  label: 'Añadir a descargas',
-                  icon: Icons.download_rounded,
-                  onPressed: () => _addToQueue(meta),
-                ),
               ],
 
-              // ── YouTube / Spotify Playlist Interactive Selector ─────────────
+              // Playlist selector
               if (playlist != null) ...[
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 PlaylistPreviewCard(
                   playlist: playlist,
                   onClear: () {
@@ -880,7 +722,7 @@ class HomeTabState extends State<HomeTab> {
                   onDownloadSingle: (id) =>
                       _enqueueSingleFromPlaylist(playlist, id),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 VyroFormatSelector(
                   selectedMediaType: _selectedMediaType,
                   selectedQuality: effectiveQuality,
@@ -894,58 +736,217 @@ class HomeTabState extends State<HomeTab> {
                       setState(() => _selectedMediaType = type),
                   onQualityChanged: (q) => setState(() => _selectedQuality = q),
                 ),
-                const SizedBox(height: 14),
-                VyroButton(
-                  label: playlist.selectedCount == 0
-                      ? 'Selecciona al menos una canción'
-                      : (playlist.allSelected
-                          ? 'Descargar todas (${playlist.selectedCount})'
-                          : 'Descargar seleccionadas (${playlist.selectedCount})'),
-                  icon: Icons.playlist_add_check_rounded,
-                  onPressed: playlist.selectedCount == 0
-                      ? null
-                      : () => _enqueueSelectedPlaylist(playlist),
+              ],
+
+              if (state.isBatchEnqueuing) ...[
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: tokens.elevated,
+                    borderRadius: const BorderRadius.all(Radius.circular(16)),
+                  ),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: tokens.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'Buscando en YouTube: ${state.batchResolvedCount} de ${state.batchTotalCount} canciones añadidas',
+                          style: VyroTypography.bodySmall.copyWith(
+                            color: tokens.textPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
 
-              if (state.isBatchEnqueuing)
-                Padding(
-                  padding: const EdgeInsets.only(top: 14),
-                  child: VyroCard(
-                    borderColor: tokens.primary.withValues(alpha: 0.4),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: tokens.primary,
+              // Music recognition: compact secondary row
+              if (!hasPreview) ...[
+                const SizedBox(height: 20),
+                Semantics(
+                  button: true,
+                  label: 'Reconocer una canción',
+                  child: Material(
+                    color: tokens.surface,
+                    borderRadius: const BorderRadius.all(Radius.circular(18)),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: openMusicRecognition,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 56),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.mic_none_rounded,
+                                color: tokens.primary,
+                                size: 22,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Reconocer una canción',
+                                      style: VyroTypography.label.copyWith(
+                                        color: tokens.textPrimary,
+                                      ),
+                                    ),
+                                    Text(
+                                      'Deja que escuche lo que suena y te digo cuál es.',
+                                      style: VyroTypography.bodySmall.copyWith(
+                                        color: tokens.textSecondary,
+                                        fontSize: 11.5,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                color: tokens.textSecondary,
+                                size: 22,
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'Spotify → YouTube: ${state.batchResolvedCount} / ${state.batchTotalCount} pistas encoladas',
-                            style: VyroTypography.bodySmall.copyWith(
-                              color: tokens.textPrimary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-
+              ],
             ],
           ),
         );
       },
+    );
+  }
+}
+
+class _ModeChip extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VyroThemeTokens tokens;
+  final VoidCallback onTap;
+
+  const _ModeChip({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.tokens,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? tokens.onPrimary : tokens.textSecondary;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: Material(
+        color: selected ? tokens.primary : tokens.elevated,
+        borderRadius: VyroDimensions.radiusFull,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44, minWidth: 88),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 18, color: fg),
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    style: VyroTypography.label.copyWith(
+                      color: fg,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ErrorStrip extends StatelessWidget {
+  final String message;
+  final VyroThemeTokens tokens;
+
+  const _ErrorStrip({required this.message, required this.tokens});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: tokens.error.withValues(alpha: 0.12),
+        borderRadius: const BorderRadius.all(Radius.circular(16)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(
+              Icons.error_outline_rounded,
+              color: tokens.error,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  message,
+                  style: VyroTypography.bodySmall.copyWith(
+                    color: tokens.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Revisa el enlace o cópialo de nuevo y vuelve a intentarlo.',
+                  style: VyroTypography.bodySmall.copyWith(
+                    color: tokens.textSecondary,
+                    fontSize: 11.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -966,9 +967,8 @@ class _MixedVideoPlaylistToggle extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: tokens.surface,
+        color: tokens.elevated,
         borderRadius: VyroDimensions.radiusFull,
-        border: Border.all(color: tokens.border),
       ),
       child: Row(
         children: [
@@ -997,35 +997,36 @@ class _MixedVideoPlaylistToggle extends StatelessWidget {
     required VoidCallback onTap,
   }) {
     return Expanded(
-      child: InkWell(
-        onTap: onTap,
+      child: Material(
+        color: active ? tokens.primary : Colors.transparent,
         borderRadius: VyroDimensions.radiusFull,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          decoration: BoxDecoration(
-            color: active ? tokens.primary : Colors.transparent,
-            borderRadius: VyroDimensions.radiusFull,
-          ),
-          alignment: Alignment.center,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  icon,
-                  size: 16,
-                  color: active ? tokens.onPrimary : tokens.textSecondary,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: VyroTypography.label.copyWith(
-                    fontSize: 12,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            alignment: Alignment.center,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    icon,
+                    size: 18,
                     color: active ? tokens.onPrimary : tokens.textSecondary,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    style: VyroTypography.label.copyWith(
+                      fontSize: 12.5,
+                      color: active ? tokens.onPrimary : tokens.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

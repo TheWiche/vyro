@@ -1,20 +1,21 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/services/app_update_service.dart';
 import '../../../../core/services/native_platform_service.dart';
 import '../../../../core/services/settings_service.dart';
 import '../../../../core/services/share_intent_service.dart';
 import '../../../../core/theme/vyro_colors.dart';
-import '../../../../core/theme/vyro_dimensions.dart';
-import '../../../../shared/navigation/vyro_bottom_navigation.dart';
+import '../../../../shared/navigation/vyro_dock.dart';
 import '../../../../shared/navigation/vyro_desktop_navigation.dart';
+import '../../../../shared/navigation/vyro_desktop_now_panel.dart';
 import '../../../../shared/widgets/vyro_logo.dart';
 import '../../../../shared/widgets/vyro_update_dialog.dart';
 import '../../../music_player/presentation/bloc/music_player_cubit.dart';
 import '../../../music_player/presentation/screens/music_tab.dart';
 import '../../../music_player/presentation/screens/vyro_now_playing_screen.dart';
-import '../../../music_player/presentation/widgets/vyro_mini_player.dart';
+import '../../../capture/presentation/vyro_capture_layer.dart';
 import '../../../settings/presentation/screens/settings_tab.dart';
 import '../../data/models/download_task.dart';
 import '../bloc/download_bloc.dart';
@@ -40,6 +41,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   int _currentIndex = 0;
   final GlobalKey<HomeTabState> _homeTabKey = GlobalKey<HomeTabState>();
   late ThemeMode _selectedThemeMode;
+  final GlobalKey<VyroCaptureLayerState> _captureKey =
+      GlobalKey<VyroCaptureLayerState>();
+  bool _captureOpen = false;
   Timer? _startupUpdateTimer;
 
   @override
@@ -116,17 +120,26 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
   void _openIncomingUrlInHome(String url) {
     if (!mounted) return;
-    setState(() {
-      _currentIndex = 0;
+    _openCapture(tab: 0);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _homeTabKey.currentState?.handleIncomingUrl(url);
     });
-    _homeTabKey.currentState?.handleIncomingUrl(url);
+  }
+
+  void _openCapture({int tab = 0}) {
+    if (!mounted) return;
+    setState(() => _captureOpen = true);
+    _captureKey.currentState?.showTab(tab);
+  }
+
+  void _closeCapture() {
+    if (!mounted || !_captureOpen) return;
+    setState(() => _captureOpen = false);
   }
 
   void _handleQuickAction(String action) {
     if (!mounted) return;
-    setState(() {
-      _currentIndex = 0;
-    });
+    if (action == 'paste_and_analyze') _openCapture(tab: 0);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (action == 'paste_and_analyze') {
@@ -158,11 +171,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     setState(() {
       _currentIndex = index;
     });
-    if (index == 1) {
+    if (index == 0) {
       final playerCubit = context.read<MusicPlayerCubit>();
       playerCubit.prewarmConnections();
       playerCubit.loadDiscoveryFeed();
-    } else if (index == 3) {
+    } else if (index == 2) {
       _refreshMusicLibrary();
     }
   }
@@ -187,6 +200,43 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     );
   }
 
+  double? _aggregateProgress(DownloadState state) {
+    final active = state.activeTasks;
+    if (active.isEmpty) return null;
+    final sum = active.fold<double>(0, (a, t) => a + t.progress);
+    return (sum / active.length).clamp(0.0, 1.0);
+  }
+
+  Widget _buildTopBar(VyroThemeTokens tokens, int activeCount, double? progress) {
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 12, 0),
+        child: Row(
+          children: [
+            const VyroLogo(size: 26, showWordmark: true),
+            const Spacer(),
+            VyroCaptureChip(
+              activeCount: activeCount,
+              progress: progress,
+              onTap: () => _openCapture(tab: activeCount > 0 ? 1 : 0),
+            ),
+            const SizedBox(width: 4),
+            IconButton(
+              icon: Icon(
+                Icons.tune_rounded,
+                color: tokens.textSecondary,
+                size: 22,
+              ),
+              tooltip: 'Ajustes',
+              onPressed: _openSettingsScreen,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = VyroThemeTokens.of(context);
@@ -194,106 +244,187 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     return BlocBuilder<DownloadBloc, DownloadState>(
       builder: (context, state) {
         final activeCount = state.activeTasks.length;
+        final progress = _aggregateProgress(state);
 
         final screens = [
-          HomeTab(
-            key: _homeTabKey,
-            onNavigateToQueue: () => _onTabSelected(2),
-            onOpenSettings: _openSettingsScreen,
+          MusicTab(
+            section: VyroMusicSection.discover,
+            onGoToDownloads: () => _openCapture(tab: 1),
+            onGoToLibrary: () => _onTabSelected(2),
+            onListenMusic: () => _homeTabKey.currentState?.openMusicRecognition(),
           ),
           MusicTab(
-            onGoToDownloads: () => _onTabSelected(2),
-            onGoToLibrary: () => _onTabSelected(3),
-            onListenMusic: () {
-              _onTabSelected(0);
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                _homeTabKey.currentState?.openMusicRecognition();
-              });
-            },
-          ),
-          DownloadsTab(
-            onPlayAudioInPlayer: () => VyroNowPlayingScreen.open(context),
-            onGoToLibrary: () => _onTabSelected(3),
+            section: VyroMusicSection.collection,
+            onGoToDownloads: () => _openCapture(tab: 1),
+            onGoToLibrary: () => _onTabSelected(2),
+            onListenMusic: () => _homeTabKey.currentState?.openMusicRecognition(),
           ),
           LibraryTab(
             onPlayAudioInPlayer: () => VyroNowPlayingScreen.open(context),
           ),
         ];
 
+        final captureChild = HomeTab(
+          key: _homeTabKey,
+          onNavigateToQueue: () => _captureKey.currentState?.showTab(1),
+          onOpenSettings: _openSettingsScreen,
+        );
+        final queueChild = DownloadsTab(
+          onPlayAudioInPlayer: () {
+            _closeCapture();
+            VyroNowPlayingScreen.open(context);
+          },
+          onGoToLibrary: () {
+            _closeCapture();
+            _onTabSelected(2);
+          },
+        );
+        final capture = VyroCaptureLayer(
+          key: _captureKey,
+          open: _captureOpen,
+          onClose: _closeCapture,
+          queueCount: activeCount,
+          capture: captureChild,
+          queue: queueChild,
+        );
+
         final isDesktop =
             MediaQuery.sizeOf(context).width >= kVyroDesktopBreakpoint;
 
+        Widget scaffold;
         if (isDesktop) {
-          return Scaffold(
-            body: Row(
-              children: [
-                VyroDesktopSidebar(
-                  currentIndex: _currentIndex,
-                  activeDownloadsCount: activeCount,
-                  onDestinationSelected: _onTabSelected,
-                  onOpenSettings: _openSettingsScreen,
+          final width = MediaQuery.sizeOf(context).width;
+          final compact = width < 1040;
+          final showPanel = width >= 1240;
+          final desktopCapture = VyroCaptureLayer(
+            key: _captureKey,
+            open: _captureOpen,
+            onClose: _closeCapture,
+            queueCount: activeCount,
+            side: true,
+            capture: captureChild,
+            queue: queueChild,
+          );
+          void openFull() => VyroNowPlayingScreen.open(context);
+          scaffold = Scaffold(
+            body: CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.escape): _closeCapture,
+                const SingleActivator(LogicalKeyboardKey.digit1, control: true):
+                    () => _onTabSelected(0),
+                const SingleActivator(LogicalKeyboardKey.digit2, control: true):
+                    () => _onTabSelected(1),
+                const SingleActivator(LogicalKeyboardKey.digit3, control: true):
+                    () => _onTabSelected(2),
+                const SingleActivator(LogicalKeyboardKey.keyL, control: true):
+                    () => _openCapture(tab: 0),
+              },
+              child: Focus(
+                autofocus: true,
+                child: Stack(
+                  children: [
+                    Row(
+                      children: [
+                        VyroDesktopSidebar(
+                          currentIndex: _currentIndex,
+                          compact: compact,
+                          activeDownloadsCount: activeCount,
+                          downloadProgress: progress,
+                          onDestinationSelected: _onTabSelected,
+                          onOpenSettings: _openSettingsScreen,
+                          onOpenCapture: () =>
+                              _openCapture(tab: activeCount > 0 ? 1 : 0),
+                        ),
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 1560),
+                              child: IndexedStack(
+                                index: _currentIndex,
+                                children: screens,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (showPanel)
+                          Container(
+                            width: 380,
+                            color: tokens.surface,
+                            child: VyroDesktopNowPanel(
+                              onOpenFullPlayer: openFull,
+                              onOpenEqualizer: () =>
+                                  VyroNowPlayingScreen.openEqualizerSheet(
+                                      context),
+                              onOpenQueue: () =>
+                                  VyroNowPlayingScreen.openQueueSheet(
+                                context,
+                                tokens,
+                                context.read<MusicPlayerCubit>().state,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    Positioned.fill(child: desktopCapture),
+                  ],
                 ),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1120),
+              ),
+            ),
+            bottomNavigationBar: showPanel
+                ? null
+                : VyroDesktopPlayerBar(
+                    onOpenFullPlayer: openFull,
+                    onOpenEqualizer: () =>
+                        VyroNowPlayingScreen.openEqualizerSheet(context),
+                    onOpenQueue: () => VyroNowPlayingScreen.openQueueSheet(
+                      context,
+                      tokens,
+                      context.read<MusicPlayerCubit>().state,
+                    ),
+                  ),
+          );
+        } else {
+          final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+          scaffold = Scaffold(
+            body: Stack(
+              children: [
+                Column(
+                  children: [
+                    _buildTopBar(tokens, activeCount, progress),
+                    Expanded(
                       child: IndexedStack(
                         index: _currentIndex,
                         children: screens,
                       ),
                     ),
-                  ),
+                  ],
                 ),
+                if (!keyboardOpen)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: VyroDock(
+                      currentIndex: _currentIndex,
+                      onSelected: _onTabSelected,
+                      onOpenPlayer: () => VyroNowPlayingScreen.open(context),
+                      onOpenCapture: () => _openCapture(tab: 1),
+                      downloadProgress: progress,
+                    ),
+                  ),
+                Positioned.fill(child: capture),
               ],
-            ),
-            bottomNavigationBar: VyroDesktopPlayerBar(
-              onOpenFullPlayer: () => VyroNowPlayingScreen.open(context),
-              onOpenEqualizer: () =>
-                  VyroNowPlayingScreen.openEqualizerSheet(context),
-              onOpenQueue: () => VyroNowPlayingScreen.openQueueSheet(
-                context,
-                tokens,
-                context.read<MusicPlayerCubit>().state,
-              ),
             ),
           );
         }
 
-        return Scaffold(
-          appBar: AppBar(
-            titleSpacing: VyroDimensions.space5,
-            title: const VyroLogo(size: 26, showWordmark: true),
-            actions: [
-              IconButton(
-                icon: Icon(
-                  Icons.settings_outlined,
-                  color: tokens.textSecondary,
-                  size: 21,
-                ),
-                tooltip: 'Ajustes',
-                onPressed: _openSettingsScreen,
-              ),
-              const SizedBox(width: 4),
-            ],
-          ),
-          body: IndexedStack(
-            index: _currentIndex,
-            children: screens,
-          ),
-          bottomNavigationBar: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              VyroMiniPlayer(
-                onOpenFullPlayer: () => VyroNowPlayingScreen.open(context),
-              ),
-              VyroBottomNavigation(
-                currentIndex: _currentIndex,
-                onDestinationSelected: _onTabSelected,
-                activeDownloadsCount: activeCount,
-              ),
-            ],
-          ),
+        return PopScope(
+          canPop: !_captureOpen,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _closeCapture();
+          },
+          child: scaffold,
         );
       },
     );

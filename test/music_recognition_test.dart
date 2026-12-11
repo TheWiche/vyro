@@ -749,22 +749,22 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Escuchar ahora'), findsOneWidget);
-      expect(find.text('Analizar enlace'), findsOneWidget);
+      expect(find.text('Reconocer una canción'), findsOneWidget);
+      expect(find.text('Analizar'), findsOneWidget);
 
-      await tester.tap(find.text('Escuchar ahora'));
+      await tester.tap(find.text('Reconocer una canción'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
 
-      expect(find.text('Escuchando...'), findsOneWidget);
-      expect(find.text('Burbuja flotante (otras apps)'), findsOneWidget);
+      expect(find.text('Escuchando…'), findsOneWidget);
+      expect(find.text('Burbuja flotante para otras apps'), findsOneWidget);
       expect(find.textContaining('consultas este mes'), findsNothing);
       expect(find.text('Audio del celular'), findsNothing);
       expect(cubit.state.status, RecognitionStatus.recording);
 
       // Toggle Pop-Up VYRO floating bubble (uses mic FGS + overlay, zero screen projection)
-      await tester.ensureVisible(find.text('Burbuja flotante (otras apps)'));
-      await tester.tap(find.text('Burbuja flotante (otras apps)'));
+      await tester.ensureVisible(find.text('Burbuja flotante para otras apps'));
+      await tester.tap(find.text('Burbuja flotante para otras apps'));
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 30)),
       );
@@ -786,12 +786,12 @@ void main() {
         'https://www.youtube.com/watch?v=dX3k_QDnzHE',
       );
       expect(find.text('Midnight City'), findsWidgets);
-      expect(find.text('Descargar · MP3'), findsOneWidget);
-      expect(find.text('Ver formatos'), findsOneWidget);
+      expect(find.text('Descargar'), findsOneWidget);
+      expect(find.text('Formatos'), findsOneWidget);
 
       // Tap "Ver formatos" to close the sheet cleanly and inspect HomeTab options
-      await tester.ensureVisible(find.text('Ver formatos'));
-      await tester.tap(find.text('Ver formatos'));
+      await tester.ensureVisible(find.text('Formatos'));
+      await tester.tap(find.text('Formatos'));
       await tester.pump();
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
@@ -823,7 +823,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(
-        find.text('RECONOCIMIENTO MUSICAL (SHAZAM)'),
+        find.text('Reconocimiento Musical (Shazam)'),
         300,
       );
 

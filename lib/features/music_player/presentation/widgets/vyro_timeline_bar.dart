@@ -4,19 +4,25 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/vyro_colors.dart';
 import '../../../../core/theme/vyro_typography.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../shared/widgets/vyro_pulse.dart';
 import '../bloc/music_player_cubit.dart';
 import '../bloc/music_player_state.dart';
 
-/// Isolated interactive timeline scrubber that listens only to position,
-/// duration, buffering, and active track changes so 250ms ticks never rebuild parent screens.
+/// Waveform scrubber: the VYRO signature progress bar. Listens only to
+/// position, duration, buffering and track changes so 250ms ticks never
+/// rebuild parent screens.
 class VyroTimelineBar extends StatefulWidget {
   final VyroThemeTokens tokens;
   final bool compact;
+
+  /// Overrides the waveform height (non-compact only), e.g. desktop stage.
+  final double? waveHeight;
 
   const VyroTimelineBar({
     super.key,
     required this.tokens,
     this.compact = false,
+    this.waveHeight,
   });
 
   @override
@@ -24,8 +30,15 @@ class VyroTimelineBar extends StatefulWidget {
 }
 
 class _VyroTimelineBarState extends State<VyroTimelineBar> {
-  double? _scrubValueMs;
+  double? _scrubFraction;
   bool _isCommittingSeek = false;
+
+  TextStyle _timeStyle({double size = 12}) => VyroTypography.label.copyWith(
+        fontSize: size,
+        fontWeight: FontWeight.w600,
+        color: widget.tokens.textSecondary,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -37,118 +50,74 @@ class _VyroTimelineBarState extends State<VyroTimelineBar> {
           prev.currentTrack?.path != curr.currentTrack?.path,
       builder: (context, state) {
         final trackDurationMs = state.currentTrack?.durationMs ?? 0;
-        final resolvedDurationMs = math.max(
-          state.duration.inMilliseconds,
-          trackDurationMs,
-        );
-        final totalMs =
-            resolvedDurationMs > 0 ? resolvedDurationMs.toDouble() : 1.0;
-        final sliderValueMs =
-            (_scrubValueMs ?? state.position.inMilliseconds.toDouble())
-                .clamp(0.0, totalMs);
-        final displayDuration = Duration(milliseconds: resolvedDurationMs);
+        final totalMs = math.max(state.duration.inMilliseconds, trackDurationMs);
+        final canSeek = totalMs > 0;
 
-        final sliderTheme = SliderTheme.of(context).copyWith(
-          trackHeight: widget.compact ? 3 : 4,
-          thumbShape: RoundSliderThumbShape(
-            enabledThumbRadius: widget.compact ? 5 : 7,
-          ),
-          overlayShape: RoundSliderOverlayShape(
-            overlayRadius: widget.compact ? 11 : 15,
-          ),
-          activeTrackColor: widget.tokens.primary,
-          inactiveTrackColor: widget.tokens.progressTrack,
-          thumbColor: widget.tokens.primary,
+        final livePosMs = state.position.inMilliseconds.clamp(0, totalMs);
+        final fraction = _scrubFraction ??
+            (canSeek ? (livePosMs / totalMs).clamp(0.0, 1.0) : 0.0);
+        final shownMs = (fraction * totalMs).round();
+        final remainingMs = math.max(0, totalMs - shownMs);
+
+        final waveform = VyroWaveform(
+          seed: state.currentTrack?.path ?? 'vyro',
+          progress: fraction,
+          height: widget.compact ? 28 : (widget.waveHeight ?? 56),
+          barWidth: widget.compact ? 2 : 3,
+          gap: widget.compact ? 2 : 3,
+          playedColor: widget.tokens.primary,
+          loading: state.isBuffering,
+          onChanged: canSeek
+              ? (f) => setState(() => _scrubFraction = f)
+              : null,
+          onChangeEnd: canSeek
+              ? (f) async {
+                  if (_isCommittingSeek) return;
+                  _isCommittingSeek = true;
+                  setState(() => _scrubFraction = f);
+                  await context.read<MusicPlayerCubit>().seekTo(
+                        Duration(milliseconds: (f * totalMs).round()),
+                      );
+                  if (mounted) {
+                    setState(() {
+                      _scrubFraction = null;
+                      _isCommittingSeek = false;
+                    });
+                  }
+                }
+              : null,
         );
 
-        final sliderWidget = SliderTheme(
-          data: sliderTheme,
-          child: Slider(
-            value: sliderValueMs,
-            min: 0,
-            max: totalMs,
-            onChanged: resolvedDurationMs > 0
-                ? (val) => setState(() => _scrubValueMs = val)
-                : null,
-            onChangeEnd: (val) async {
-              if (_isCommittingSeek || resolvedDurationMs <= 0) return;
-              _isCommittingSeek = true;
-              setState(() => _scrubValueMs = val);
-              await context
-                  .read<MusicPlayerCubit>()
-                  .seekTo(Duration(milliseconds: val.round()));
-              if (mounted) {
-                setState(() {
-                  _scrubValueMs = null;
-                  _isCommittingSeek = false;
-                });
-              }
-            },
-          ),
+        final elapsed = Text(
+          Formatters.formatDuration(Duration(milliseconds: shownMs)),
+          style: _timeStyle(size: widget.compact ? 11 : 12),
+        );
+        final remaining = Text(
+          canSeek
+              ? '-${Formatters.formatDuration(Duration(milliseconds: remainingMs))}'
+              : '--:--',
+          style: _timeStyle(size: widget.compact ? 11 : 12),
         );
 
         if (widget.compact) {
           return Row(
             children: [
-              Text(
-                Formatters.formatDuration(
-                  Duration(milliseconds: sliderValueMs.round()),
-                ),
-                style: VyroTypography.metricSmall.copyWith(
-                  fontSize: 11,
-                  color: widget.tokens.textSecondary,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: SizedBox(
-                  height: 22,
-                  child: sliderWidget,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                Formatters.formatDuration(displayDuration),
-                style: VyroTypography.metricSmall.copyWith(
-                  fontSize: 11,
-                  color: widget.tokens.textSecondary,
-                ),
-              ),
+              elapsed,
+              const SizedBox(width: 8),
+              Expanded(child: waveform),
+              const SizedBox(width: 8),
+              remaining,
             ],
           );
         }
 
         return Column(
           children: [
-            sliderWidget,
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    Formatters.formatDuration(
-                      Duration(milliseconds: sliderValueMs.round()),
-                    ),
-                    style: VyroTypography.metricSmall.copyWith(
-                      color: widget.tokens.textSecondary,
-                    ),
-                  ),
-                  if (state.isBuffering)
-                    Text(
-                      'Cargando...',
-                      style: VyroTypography.metricSmall.copyWith(
-                        color: widget.tokens.primary,
-                      ),
-                    ),
-                  Text(
-                    Formatters.formatDuration(displayDuration),
-                    style: VyroTypography.metricSmall.copyWith(
-                      color: widget.tokens.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
+            waveform,
+            const SizedBox(height: 6),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [elapsed, remaining],
             ),
           ],
         );

@@ -479,7 +479,7 @@ void main() {
         find.byType(TextField),
         'https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL123456',
       );
-      await tester.tap(find.text('Analizar enlace'));
+      await tester.tap(find.text('Analizar'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
@@ -497,16 +497,16 @@ void main() {
       expect(find.text('Mi Playlist Favorita'), findsOneWidget);
       expect(find.text('First Playlist Song'), findsOneWidget);
       expect(find.text('Second Playlist Song'), findsOneWidget);
-      expect(find.text('Descargar todas (2)'), findsOneWidget);
+      expect(find.text('Guardar (2)'), findsOneWidget);
 
-      // Deselect first item -> button updates to Descargar seleccionadas (1)
+      // Deselect first item -> the single top action updates to Guardar (1)
       await tester.tap(find.text('First Playlist Song'));
       await tester.pump(const Duration(milliseconds: 50));
-      expect(find.text('Descargar seleccionadas (1)'), findsOneWidget);
+      expect(find.text('Guardar (1)'), findsOneWidget);
 
       // Enqueue selected playlist item
-      await tester.ensureVisible(find.text('Descargar seleccionadas (1)'));
-      await tester.tap(find.text('Descargar seleccionadas (1)'));
+      await tester.ensureVisible(find.text('Guardar (1)'));
+      await tester.tap(find.text('Guardar (1)'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 60));
 

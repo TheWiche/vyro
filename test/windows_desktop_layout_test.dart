@@ -17,7 +17,8 @@ import 'package:vyro/features/music_player/presentation/screens/vyro_now_playing
 import 'package:vyro/features/music_recognition/data/datasources/audio_capture_service.dart';
 import 'package:vyro/features/music_recognition/data/models/recognized_track.dart';
 import 'package:vyro/features/music_recognition/presentation/bloc/music_recognition_cubit.dart';
-import 'package:vyro/shared/navigation/vyro_bottom_navigation.dart';
+import 'package:vyro/shared/navigation/vyro_dock.dart';
+import 'package:vyro/shared/navigation/vyro_desktop_now_panel.dart';
 import 'package:vyro/shared/navigation/vyro_desktop_navigation.dart';
 
 class _DesktopFakePlayerService implements VyroAudioPlayerService {
@@ -260,9 +261,18 @@ void main() {
     await tester.pump();
 
     expect(find.byType(VyroDesktopSidebar), findsOneWidget);
-    expect(find.byType(VyroDesktopPlayerBar), findsOneWidget);
-    expect(find.byType(VyroBottomNavigation), findsNothing);
-    expect(find.text('Desktop Test Track'), findsOneWidget);
+    // >= 1240px: persistent Now panel replaces the bottom player bar.
+    expect(find.byType(VyroDesktopNowPanel), findsOneWidget);
+    expect(find.byType(VyroDesktopPlayerBar), findsNothing);
+    expect(find.byType(VyroDock), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(VyroDesktopNowPanel),
+        matching: find.text('Desktop Test Track'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Desktop Test Track'), findsWidgets);
 
     await tester.pumpWidget(
       MultiBlocProvider(
@@ -279,8 +289,8 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Desktop Test Track'), findsOneWidget);
-    expect(find.text('Cola (1)'), findsOneWidget);
+    expect(find.text('Desktop Test Track'), findsWidgets);
+    expect(find.text('A continuación'), findsWidgets);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 4));

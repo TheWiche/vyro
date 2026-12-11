@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/vyro_colors.dart';
-import '../../../../core/theme/vyro_dimensions.dart';
 import '../../../../core/theme/vyro_typography.dart';
 import '../../data/models/vyro_audio_track.dart';
 import '../bloc/music_player_cubit.dart';
@@ -90,7 +89,7 @@ class VyroPlaylistPickerSheet extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: tokens.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewPadding.bottom + 14,
@@ -101,18 +100,21 @@ class VyroPlaylistPickerSheet extends StatelessWidget {
 
           return Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 10),
-              Container(
-                width: 38,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: tokens.border,
-                  borderRadius: BorderRadius.circular(2),
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: tokens.textSecondary.withValues(alpha: 0.3),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 16, 10),
+                padding: const EdgeInsets.fromLTRB(24, 20, 16, 14),
                 child: Row(
                   children: [
                     Expanded(
@@ -121,7 +123,9 @@ class VyroPlaylistPickerSheet extends StatelessWidget {
                         children: [
                           Text(
                             'Guardar en playlist',
-                            style: VyroTypography.headingSmall.copyWith(
+                            style: VyroTypography.headingLarge.copyWith(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w800,
                               color: tokens.textPrimary,
                             ),
                           ),
@@ -130,49 +134,58 @@ class VyroPlaylistPickerSheet extends StatelessWidget {
                             track.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: VyroTypography.bodySmall.copyWith(
+                            style: VyroTypography.bodyMedium.copyWith(
                               color: tokens.textSecondary,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    FilledButton.tonalIcon(
+                    const SizedBox(width: 8),
+                    TextButton.icon(
                       onPressed: () => _promptNewPlaylist(context, tokens),
-                      icon: const Icon(Icons.add_rounded, size: 18),
-                      label: const Text('Nueva'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: tokens.primary,
+                        minimumSize: const Size(44, 44),
+                      ),
+                      icon: const Icon(Icons.add_rounded, size: 20),
+                      label: Text(
+                        'Nueva',
+                        style: VyroTypography.label.copyWith(
+                          color: tokens.primary,
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
               if (playlists.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 22),
                   child: Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
                       color: tokens.elevated,
-                      borderRadius: VyroDimensions.radiusMedium,
-                      border: Border.all(color: tokens.border),
+                      borderRadius: BorderRadius.circular(22),
                     ),
                     child: Column(
                       children: [
                         Icon(
                           Icons.playlist_add_rounded,
-                          size: 30,
+                          size: 32,
                           color: tokens.primary,
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 10),
                         Text(
-                          'Aún no tienes playlists creadas',
-                          style: VyroTypography.label.copyWith(
+                          'Aún no tienes playlists',
+                          style: VyroTypography.headingSmall.copyWith(
                             color: tokens.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Toca "Nueva" para crear una lista y añadir "${track.title}".',
+                          'Crea una con "Nueva" y añade "${track.title}".',
                           textAlign: TextAlign.center,
                           style: VyroTypography.bodySmall.copyWith(
                             color: tokens.textSecondary,
@@ -184,74 +197,89 @@ class VyroPlaylistPickerSheet extends StatelessWidget {
                 )
               else
                 ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 300),
+                  constraints: const BoxConstraints(maxHeight: 340),
                   child: ListView.builder(
                     shrinkWrap: true,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
                     itemCount: playlists.length,
                     itemBuilder: (_, index) {
                       final pl = playlists[index];
                       final alreadyIn = pl.tracks.any(
                         (t) => t.path == track.path,
                       );
-                      return ListTile(
-                        leading: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: tokens.elevated,
-                            borderRadius: VyroDimensions.radiusSmall,
-                          ),
-                          child: Icon(
-                            alreadyIn
-                                ? Icons.playlist_add_check_rounded
-                                : Icons.queue_music_rounded,
-                            color: alreadyIn
-                                ? tokens.primary
-                                : tokens.textSecondary,
-                          ),
-                        ),
-                        title: Text(
-                          pl.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: VyroTypography.label.copyWith(
-                            color: tokens.textPrimary,
-                          ),
-                        ),
-                        subtitle: Text(
-                          '${pl.tracks.length} canciones',
-                          style: VyroTypography.bodySmall.copyWith(
-                            color: tokens.textSecondary,
-                          ),
-                        ),
-                        trailing: alreadyIn
-                            ? Text(
-                                'Añadida',
-                                style: VyroTypography.metricSmall.copyWith(
-                                  color: tokens.primary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              )
-                            : Icon(
-                                Icons.add_circle_outline_rounded,
-                                color: tokens.primary,
-                              ),
-                        onTap: () async {
-                          final cubit = context.read<MusicPlayerCubit>();
-                          await cubit.addTrackToLocalPlaylist(pl.id, track);
-                          if (!context.mounted) return;
-                          Navigator.of(context).pop();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                alreadyIn
-                                    ? 'Ya estaba en "${pl.name}"'
-                                    : 'Añadida a "${pl.name}"',
-                              ),
-                              behavior: SnackBarBehavior.floating,
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Material(
+                          color: alreadyIn
+                              ? tokens.primary.withValues(alpha: 0.12)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(20),
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 2,
                             ),
-                          );
-                        },
+                            leading: Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: tokens.elevated,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Icon(
+                                alreadyIn
+                                    ? Icons.playlist_add_check_rounded
+                                    : Icons.queue_music_rounded,
+                                color: alreadyIn
+                                    ? tokens.primary
+                                    : tokens.textSecondary,
+                              ),
+                            ),
+                            title: Text(
+                              pl.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: VyroTypography.headingSmall.copyWith(
+                                fontSize: 16,
+                                color: tokens.textPrimary,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '${pl.tracks.length} canciones',
+                              style: VyroTypography.bodySmall.copyWith(
+                                color: tokens.textSecondary,
+                              ),
+                            ),
+                            trailing: alreadyIn
+                                ? Text(
+                                    'Añadida',
+                                    style: VyroTypography.label.copyWith(
+                                      color: tokens.primary,
+                                    ),
+                                  )
+                                : Icon(
+                                    Icons.add_rounded,
+                                    color: tokens.primary,
+                                  ),
+                            onTap: () async {
+                              final cubit = context.read<MusicPlayerCubit>();
+                              await cubit.addTrackToLocalPlaylist(pl.id, track);
+                              if (!context.mounted) return;
+                              Navigator.of(context).pop();
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    alreadyIn
+                                        ? 'Ya estaba en "${pl.name}"'
+                                        : 'Añadida a "${pl.name}"',
+                                  ),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            },
+                          ),
+                        ),
                       );
                     },
                   ),

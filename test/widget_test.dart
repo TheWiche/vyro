@@ -8,7 +8,7 @@ import 'package:vyro/main.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('App smoke test - VYRO loads correctly with 4 tabs', (WidgetTester tester) async {
+  testWidgets('App smoke test - VYRO loads correctly with 3 dock tabs', (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});
     await SettingsService.instance.initialize();
     ReceiveSharingIntent.setMockValues(
@@ -20,9 +20,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('VYRO'), findsWidgets);
-    expect(find.text('Inicio'), findsOneWidget);
-    expect(find.text('Descargas'), findsOneWidget);
-    expect(find.text('Música'), findsOneWidget);
-    expect(find.text('Biblioteca'), findsOneWidget);
+    expect(find.text('Descubrir'), findsWidgets);
+    expect(find.text('Colección'), findsOneWidget);
+    expect(find.text('Offline'), findsOneWidget);
   });
 }

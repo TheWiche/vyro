@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/vyro_colors.dart';
-import '../../core/theme/vyro_dimensions.dart';
+import '../../core/theme/vyro_motion.dart';
 import '../../core/theme/vyro_typography.dart';
 import '../../core/utils/formatters.dart';
 import '../../features/downloader/data/models/download_task.dart';
-import 'vyro_card.dart';
 import 'vyro_progress.dart';
 
+/// Borderless tonal queue row. State is carried by the squircle glyph at the
+/// left (its radius morphs per state), a thin progress thread and quiet meta.
 class VyroDownloadCard extends StatelessWidget {
   final DownloadTask task;
   final VoidCallback? onPause;
@@ -25,398 +26,350 @@ class VyroDownloadCard extends StatelessWidget {
     this.onRemove,
   });
 
+  static const _tabular = [FontFeature.tabularFigures()];
+
   @override
   Widget build(BuildContext context) {
     final tokens = VyroThemeTokens.of(context);
     final isAudio = task.mediaType == MediaType.audio;
+    final status = task.status;
+    final failed =
+        status == DownloadStatus.failed || status == DownloadStatus.canceled;
 
-    final progressColor = switch (task.status) {
+    final accent = switch (status) {
       DownloadStatus.paused => tokens.warning,
       DownloadStatus.failed => tokens.error,
+      DownloadStatus.completed => tokens.success,
+      DownloadStatus.queued || DownloadStatus.canceled => tokens.textSecondary,
       _ => tokens.primary,
     };
 
-    final extUpper = task.fileExtension.toUpperCase();
-    final formatSubtitle = task.specSummary ??
-        (isAudio ? '$extUpper · Audio' : '$extUpper · ${task.quality.shortLabel}');
+    final ext = task.fileExtension.toUpperCase();
+    final formatLabel =
+        task.specSummary ?? (isAudio ? '$ext audio' : '$ext ${task.quality.shortLabel}');
 
-    final speedText = Formatters.formatSpeed(task.speedBytesPerSec);
-    final remainingBytes =
-        (task.totalBytes - task.downloadedBytes).clamp(0, task.totalBytes);
-    final etaText = Formatters.formatETA(remainingBytes, task.speedBytesPerSec);
+    final statusLabel = switch (status) {
+      DownloadStatus.queued => 'En espera',
+      DownloadStatus.downloading => 'Descargando',
+      DownloadStatus.paused => 'En pausa',
+      DownloadStatus.completed => 'Lista',
+      DownloadStatus.failed => 'Fallida',
+      DownloadStatus.canceled => 'Cancelada',
+    };
 
-    return VyroCard(
-      padding: const EdgeInsets.all(VyroDimensions.space4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ClipRRect(
-                borderRadius: VyroDimensions.radiusSmall,
-                child: Container(
-                  width: 52,
-                  height: 52,
-                  color: tokens.elevated,
-                  child: task.thumbnailUrl != null
-                      ? Image.network(
-                          task.thumbnailUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => Icon(
-                            isAudio
-                                ? Icons.music_note_outlined
-                                : Icons.videocam_outlined,
-                            color: tokens.primary,
-                            size: 22,
-                          ),
-                        )
-                      : Icon(
-                          isAudio
-                              ? Icons.music_note_outlined
-                              : Icons.videocam_outlined,
-                          color: tokens.primary,
-                          size: 22,
-                        ),
-                ),
-              ),
-              const SizedBox(width: VyroDimensions.space3),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      task.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: VyroTypography.label.copyWith(
-                        fontSize: 15,
-                        color: tokens.textPrimary,
-                      ),
+    final rowColor = failed && status == DownloadStatus.failed
+        ? tokens.error.withValues(alpha: 0.10)
+        : tokens.surface;
+
+    return Semantics(
+      container: true,
+      label: '${task.title}, $statusLabel',
+      child: AnimatedContainer(
+        duration: tokens.reduceAnimations ? Duration.zero : VyroMotion.base,
+        curve: VyroMotion.settle,
+        padding: const EdgeInsets.fromLTRB(12, 12, 6, 12),
+        decoration: BoxDecoration(
+          color: rowColor,
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            _StateGlyph(
+              status: status,
+              isAudio: isAudio,
+              color: accent,
+              reduce: tokens.reduceAnimations,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    task.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: VyroTypography.label.copyWith(
+                      fontSize: 14,
+                      color: tokens.textPrimary,
                     ),
-                    const SizedBox(height: VyroDimensions.space1),
-                    Row(
+                  ),
+                  const SizedBox(height: 2),
+                  Text.rich(
+                    TextSpan(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: tokens.elevated,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: tokens.border),
-                          ),
-                          child: Text(
-                            formatSubtitle,
-                            style: VyroTypography.metricSmall.copyWith(
-                              fontSize: 11,
-                              color: tokens.textSecondary,
-                              fontWeight: FontWeight.w600,
-                            ),
+                        TextSpan(text: formatLabel),
+                        const TextSpan(text: '   '),
+                        TextSpan(
+                          text: statusLabel,
+                          style: TextStyle(
+                            color: status == DownloadStatus.queued ||
+                                    status == DownloadStatus.canceled
+                                ? tokens.textSecondary
+                                : accent,
                           ),
                         ),
-                        const SizedBox(width: VyroDimensions.space2),
-                        _StatusLabel(task: task, tokens: tokens),
                       ],
                     ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: VyroDimensions.space3),
-
-          Row(
-            children: [
-              Expanded(
-                child: VyroProgress(
-                  value: task.status == DownloadStatus.queued
-                      ? null
-                      : task.progress,
-                  color: progressColor,
-                  height: 5,
-                ),
-              ),
-              const SizedBox(width: VyroDimensions.space3),
-              Text(
-                task.status == DownloadStatus.queued
-                    ? '...'
-                    : '${task.progressPercent}%',
-                style: VyroTypography.metricMedium.copyWith(
-                  color: tokens.textPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: VyroDimensions.space3),
-
-          Row(
-            children: [
-              Expanded(
-                child: _buildMetricsRow(
-                  tokens: tokens,
-                  speedText: speedText,
-                  etaText: etaText,
-                ),
-              ),
-              _buildActionButtons(tokens),
-            ],
-          ),
-
-          if (task.errorMessage != null &&
-              (task.status == DownloadStatus.failed ||
-                  task.status == DownloadStatus.paused)) ...[
-            const SizedBox(height: VyroDimensions.space3),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: VyroDimensions.space3,
-                vertical: VyroDimensions.space2,
-              ),
-              decoration: BoxDecoration(
-                color: (task.status == DownloadStatus.paused
-                        ? tokens.warning
-                        : tokens.error)
-                    .withValues(alpha: 0.1),
-                borderRadius: VyroDimensions.radiusSmall,
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    task.status == DownloadStatus.paused
-                        ? Icons.wifi_tethering_error_rounded
-                        : Icons.error_outline_rounded,
-                    size: 16,
-                    color: task.status == DownloadStatus.paused
-                        ? tokens.warning
-                        : tokens.error,
-                  ),
-                  const SizedBox(width: VyroDimensions.space2),
-                  Expanded(
-                    child: Text(
-                      task.errorMessage!,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: VyroTypography.bodySmall.copyWith(
-                        color: task.status == DownloadStatus.paused
-                            ? tokens.warning
-                            : tokens.error,
-                      ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: VyroTypography.bodySmall.copyWith(
+                      fontSize: 12,
+                      color: tokens.textSecondary,
                     ),
                   ),
+                  ..._buildBody(tokens, accent),
                 ],
               ),
             ),
+            _buildActions(tokens),
           ],
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildMetricsRow({
-    required VyroThemeTokens tokens,
-    required String speedText,
-    required String etaText,
-  }) {
-    if (task.status == DownloadStatus.queued) {
-      return Text(
-        'En espera de turno...',
-        style: VyroTypography.bodySmall.copyWith(color: tokens.textSecondary),
-      );
-    }
-    if (task.status == DownloadStatus.paused) {
-      return Text(
-        '${Formatters.formatBytes(task.downloadedBytes)} · Pausado',
-        style: VyroTypography.metricSmall.copyWith(color: tokens.textSecondary),
-      );
-    }
-    if (task.status == DownloadStatus.failed) {
-      return Text(
-        'Descarga interrumpida',
-        style: VyroTypography.bodySmall.copyWith(color: tokens.error),
-      );
+  List<Widget> _buildBody(VyroThemeTokens tokens, Color accent) {
+    final status = task.status;
+
+    if (status == DownloadStatus.failed || status == DownloadStatus.canceled) {
+      final reason = task.errorMessage ??
+          (status == DownloadStatus.failed
+              ? 'La descarga se interrumpió.'
+              : 'Cancelaste esta descarga.');
+      return [
+        const SizedBox(height: 6),
+        Text(
+          reason,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: VyroTypography.bodySmall.copyWith(
+            fontSize: 12,
+            color: status == DownloadStatus.failed
+                ? tokens.error
+                : tokens.textSecondary,
+          ),
+        ),
+        if (status == DownloadStatus.failed)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: onRetry,
+              style: TextButton.styleFrom(
+                foregroundColor: tokens.error,
+                minimumSize: const Size(44, 44),
+                padding: const EdgeInsets.only(right: 12),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                alignment: Alignment.centerLeft,
+              ),
+              child: Text(
+                'Reintentar',
+                style: VyroTypography.label.copyWith(
+                  fontSize: 13,
+                  color: tokens.error,
+                ),
+              ),
+            ),
+          ),
+      ];
     }
 
-    return Wrap(
-      spacing: VyroDimensions.space3,
-      runSpacing: VyroDimensions.space1,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.bolt_rounded, size: 14, color: tokens.primary),
-            const SizedBox(width: 3),
-            Text(
-              speedText,
-              style:
-                  VyroTypography.metricSmall.copyWith(color: tokens.textSecondary),
-            ),
-          ],
-        ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.schedule_outlined, size: 13, color: tokens.textSecondary),
-            const SizedBox(width: 4),
-            Text(
-              etaText,
-              style:
-                  VyroTypography.metricSmall.copyWith(color: tokens.textSecondary),
-            ),
-          ],
-        ),
-      ],
+    if (status == DownloadStatus.completed) return const [];
+
+    final queued = status == DownloadStatus.queued;
+    final paused = status == DownloadStatus.paused;
+    final remaining =
+        (task.totalBytes - task.downloadedBytes).clamp(0, task.totalBytes);
+
+    final metaStyle = VyroTypography.metricSmall.copyWith(
+      fontSize: 11,
+      color: tokens.textSecondary,
+      fontFeatures: _tabular,
     );
+
+    final String left;
+    final String right;
+    if (queued) {
+      left = 'Esperando turno';
+      right = '';
+    } else if (paused) {
+      left = '${task.progressPercent}%';
+      right = Formatters.formatBytes(task.downloadedBytes);
+    } else {
+      left = '${task.progressPercent}%';
+      right =
+          '${Formatters.formatSpeed(task.speedBytesPerSec)}   ${Formatters.formatETA(remaining, task.speedBytesPerSec)}';
+    }
+
+    return [
+      const SizedBox(height: 10),
+      VyroProgress(
+        value: queued ? null : task.progress,
+        color: accent,
+        height: 3,
+      ),
+      const SizedBox(height: 6),
+      Row(
+        children: [
+          Text(
+            left,
+            style: metaStyle.copyWith(
+              color: queued ? tokens.textSecondary : tokens.textPrimary,
+            ),
+          ),
+          const Spacer(),
+          if (right.isNotEmpty)
+            Flexible(
+              child: Text(
+                right,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.right,
+                style: metaStyle,
+              ),
+            ),
+        ],
+      ),
+    ];
   }
 
-  Widget _buildActionButtons(VyroThemeTokens tokens) {
-    if (task.status == DownloadStatus.downloading) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _CircleIconButton(
-            icon: Icons.pause_rounded,
-            tooltip: 'Pausar',
-            color: tokens.warning,
-            tokens: tokens,
-            onPressed: onPause,
-          ),
-          const SizedBox(width: VyroDimensions.space2),
-          _CircleIconButton(
-            icon: Icons.close_rounded,
-            tooltip: 'Cancelar',
-            color: tokens.error,
-            tokens: tokens,
-            onPressed: onCancel,
-          ),
-        ],
-      );
+  Widget _buildActions(VyroThemeTokens tokens) {
+    switch (task.status) {
+      case DownloadStatus.downloading:
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _QuietIconButton(
+              icon: Icons.pause_rounded,
+              tooltip: 'Pausar',
+              color: tokens.textPrimary,
+              onPressed: onPause,
+            ),
+            _QuietIconButton(
+              icon: Icons.close_rounded,
+              tooltip: 'Cancelar',
+              color: tokens.textSecondary,
+              onPressed: onCancel,
+            ),
+          ],
+        );
+      case DownloadStatus.paused:
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _QuietIconButton(
+              icon: Icons.play_arrow_rounded,
+              tooltip: 'Reanudar',
+              color: tokens.primary,
+              onPressed: onResume,
+            ),
+            _QuietIconButton(
+              icon: Icons.delete_outline_rounded,
+              tooltip: 'Eliminar',
+              color: tokens.textSecondary,
+              onPressed: onRemove,
+            ),
+          ],
+        );
+      case DownloadStatus.queued:
+        return _QuietIconButton(
+          icon: Icons.close_rounded,
+          tooltip: 'Quitar de la cola',
+          color: tokens.textSecondary,
+          onPressed: onCancel,
+        );
+      case DownloadStatus.failed:
+        return _QuietIconButton(
+          icon: Icons.delete_outline_rounded,
+          tooltip: 'Eliminar',
+          color: tokens.textSecondary,
+          onPressed: onRemove,
+        );
+      case DownloadStatus.canceled:
+        return _QuietIconButton(
+          icon: Icons.delete_outline_rounded,
+          tooltip: 'Eliminar',
+          color: tokens.textSecondary,
+          onPressed: onRemove,
+        );
+      case DownloadStatus.completed:
+        return const SizedBox(width: 6);
     }
-
-    if (task.status == DownloadStatus.paused) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _CircleIconButton(
-            icon: Icons.play_arrow_rounded,
-            tooltip: 'Reanudar',
-            color: tokens.primary,
-            tokens: tokens,
-            onPressed: onResume,
-          ),
-          const SizedBox(width: VyroDimensions.space2),
-          _CircleIconButton(
-            icon: Icons.delete_outline_rounded,
-            tooltip: 'Eliminar',
-            color: tokens.textSecondary,
-            tokens: tokens,
-            onPressed: onRemove,
-          ),
-        ],
-      );
-    }
-
-    if (task.status == DownloadStatus.queued) {
-      return _CircleIconButton(
-        icon: Icons.close_rounded,
-        tooltip: 'Quitar de la cola',
-        color: tokens.textSecondary,
-        tokens: tokens,
-        onPressed: onCancel,
-      );
-    }
-
-    if (task.status == DownloadStatus.failed) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _CircleIconButton(
-            icon: Icons.refresh_rounded,
-            tooltip: 'Reintentar',
-            color: tokens.primary,
-            tokens: tokens,
-            onPressed: onRetry,
-          ),
-          const SizedBox(width: VyroDimensions.space2),
-          _CircleIconButton(
-            icon: Icons.delete_outline_rounded,
-            tooltip: 'Eliminar',
-            color: tokens.textSecondary,
-            tokens: tokens,
-            onPressed: onRemove,
-          ),
-        ],
-      );
-    }
-
-    return const SizedBox.shrink();
   }
 }
 
-class _StatusLabel extends StatelessWidget {
-  final DownloadTask task;
-  final VyroThemeTokens tokens;
-  const _StatusLabel({required this.task, required this.tokens});
+/// Squircle that morphs its corner radius with the download state.
+class _StateGlyph extends StatelessWidget {
+  final DownloadStatus status;
+  final bool isAudio;
+  final Color color;
+  final bool reduce;
+
+  const _StateGlyph({
+    required this.status,
+    required this.isAudio,
+    required this.color,
+    required this.reduce,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final (label, color) = switch (task.status) {
-      DownloadStatus.queued => ('En cola', tokens.textSecondary),
-      DownloadStatus.downloading => ('Descargando', tokens.primary),
-      DownloadStatus.paused => ('Pausado', tokens.warning),
-      DownloadStatus.completed => ('Completada', tokens.success),
-      DownloadStatus.failed => ('Fallida', tokens.error),
-      DownloadStatus.canceled => ('Cancelada', tokens.textSecondary),
+    final radius = switch (status) {
+      DownloadStatus.downloading => 22.0,
+      DownloadStatus.paused => 12.0,
+      DownloadStatus.failed => 8.0,
+      DownloadStatus.canceled => 8.0,
+      DownloadStatus.completed => 16.0,
+      DownloadStatus.queued => 14.0,
+    };
+    final icon = switch (status) {
+      DownloadStatus.downloading => Icons.arrow_downward_rounded,
+      DownloadStatus.paused => Icons.pause_rounded,
+      DownloadStatus.failed => Icons.priority_high_rounded,
+      DownloadStatus.canceled => Icons.close_rounded,
+      DownloadStatus.completed => Icons.check_rounded,
+      DownloadStatus.queued =>
+        isAudio ? Icons.music_note_rounded : Icons.videocam_outlined,
     };
 
-    return Text(
-      '· $label',
-      style: VyroTypography.bodySmall.copyWith(
-        color: color,
-        fontWeight: FontWeight.w600,
+    return AnimatedContainer(
+      duration: reduce ? Duration.zero : VyroMotion.base,
+      curve: VyroMotion.snap,
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(radius),
       ),
+      child: Icon(icon, size: 20, color: color),
     );
   }
 }
 
-class _CircleIconButton extends StatelessWidget {
+class _QuietIconButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
   final Color color;
-  final VyroThemeTokens tokens;
   final VoidCallback? onPressed;
 
-  const _CircleIconButton({
+  const _QuietIconButton({
     required this.icon,
     required this.tooltip,
     required this.color,
-    required this.tokens,
     this.onPressed,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: tokens.elevated,
-        shape: CircleBorder(
-          side: BorderSide(color: tokens.border, width: 1),
-        ),
-        child: InkWell(
-          onTap: onPressed,
-          customBorder: const CircleBorder(),
-          child: SizedBox(
-            width: 34,
-            height: 34,
-            child: Center(child: Icon(icon, size: 18, color: color)),
-          ),
-        ),
-      ),
+    return IconButton(
+      onPressed: onPressed,
+      tooltip: tooltip,
+      icon: Icon(icon, size: 22, color: color),
+      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+      padding: EdgeInsets.zero,
+      splashRadius: 22,
     );
   }
 }

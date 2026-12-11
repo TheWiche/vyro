@@ -109,7 +109,7 @@ class _SettingsTabState extends State<SettingsTab> {
 
   bool _storagePermissionGranted = false;
   bool _batteryOptimizationIgnored = false;
-  String _appVersion = '3.4.0+36';
+  String _appVersion = '3.5.0+37';
   String _deviceAbi = 'universal';
   bool _autoCheckUpdates = true;
   bool _isCheckingUpdates = false;
@@ -764,12 +764,15 @@ class _SettingsTabState extends State<SettingsTab> {
             style:
                 VyroTypography.bodyMedium.copyWith(color: tokens.textSecondary),
           ),
-          const SizedBox(height: VyroDimensions.space6),
+          const SizedBox(height: 28),
 
           // ── Apariencia (estilo Musicolet: Tema + AMOLED + Color + Logo) ──
           const _SectionHeader(label: 'Apariencia'),
           const SizedBox(height: VyroDimensions.space2),
           VyroCard(
+            backgroundColor: tokens.surface,
+            borderColor: Colors.transparent,
+            borderRadius: const BorderRadius.all(Radius.circular(22)),
             child: Column(
               children: [
                 _DropdownRow<ThemeMode>(
@@ -841,12 +844,15 @@ class _SettingsTabState extends State<SettingsTab> {
           ),
 
           if (Platform.isAndroid) ...[
-            const SizedBox(height: VyroDimensions.space6),
+            const SizedBox(height: 28),
 
             // ── Reproductor predeterminado (apps instaladas) ──────────────────
             const _SectionHeader(label: 'Reproductor predeterminado'),
           const SizedBox(height: VyroDimensions.space2),
           VyroCard(
+            backgroundColor: tokens.surface,
+            borderColor: Colors.transparent,
+            borderRadius: const BorderRadius.all(Radius.circular(22)),
             child: Column(
               children: [
                 ListTile(
@@ -916,12 +922,15 @@ class _SettingsTabState extends State<SettingsTab> {
           ],
 
           if (Platform.isAndroid) ...[
-            const SizedBox(height: VyroDimensions.space6),
+            const SizedBox(height: 28),
 
             // ── Al compartir enlace ────────────────────────────────────────────
             const _SectionHeader(label: 'Al compartir enlace'),
           const SizedBox(height: VyroDimensions.space2),
           VyroCard(
+            backgroundColor: tokens.surface,
+            borderColor: Colors.transparent,
+            borderRadius: const BorderRadius.all(Radius.circular(22)),
             child: Column(
               children: [
                 _DropdownRow<ShareBehavior>(
@@ -991,12 +1000,15 @@ class _SettingsTabState extends State<SettingsTab> {
           ),
           ],
 
-          const SizedBox(height: VyroDimensions.space6),
+          const SizedBox(height: 28),
 
           // ── Carpetas de descarga ───────────────────────────────────────────
           const _SectionHeader(label: 'Carpetas de descarga'),
           const SizedBox(height: VyroDimensions.space2),
           VyroCard(
+            backgroundColor: tokens.surface,
+            borderColor: Colors.transparent,
+            borderRadius: const BorderRadius.all(Radius.circular(22)),
             child: Column(
               children: [
                 _FolderTile(
@@ -1030,12 +1042,15 @@ class _SettingsTabState extends State<SettingsTab> {
             ),
           ),
 
-          const SizedBox(height: VyroDimensions.space6),
+          const SizedBox(height: 28),
 
           // ── Descargas y archivos ───────────────────────────────────────────
           const _SectionHeader(label: 'Descargas y archivos'),
           const SizedBox(height: VyroDimensions.space2),
           VyroCard(
+            backgroundColor: tokens.surface,
+            borderColor: Colors.transparent,
+            borderRadius: const BorderRadius.all(Radius.circular(22)),
             child: Column(
               children: [
                 _DropdownRow<VideoQuality>(
@@ -1211,12 +1226,15 @@ class _SettingsTabState extends State<SettingsTab> {
             ),
           ),
 
-          const SizedBox(height: VyroDimensions.space6),
+          const SizedBox(height: 28),
 
           // ── Red y sistema ──────────────────────────────────────────────────
           const _SectionHeader(label: 'Red y sistema'),
           const SizedBox(height: VyroDimensions.space2),
           VyroCard(
+            backgroundColor: tokens.surface,
+            borderColor: Colors.transparent,
+            borderRadius: const BorderRadius.all(Radius.circular(22)),
             child: Column(
               children: [
                 SwitchListTile.adaptive(
@@ -1350,12 +1368,15 @@ class _SettingsTabState extends State<SettingsTab> {
             ),
           ),
 
-          const SizedBox(height: VyroDimensions.space6),
+          const SizedBox(height: 28),
 
           // ── Reconocimiento Musical (Shazam) ─────────────────────────────────
           const _SectionHeader(label: 'Reconocimiento Musical (Shazam)'),
           const SizedBox(height: VyroDimensions.space2),
           VyroCard(
+            backgroundColor: tokens.surface,
+            borderColor: Colors.transparent,
+            borderRadius: const BorderRadius.all(Radius.circular(22)),
             child: Column(
               children: [
                 if (SettingsService.instance.hasCompileTimeShazamProxy) ...[
@@ -1482,12 +1503,15 @@ class _SettingsTabState extends State<SettingsTab> {
             ),
           ),
 
-          const SizedBox(height: VyroDimensions.space6),
+          const SizedBox(height: 28),
 
           // ── Offline Music Cache & Streaming ─────────────────────────────────
           const _SectionHeader(label: 'Música Offline y Caché'),
           const SizedBox(height: VyroDimensions.space2),
           VyroCard(
+            backgroundColor: tokens.surface,
+            borderColor: Colors.transparent,
+            borderRadius: const BorderRadius.all(Radius.circular(22)),
             child: Builder(
               builder: (ctx) {
                 final playerCubit = _tryReadPlayerCubit();
@@ -1575,12 +1599,15 @@ class _SettingsTabState extends State<SettingsTab> {
             ),
           ),
 
-          const SizedBox(height: VyroDimensions.space6),
+          const SizedBox(height: 28),
 
           // ── About & Updates ─────────────────────────────────────────────────
           const _SectionHeader(label: 'Acerca de y actualizaciones'),
           const SizedBox(height: VyroDimensions.space2),
           VyroCard(
+            backgroundColor: tokens.surface,
+            borderColor: Colors.transparent,
+            borderRadius: const BorderRadius.all(Radius.circular(22)),
             child: Column(
               children: [
                 ListTile(
@@ -1883,12 +1910,12 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = VyroThemeTokens.of(context);
     return Text(
-      label.toUpperCase(),
-      style: VyroTypography.bodySmall.copyWith(
-        fontSize: 11,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 1.1,
-        color: tokens.primary,
+      label,
+      style: VyroTypography.headingMedium.copyWith(
+        fontSize: 22,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.6,
+        color: tokens.textPrimary,
       ),
     );
   }
@@ -1906,7 +1933,7 @@ class _IconBadge extends StatelessWidget {
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.14),
-        borderRadius: VyroDimensions.radiusSmall,
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Icon(icon, color: color, size: VyroDimensions.smallIconSize),
     );

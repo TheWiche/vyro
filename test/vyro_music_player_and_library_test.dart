@@ -347,7 +347,7 @@ void main() {
     });
 
     testWidgets(
-        'MusicTab renders unclipped sub-tabs at 360px width & opens Equalizer DSP sheet',
+        'MusicTab renders unclipped sections at 360px width & opens Equalizer DSP sheet',
         (tester) async {
       const track = VyroAudioTrack(
         path: '/storage/Download/VYRO/Audio/song1.mp3',
@@ -397,36 +397,69 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      // A track is playing, so the pulse glyph animates continuously and
+      // pumpAndSettle would never settle: advance time explicitly instead.
+      Future<void> settle() => tester.pump(const Duration(milliseconds: 600));
+      await settle();
 
-      // Header & unclipped non-redundant pills (no duplicate Reproductor pill!)
-      expect(find.text('Música'), findsOneWidget);
+      // Discover section: editorial header, no clipping at 360px
       expect(find.text('Descubrir'), findsOneWidget);
+      expect(find.text('Reproductor'), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      // Collection section: unclipped editorial sub-tabs
+      await tester.pumpWidget(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider<DownloadBloc>(create: (_) => downloadBloc),
+            BlocProvider<MusicPlayerCubit>(create: (_) => playerCubit),
+          ],
+          child: MaterialApp(
+            theme: VyroTheme.buildDark(),
+            home: Builder(
+              builder: (ctx) => Scaffold(
+                body: MusicTab(
+                  section: VyroMusicSection.collection,
+                  onGoToDownloads: () {},
+                  onListenMusic: () {},
+                ),
+                bottomNavigationBar: VyroMiniPlayer(
+                  onOpenFullPlayer: () => VyroNowPlayingScreen.open(ctx),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await settle();
       expect(find.text('Favoritos'), findsOneWidget);
       expect(find.text('Playlists'), findsOneWidget);
-      expect(find.text('Reproductor'), findsNothing);
+      expect(find.text('Recientes'), findsOneWidget);
+      expect(tester.takeException(), isNull);
 
       // Open standalone VyroNowPlayingScreen cleanly via VyroMiniPlayer
       await tester.tap(find.byType(VyroMiniPlayer));
-      await tester.pumpAndSettle();
+      await settle();
+      await settle();
 
-      // Player artwork, metadata & secondary option controls inside standalone player
+      // Player metadata & secondary option controls inside standalone player
       expect(find.text('Lost in Dreams'), findsOneWidget);
       expect(find.text('The Mindight'), findsOneWidget);
-      expect(find.text('EQ'), findsOneWidget);
-      expect(find.text('Timer'), findsOneWidget);
+      expect(find.byTooltip('Ecualizador'), findsOneWidget);
+      expect(find.byTooltip('Guardar en playlist'), findsOneWidget);
 
       // Open Equalizer sheet
-      await tester.tap(find.text('EQ'));
-      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Ecualizador'));
+      await settle();
+      await settle();
 
       expect(find.byType(VyroEqualizerSheet), findsOneWidget);
-      expect(find.text('Ecualizador DSP'), findsOneWidget);
+      expect(find.text('Ecualizador'), findsOneWidget);
       expect(find.text('Bass Boost'), findsOneWidget);
-      expect(find.text('Refuerzo de graves (Bass Boost)'), findsOneWidget);
+      expect(find.text('Refuerzo de graves'), findsOneWidget);
 
       await tester.tap(find.text('Bass Boost'));
-      await tester.pumpAndSettle();
+      await settle();
       expect(playerCubit.state.equalizerEnabled, isTrue);
       expect(playerCubit.state.equalizerPresetName, 'Bass Boost');
     });
@@ -501,10 +534,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Descargas'), findsOneWidget);
-      expect(find.text('En proceso'), findsOneWidget);
+      expect(find.text('En curso'), findsOneWidget);
       expect(find.text('Fallidas'), findsOneWidget);
-      expect(find.text('1 descarga(s) lista(s) en Biblioteca'), findsOneWidget);
+      expect(find.text('1 descarga lista en Offline'), findsOneWidget);
 
       await tester.pumpWidget(
         MultiBlocProvider(
@@ -522,8 +554,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Biblioteca'), findsOneWidget);
-      expect(find.text('1 elementos'), findsOneWidget);
+      expect(find.text('Todo'), findsOneWidget);
+      expect(find.text('Caché'), findsOneWidget);
       expect(find.text('Cancion Favorita'), findsOneWidget);
       expect(find.text('Efecto Cached Stream'), findsNothing);
       expect(find.text('Archivo Vacio 0B'), findsNothing);
@@ -575,9 +607,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Track 0'), findsOneWidget);
+      // Newest track shows in the "recent" strip and at the top of the list.
+      expect(find.text('Track 0'), findsWidgets);
 
-      await tester.fling(find.byType(ListView).last, const Offset(0, -1800), 3000);
+      await tester.fling(find.byType(Scrollable).last, const Offset(0, -1800), 3000);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });

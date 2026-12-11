@@ -1,14 +1,15 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/vyro_colors.dart';
-import '../../core/theme/vyro_dimensions.dart';
+import '../../core/theme/vyro_motion.dart';
 import '../../core/theme/vyro_typography.dart';
 import '../../features/music_player/data/models/vyro_audio_track.dart';
 import '../../features/music_player/presentation/bloc/music_player_cubit.dart';
 import '../../features/music_player/presentation/bloc/music_player_state.dart';
-import '../../features/music_player/presentation/widgets/vyro_timeline_bar.dart';
+import '../widgets/vyro_art.dart';
 import '../widgets/vyro_logo.dart';
+import '../widgets/vyro_pulse.dart';
+import 'vyro_dock.dart';
 
 /// Shared responsive breakpoint where VYRO transitions from mobile bottom-nav
 /// layout to desktop sidebar + docked transport bar layout.
@@ -16,171 +17,322 @@ const double kVyroDesktopBreakpoint = 840.0;
 
 class VyroDesktopSidebar extends StatelessWidget {
   final int currentIndex;
-  final int activeDownloadsCount;
   final ValueChanged<int> onDestinationSelected;
   final VoidCallback onOpenSettings;
+  final VoidCallback onOpenCapture;
+  final int activeDownloadsCount;
+
+  /// 0..1 aggregate progress of active downloads, null when none.
+  final double? downloadProgress;
+
+  /// Icon-only rail (84px) instead of the full 240px sidebar.
+  final bool compact;
 
   const VyroDesktopSidebar({
     super.key,
     required this.currentIndex,
-    required this.activeDownloadsCount,
     required this.onDestinationSelected,
     required this.onOpenSettings,
+    required this.onOpenCapture,
+    required this.activeDownloadsCount,
+    this.downloadProgress,
+    this.compact = false,
   });
+
+  static const double _rowPitch = 52;
 
   @override
   Widget build(BuildContext context) {
     final tokens = VyroThemeTokens.of(context);
+    final count = kVyroDockDestinations.length;
+    final selectedIndex = currentIndex.clamp(0, count - 1);
+    final barDuration = tokens.reduceAnimations ? Duration.zero : VyroMotion.base;
 
-    return Container(
-      width: 224,
-      decoration: BoxDecoration(
-        color: tokens.surface,
-        border: Border(
-          right: BorderSide(color: tokens.border, width: 1),
-        ),
-      ),
+    return AnimatedContainer(
+      duration: barDuration,
+      curve: VyroMotion.settle,
+      width: compact ? 84 : 240,
+      color: tokens.isDark
+          ? Color.lerp(tokens.background, tokens.surface, 0.6)
+          : tokens.surface,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment:
+            compact ? CrossAxisAlignment.center : CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 22, 16, 18),
-            child: VyroLogo(size: 28, showWordmark: true),
-          ),
-          Divider(height: 1, color: tokens.border),
-          const SizedBox(height: 12),
-          _SidebarNavTile(
-            icon: Icons.home_outlined,
-            selectedIcon: Icons.home_rounded,
-            label: 'Inicio',
-            selected: currentIndex == 0,
-            tokens: tokens,
-            onTap: () => onDestinationSelected(0),
-          ),
-          _SidebarNavTile(
-            icon: Icons.music_note_outlined,
-            selectedIcon: Icons.music_note_rounded,
-            label: 'Música',
-            selected: currentIndex == 1,
-            tokens: tokens,
-            onTap: () => onDestinationSelected(1),
-          ),
-          _SidebarNavTile(
-            icon: Icons.download_outlined,
-            selectedIcon: Icons.download_rounded,
-            label: 'Descargas',
-            selected: currentIndex == 2,
-            badgeCount: activeDownloadsCount,
-            tokens: tokens,
-            onTap: () => onDestinationSelected(2),
-          ),
-          _SidebarNavTile(
-            icon: Icons.folder_outlined,
-            selectedIcon: Icons.folder_rounded,
-            label: 'Biblioteca',
-            selected: currentIndex == 3,
-            tokens: tokens,
-            onTap: () => onDestinationSelected(3),
-          ),
-          const Spacer(),
-          Divider(height: 1, color: tokens.border),
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: _SidebarNavTile(
-              icon: Icons.settings_outlined,
-              selectedIcon: Icons.settings_rounded,
-              label: 'Ajustes',
-              selected: false,
-              tokens: tokens,
-              onTap: onOpenSettings,
+            padding: compact
+                ? const EdgeInsets.fromLTRB(0, 26, 0, 26)
+                : const EdgeInsets.fromLTRB(24, 26, 16, 26),
+            child: VyroLogo(size: 28, showWordmark: !compact),
+          ),
+          SizedBox(
+            height: count * _rowPitch,
+            child: Stack(
+              children: [
+                AnimatedPositioned(
+                  duration: barDuration,
+                  curve: VyroMotion.snap,
+                  top: selectedIndex * _rowPitch + 12,
+                  left: 0,
+                  width: 3,
+                  height: 24,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: tokens.primary,
+                      borderRadius: const BorderRadius.horizontal(
+                        right: Radius.circular(3),
+                      ),
+                    ),
+                  ),
+                ),
+                Column(
+                  children: [
+                    for (var i = 0; i < count; i++)
+                      SizedBox(
+                        height: _rowPitch,
+                        child: _SidebarRow(
+                          tokens: tokens,
+                          compact: compact,
+                          label: kVyroDockDestinations[i].label,
+                          selected: i == selectedIndex,
+                          leading: i == selectedIndex
+                              ? BlocSelector<
+                                  MusicPlayerCubit,
+                                  MusicPlayerState,
+                                  bool
+                                >(
+                                  selector: (s) => s.isPlaying,
+                                  builder: (_, playing) => Center(
+                                    child: VyroPulseGlyph(
+                                      active: playing,
+                                      size: 20,
+                                    ),
+                                  ),
+                                )
+                              : Icon(
+                                  kVyroDockDestinations[i].icon,
+                                  size: 22,
+                                  color: tokens.textSecondary,
+                                ),
+                          onTap: () => onDestinationSelected(i),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
             ),
           ),
+          const Spacer(),
+          _SidebarRow(
+            tokens: tokens,
+            compact: compact,
+            label: 'Guardar por enlace',
+            selected: false,
+            leading: Icon(
+              Icons.add_link_rounded,
+              size: 22,
+              color: activeDownloadsCount > 0
+                  ? tokens.primary
+                  : tokens.textSecondary,
+            ),
+            trailing: activeDownloadsCount > 0 && !compact
+                ? Text(
+                    '$activeDownloadsCount',
+                    style: VyroTypography.metricSmall.copyWith(
+                      color: tokens.primary,
+                    ),
+                  )
+                : null,
+            onTap: onOpenCapture,
+            footer: downloadProgress == null
+                ? null
+                : _DownloadThread(
+                    progress: downloadProgress!,
+                    tokens: tokens,
+                  ),
+          ),
+          const SizedBox(height: 4),
+          _SidebarRow(
+            tokens: tokens,
+            compact: compact,
+            label: 'Ajustes',
+            selected: false,
+            leading: Icon(
+              Icons.settings_outlined,
+              size: 22,
+              color: tokens.textSecondary,
+            ),
+            onTap: onOpenSettings,
+          ),
+          const SizedBox(height: 16),
         ],
       ),
     );
   }
 }
 
-class _SidebarNavTile extends StatelessWidget {
-  final IconData icon;
-  final IconData selectedIcon;
+class _SidebarRow extends StatelessWidget {
+  final VyroThemeTokens tokens;
+  final Widget leading;
   final String label;
   final bool selected;
-  final int badgeCount;
-  final VyroThemeTokens tokens;
+  final bool compact;
+  final Widget? trailing;
+  final Widget? footer;
   final VoidCallback onTap;
 
-  const _SidebarNavTile({
-    required this.icon,
-    required this.selectedIcon,
+  const _SidebarRow({
+    required this.tokens,
+    required this.leading,
     required this.label,
     required this.selected,
-    this.badgeCount = 0,
-    required this.tokens,
+    required this.compact,
     required this.onTap,
+    this.trailing,
+    this.footer,
   });
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? tokens.primary : tokens.textSecondary;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-      child: Material(
-        color: selected
-            ? tokens.primary.withValues(alpha: 0.13)
-            : Colors.transparent,
-        borderRadius: VyroDimensions.radiusMedium,
-        child: InkWell(
-          borderRadius: VyroDimensions.radiusMedium,
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-            child: Row(
-              children: [
-                Icon(
-                  selected ? selectedIcon : icon,
-                  color: fg,
-                  size: 20,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: VyroTypography.label.copyWith(
-                      fontSize: 14,
-                      color: selected ? tokens.textPrimary : tokens.textSecondary,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    ),
-                  ),
-                ),
-                if (badgeCount > 0)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: tokens.primary,
-                      borderRadius: VyroDimensions.radiusFull,
-                    ),
-                    child: Text(
-                      '$badgeCount',
-                      style: VyroTypography.metricSmall.copyWith(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: tokens.onPrimary,
+    final radius = BorderRadius.circular(14);
+    final duration = tokens.reduceAnimations ? Duration.zero : VyroMotion.fast;
+
+    final Widget content = compact
+        ? Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(width: 24, height: 24, child: leading),
+              if (footer != null) ...[
+                const SizedBox(height: 6),
+                SizedBox(width: 24, child: footer),
+              ],
+            ],
+          )
+        : Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  SizedBox(width: 24, height: 24, child: leading),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: AnimatedDefaultTextStyle(
+                      duration: duration,
+                      style: VyroTypography.label.copyWith(
+                        fontSize: 14,
+                        color: selected ? tokens.primary : tokens.textSecondary,
+                        fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                      ),
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ),
+                  ?trailing,
+                ],
+              ),
+              if (footer != null) ...[
+                const SizedBox(height: 8),
+                footer!,
               ],
+            ],
+          );
+
+    final Widget row = Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onTap,
+          hoverColor: tokens.textPrimary.withValues(alpha: 0.06),
+          splashColor: tokens.primary.withValues(alpha: 0.10),
+          highlightColor: Colors.transparent,
+          child: AnimatedContainer(
+            duration: duration,
+            curve: VyroMotion.settle,
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: compact
+                ? const EdgeInsets.symmetric(horizontal: 18, vertical: 12)
+                : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              color: selected
+                  ? tokens.primary.withValues(alpha: 0.08)
+                  : Colors.transparent,
             ),
+            child: content,
           ),
+        ),
+      ),
+    );
+
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 16 : 14,
+        vertical: 2,
+      ),
+      child: compact
+          ? Tooltip(
+              message: label,
+              waitDuration: const Duration(milliseconds: 400),
+              preferBelow: false,
+              child: row,
+            )
+          : row,
+    );
+  }
+}
+
+/// Thin mint thread showing aggregate download progress under the capture row.
+class _DownloadThread extends StatelessWidget {
+  final double progress;
+  final VyroThemeTokens tokens;
+
+  const _DownloadThread({required this.progress, required this.tokens});
+
+  @override
+  Widget build(BuildContext context) {
+    final fraction = progress.clamp(0.04, 1.0);
+    return SizedBox(
+      height: 2,
+      child: LayoutBuilder(
+        builder: (_, c) => Stack(
+          children: [
+            Container(
+              height: 2,
+              width: c.maxWidth,
+              color: tokens.primary.withValues(alpha: 0.14),
+            ),
+            AnimatedContainer(
+              duration: tokens.reduceAnimations
+                  ? Duration.zero
+                  : VyroMotion.slow,
+              curve: VyroMotion.settle,
+              height: 2,
+              width: c.maxWidth * fraction,
+              decoration: BoxDecoration(
+                color: tokens.primary,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// Wide desktop transport bar docked at the bottom with track info, interactive
-/// timeline scrubbing, transport toggles, queue & equalizer access.
+/// Wide desktop transport bar docked at the bottom with track info, waveform
+/// scrubbing, transport toggles, queue & equalizer access.
 class VyroDesktopPlayerBar extends StatelessWidget {
   final VoidCallback onOpenFullPlayer;
   final VoidCallback onOpenQueue;
@@ -206,7 +358,8 @@ class VyroDesktopPlayerBar extends StatelessWidget {
           prev.repeatMode != curr.repeatMode ||
           prev.favoritePaths != curr.favoritePaths ||
           prev.equalizerEnabled != curr.equalizerEnabled ||
-          prev.queue.length != curr.queue.length,
+          prev.queue.length != curr.queue.length ||
+          (prev.progress * 400).round() != (curr.progress * 400).round(),
       builder: (context, state) {
         final track = state.currentTrack;
         if (track == null) return const SizedBox.shrink();
@@ -215,14 +368,11 @@ class VyroDesktopPlayerBar extends StatelessWidget {
         final isFav = state.favoritePaths.contains(track.path);
 
         return Container(
-          height: 86,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-          decoration: BoxDecoration(
-            color: tokens.surface,
-            border: Border(
-              top: BorderSide(color: tokens.border, width: 1),
-            ),
-          ),
+          height: 100,
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+          color: tokens.isDark
+              ? Color.lerp(tokens.surface, tokens.elevated, 0.35)
+              : tokens.surface,
           child: Row(
             children: [
               // Track artwork + title + artist + favorite
@@ -234,7 +384,12 @@ class VyroDesktopPlayerBar extends StatelessWidget {
                       onTap: onOpenFullPlayer,
                       child: MouseRegion(
                         cursor: SystemMouseCursors.click,
-                        child: _DesktopTrackThumb(track: track, tokens: tokens),
+                        child: VyroArt(
+                          artworkPath: track.artworkPath,
+                          thumbnailUrl: track.thumbnailUrl,
+                          size: 56,
+                          radius: 14,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -302,7 +457,7 @@ class VyroDesktopPlayerBar extends StatelessWidget {
                 ),
               ),
 
-              // Center transport buttons + live interactive scrubber
+              // Center transport buttons + waveform scrubber
               Expanded(
                 flex: 5,
                 child: Padding(
@@ -337,24 +492,10 @@ class VyroDesktopPlayerBar extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          InkWell(
-                            borderRadius: VyroDimensions.radiusFull,
+                          _PlayMorph(
+                            playing: state.isPlaying,
+                            tokens: tokens,
                             onTap: cubit.togglePlayPause,
-                            child: Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: tokens.primary,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                state.isPlaying
-                                    ? Icons.pause_rounded
-                                    : Icons.play_arrow_rounded,
-                                size: 22,
-                                color: tokens.onPrimary,
-                              ),
-                            ),
                           ),
                           const SizedBox(width: 8),
                           IconButton(
@@ -384,7 +525,27 @@ class VyroDesktopPlayerBar extends StatelessWidget {
                           ),
                         ],
                       ),
-                      VyroTimelineBar(tokens: tokens, compact: true),
+                      const SizedBox(height: 4),
+                      VyroWaveform(
+                        seed: track.path,
+                        progress: state.progress,
+                        height: 28,
+                        barWidth: 2.5,
+                        gap: 3,
+                        loading: state.isBuffering,
+                        onChangeEnd: (fraction) {
+                          final totalMs = [
+                            state.duration.inMilliseconds,
+                            track.durationMs,
+                          ].reduce((a, b) => a > b ? a : b);
+                          if (totalMs <= 0) return;
+                          cubit.seekTo(
+                            Duration(
+                              milliseconds: (fraction * totalMs).round(),
+                            ),
+                          );
+                        },
+                      ),
                     ],
                   ),
                 ),
@@ -441,51 +602,44 @@ class VyroDesktopPlayerBar extends StatelessWidget {
   }
 }
 
-class _DesktopTrackThumb extends StatelessWidget {
-  final VyroAudioTrack track;
+/// Circle when paused, squircle when playing. Morphs with overshoot.
+class _PlayMorph extends StatelessWidget {
+  final bool playing;
   final VyroThemeTokens tokens;
+  final VoidCallback onTap;
 
-  const _DesktopTrackThumb({required this.track, required this.tokens});
+  const _PlayMorph({
+    required this.playing,
+    required this.tokens,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    Widget img;
-    if (track.artworkPath != null && track.artworkPath!.isNotEmpty) {
-      img = Image.file(
-        File(track.artworkPath!),
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => _fallback(),
-      );
-    } else if (track.thumbnailUrl != null && track.thumbnailUrl!.isNotEmpty) {
-      img = Image.network(
-        track.thumbnailUrl!,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => _fallback(),
-      );
-    } else {
-      img = _fallback();
-    }
-
-    return Container(
-      width: 50,
-      height: 50,
-      decoration: BoxDecoration(
-        color: tokens.elevated,
-        borderRadius: VyroDimensions.radiusSmall,
-        border: Border.all(color: tokens.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: img,
-    );
-  }
-
-  Widget _fallback() {
-    return Container(
-      color: tokens.elevated,
-      child: Icon(
-        Icons.music_note_rounded,
-        color: tokens.primary,
-        size: 22,
+    return Semantics(
+      button: true,
+      label: playing ? 'Pausar' : 'Reproducir',
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: tokens.reduceAnimations ? Duration.zero : VyroMotion.base,
+          curve: VyroMotion.snap,
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: tokens.primary,
+            borderRadius: BorderRadius.circular(playing ? 15 : 22),
+          ),
+          child: AnimatedSwitcher(
+            duration: VyroMotion.fast,
+            child: Icon(
+              playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              key: ValueKey(playing),
+              color: tokens.onPrimary,
+              size: 24,
+            ),
+          ),
+        ),
       ),
     );
   }

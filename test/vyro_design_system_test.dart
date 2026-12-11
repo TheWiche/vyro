@@ -4,7 +4,7 @@ import 'package:vyro/core/theme/vyro_colors.dart';
 import 'package:vyro/core/theme/vyro_dimensions.dart';
 import 'package:vyro/core/theme/vyro_theme.dart';
 import 'package:vyro/features/downloader/data/models/download_task.dart';
-import 'package:vyro/shared/navigation/vyro_bottom_navigation.dart';
+import 'package:vyro/shared/navigation/vyro_dock.dart';
 import 'package:vyro/shared/widgets/vyro_button.dart';
 import 'package:vyro/shared/widgets/vyro_download_card.dart';
 import 'package:vyro/shared/widgets/vyro_format_selector.dart';
@@ -130,42 +130,17 @@ void main() {
       expect(find.text('Alan Walker - Faded'), findsOneWidget);
       expect(find.text('72%'), findsOneWidget);
       expect(find.textContaining('8.42 MB/s'), findsOneWidget);
-      expect(find.text('MP3 · Audio'), findsOneWidget);
+      expect(
+        find.textContaining('MP3 audio', findRichText: true),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('VyroBottomNavigation renders 4 VYRO sections and badges',
-        (tester) async {
-      int index = 0;
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: VyroTheme.dark,
-          home: Scaffold(
-            bottomNavigationBar: VyroBottomNavigation(
-              currentIndex: index,
-              activeDownloadsCount: 3,
-              onDestinationSelected: (i) => index = i,
-            ),
-          ),
-        ),
+    test('Dock exposes 3 music-first destinations', () {
+      expect(
+        kVyroDockDestinations.map((d) => d.label).toList(),
+        ['Descubrir', 'Colección', 'Offline'],
       );
-
-      expect(find.text('Inicio'), findsOneWidget);
-      expect(find.text('Descargas'), findsOneWidget);
-      expect(find.text('Música'), findsOneWidget);
-      expect(find.text('Biblioteca'), findsOneWidget);
-      expect(find.text('3'), findsOneWidget);
-
-      await tester.tap(find.text('Música'));
-      await tester.pump();
-      expect(index, 1);
-
-      await tester.tap(find.text('Descargas'));
-      await tester.pump();
-      expect(index, 2);
-
-      await tester.tap(find.text('Biblioteca'));
-      await tester.pump();
-      expect(index, 3);
     });
   });
 }

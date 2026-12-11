@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/vyro_colors.dart';
-import '../../core/theme/vyro_dimensions.dart';
 
 class VyroCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry? padding;
   final BorderRadius? borderRadius;
   final Color? backgroundColor;
+
+  /// Border is OFF unless a color is passed explicitly.
   final Color? borderColor;
   final VoidCallback? onTap;
 
@@ -23,9 +24,8 @@ class VyroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = VyroThemeTokens.of(context);
-    final radius = borderRadius ?? VyroDimensions.radiusLarge;
+    final radius = borderRadius ?? const BorderRadius.all(Radius.circular(20));
     final bg = backgroundColor ?? tokens.surface;
-    final border = borderColor ?? tokens.border;
 
     final inner =
         padding != null ? Padding(padding: padding!, child: child) : child;
@@ -34,7 +34,9 @@ class VyroCard extends StatelessWidget {
       color: bg,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: BorderSide(color: border, width: 1),
+        side: borderColor != null
+            ? BorderSide(color: borderColor!, width: 1)
+            : BorderSide.none,
       ),
       clipBehavior: Clip.antiAlias,
       child: onTap != null

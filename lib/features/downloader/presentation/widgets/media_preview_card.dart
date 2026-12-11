@@ -27,12 +27,14 @@ class MediaPreviewCard extends StatelessWidget {
     };
 
     return VyroCard(
-      padding: const EdgeInsets.all(VyroDimensions.space4),
+      backgroundColor: tokens.surface,
+      borderRadius: const BorderRadius.all(Radius.circular(20)),
+      padding: const EdgeInsets.all(VyroDimensions.space3),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ClipRRect(
-            borderRadius: VyroDimensions.radiusMedium,
+            borderRadius: VyroDimensions.radiusLarge,
             child: Container(
               width: 84,
               height: 84,
@@ -82,22 +84,11 @@ class MediaPreviewCard extends StatelessWidget {
                   runSpacing: VyroDimensions.space1,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: tokens.primary.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        metadata.platform,
-                        style: VyroTypography.bodySmall.copyWith(
-                          color: tokens.primary,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                        ),
+                    Text(
+                      metadata.platform,
+                      style: VyroTypography.bodySmall.copyWith(
+                        color: tokens.textSecondary,
+                        fontSize: 11,
                       ),
                     ),
                     if (metadata.duration != null)
@@ -132,7 +123,7 @@ class MediaPreviewCard extends StatelessWidget {
                       )
                     else if (metadata.videoOptions.isNotEmpty)
                       Text(
-                        '${metadata.videoOptions.length} formatos · ${metadata.audioOptions.length} audios',
+                        '${metadata.videoOptions.length} formatos de video, ${metadata.audioOptions.length} de audio',
                         style: VyroTypography.bodySmall.copyWith(
                           color: tokens.textSecondary,
                           fontSize: 11,
@@ -143,15 +134,15 @@ class MediaPreviewCard extends StatelessWidget {
               ],
             ),
           ),
-          GestureDetector(
-            onTap: onClear,
-            child: Padding(
-              padding: const EdgeInsets.only(left: VyroDimensions.space2),
-              child: Icon(
-                Icons.close_rounded,
-                size: 18,
-                color: tokens.textSecondary,
-              ),
+          IconButton(
+            onPressed: onClear,
+            tooltip: 'Quitar',
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            padding: EdgeInsets.zero,
+            icon: Icon(
+              Icons.close_rounded,
+              size: 20,
+              color: tokens.textSecondary,
             ),
           ),
         ],
