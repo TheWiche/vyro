@@ -5,6 +5,7 @@ import '../../../../../core/platform/vyro_device.dart';
 import '../../../../../core/theme/vyro_colors.dart';
 import '../../../../../core/theme/vyro_typography.dart';
 import '../../../../../shared/widgets/vyro_art.dart';
+import '../../../../../shared/widgets/vyro_autoplay_toggle.dart';
 import '../../../../../shared/widgets/vyro_pulse.dart';
 import '../../bloc/music_player_cubit.dart';
 import '../../bloc/music_player_state.dart';
@@ -93,7 +94,7 @@ class _QueueSheetBodyState extends State<_QueueSheetBody> {
               padding: const EdgeInsets.fromLTRB(24, 18, 16, 10),
               child: Row(
                 children: [
-                  Expanded(
+                  Flexible(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -111,13 +112,7 @@ class _QueueSheetBodyState extends State<_QueueSheetBody> {
                       ],
                     ),
                   ),
-                  VyroChoicePill(
-                    tokens: tokens,
-                    label: 'Radio similar',
-                    icon: Icons.radio_rounded,
-                    selected: liveState.autoRadioEnabled,
-                    onTap: cubit.toggleAutoRadio,
-                  ),
+                  const Flexible(flex: 2, child: VyroAutoplayToggle()),
                 ],
               ),
             ),
@@ -197,8 +192,8 @@ class _QueueSheetBodyState extends State<_QueueSheetBody> {
                       Expanded(
                         child: Text(
                           liveState.autoRadioEnabled
-                              ? 'Añade canciones similares al terminar'
-                              : 'Radio automática desactivada',
+                              ? 'Seguirá con música parecida'
+                              : 'Reproducción automática desactivada',
                           style: VyroTypography.bodySmall.copyWith(
                             color: tokens.textSecondary,
                           ),

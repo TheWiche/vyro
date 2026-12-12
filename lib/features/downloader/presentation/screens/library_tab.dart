@@ -106,6 +106,8 @@ class _LibraryTabState extends State<LibraryTab> {
   }
 
   VoidCallback? _deleteFor(BuildContext context, LibraryEntry e) {
+    // TV never deletes files: it only plays what is already on the device.
+    if (VyroDevice.isTv) return null;
     final task = e.task;
     if (task == null) return null;
     return () {
@@ -233,7 +235,7 @@ class _LibraryTabState extends State<LibraryTab> {
                       pos,
                       tokens,
                       onAddToPlaylist: _addFor(context, e),
-                      onShare: () => _shareEntry(e),
+                      onShare: tv ? null : () => _shareEntry(e),
                       onDelete: _deleteFor(context, e),
                     );
 
@@ -486,7 +488,9 @@ class _LibraryTabState extends State<LibraryTab> {
                                                   ),
                                             ),
                                           ),
-                                          if (playerState.cacheSizeBytes > 0)
+                                          // TV clears the cache from Ajustes only.
+                                          if (!tv &&
+                                              playerState.cacheSizeBytes > 0)
                                             VyroTvFocusRing(
                                               radius: 28,
                                               child: TextButton(

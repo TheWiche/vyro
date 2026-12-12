@@ -4,6 +4,7 @@ import '../../../../../core/theme/vyro_colors.dart';
 import '../../../../../core/theme/vyro_motion.dart';
 import '../../../../../core/theme/vyro_typography.dart';
 import '../../../../../shared/widgets/vyro_art.dart';
+import '../../../../../shared/widgets/vyro_focus_ring.dart';
 import 'music_tab_shared_widgets.dart';
 
 /// Cover with title (and optional subtitle) underneath. Artists/discs use
@@ -67,18 +68,12 @@ class _VyroCoverCardState extends State<VyroCoverCard> {
     final dur = tokens.reduceAnimations ? Duration.zero : VyroMotion.fast;
     final tvRing = VyroDevice.isTv && _focus;
 
-    final Widget art = Container(
-      width: size,
-      height: size,
-      foregroundDecoration: tvRing
-          ? BoxDecoration(
-              shape: circle ? BoxShape.circle : BoxShape.rectangle,
-              borderRadius: circle
-                  ? null
-                  : BorderRadius.circular(widget.radius),
-              border: Border.all(color: tokens.primary, width: 3),
-            )
-          : null,
+    final Widget art = VyroFocusRing(
+      focused: tvRing,
+      radius: circle ? size / 2 : widget.radius,
+      // The desktop variant already scales its art on focus.
+      scale: widget.hoverPlay ? 1.0 : VyroFocusStyle.scale,
+      reduceMotion: tokens.reduceAnimations,
       child: VyroArt(
         artworkPath: widget.artworkPath,
         thumbnailUrl: widget.thumbnailUrl,

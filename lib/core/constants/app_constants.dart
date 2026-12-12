@@ -83,11 +83,16 @@ class AppConstants {
   static const String prefCacheEnabled = 'pref_vyro_cache_enabled_v1';
   // Transition between songs: 0 = gapless only, else 3/6/9/12 s fade.
   static const String prefCrossfadeSeconds = 'pref_vyro_crossfade_seconds_v1';
+  // Skip long dead air between songs (default ON).
+  static const String prefSkipSilence = 'pref_vyro_skip_silence_v1';
   static const String prefStreamingQuality = 'pref_vyro_streaming_quality_v1';
   static const String prefCachedYtMusicTracks =
       'pref_vyro_cached_yt_music_tracks_v1';
   static const String prefLocalPlaylists = 'pref_vyro_local_playlists_v1';
   static const String prefAutoRadioSimilar = 'pref_vyro_auto_radio_similar_v1';
+  /// "Reproducción automática" (same key as the legacy auto-radio flag so
+  /// existing installs keep their choice).
+  static const String prefAutoplayEnabled = prefAutoRadioSimilar;
 
   // Music recognition (Shazam) keys
   static const String prefShazamProvider = 'pref_shazam_provider';

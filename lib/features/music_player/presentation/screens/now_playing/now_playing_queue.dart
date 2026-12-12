@@ -8,12 +8,12 @@ import '../../../../../core/theme/vyro_colors.dart';
 import '../../../../../core/theme/vyro_motion.dart';
 import '../../../../../core/theme/vyro_typography.dart';
 import '../../../../../shared/widgets/vyro_art.dart';
+import '../../../../../shared/widgets/vyro_autoplay_toggle.dart';
 import '../../../../../shared/widgets/vyro_focusable.dart';
 import '../../../../../shared/widgets/vyro_pulse.dart';
 import '../../../data/models/vyro_audio_track.dart';
 import '../../bloc/music_player_cubit.dart';
 import '../../bloc/music_player_state.dart';
-import 'now_playing_controls.dart';
 import 'now_playing_queue_lift.dart';
 import 'now_playing_styles.dart';
 
@@ -72,7 +72,7 @@ class _NowPlayingDesktopQueueState extends State<NowPlayingDesktopQueue> {
             children: [
               Row(
                 children: [
-                  Expanded(
+                  Flexible(
                     child: Text(
                       state.isLoadingRadio
                           ? 'Buscando canciones similares...'
@@ -87,13 +87,7 @@ class _NowPlayingDesktopQueueState extends State<NowPlayingDesktopQueue> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  VyroChoicePill(
-                    tokens: tokens,
-                    label: 'Radio similar',
-                    icon: Icons.radio_rounded,
-                    selected: state.autoRadioEnabled,
-                    onTap: cubit.toggleAutoRadio,
-                  ),
+                  const Flexible(flex: 2, child: VyroAutoplayToggle()),
                 ],
               ),
               const SizedBox(height: 6),
@@ -262,28 +256,34 @@ class _NowPlayingQueueRowState extends State<NowPlayingQueueRow> {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: VyroTypography.label.copyWith(
-                        fontSize: 15,
-                        color: isCurrent ? tokens.primary : tokens.textPrimary,
+                // Fixed 64 dp rows: cap the text scale so two lines always fit.
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.4,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: VyroTypography.label.copyWith(
+                          fontSize: 15,
+                          color: isCurrent
+                              ? tokens.primary
+                              : tokens.textPrimary,
+                        ),
                       ),
-                    ),
-                    Text(
-                      item.displayArtist,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: VyroTypography.bodySmall.copyWith(
-                        color: tokens.textSecondary,
+                      Text(
+                        item.displayArtist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: VyroTypography.bodySmall.copyWith(
+                          color: tokens.textSecondary,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               if (item.isCachedOffline)

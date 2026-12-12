@@ -94,24 +94,20 @@ extension _MusicTabLocalSearch on _MusicTabState {
         _searchSectionHeader(tokens, 'En tu dispositivo', hp: hp),
         list(
           lib,
-          (_, i) => row(
-            lib[i],
-            'loc_',
-            'En tu dispositivo',
-            () => cubit.playTrack(lib[i], queue: local.library),
-          ),
+          (_, i) => row(lib[i], 'loc_', 'En tu dispositivo', () {
+            unawaited(cubit.playTrack(lib[i], queue: local.library));
+            _openNowPlayingOnTv(context);
+          }),
         ),
       ],
       if (queue.isNotEmpty) ...[
         _searchSectionHeader(tokens, 'En la cola', hp: hp),
         list(
           queue,
-          (_, i) => row(
-            queue[i],
-            'que_',
-            'En la cola',
-            () => cubit.playTrack(queue[i], queue: state.queue),
-          ),
+          (_, i) => row(queue[i], 'que_', 'En la cola', () {
+            unawaited(cubit.playTrack(queue[i], queue: state.queue));
+            _openNowPlayingOnTv(context);
+          }),
         ),
       ],
       if (canExpand)

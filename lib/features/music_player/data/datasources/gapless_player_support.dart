@@ -33,6 +33,10 @@ abstract class VyroGaplessPlayer {
   /// Fade length between songs, 0 = gapless only (0-12).
   Future<void> setCrossfadeSeconds(int seconds);
 
+  /// "Omitir silencios entre canciones": shorten long dead air (intro/outro
+  /// silences, hidden-track gaps) so the hand-over is fluid. Default ON.
+  Future<void> setSkipSilenceBetweenTracks(bool enabled);
+
   /// Manual "next" onto the preloaded item. Returns the new state, or null when
   /// nothing is preloaded (caller falls back to playing from scratch).
   /// [fade] requests the short (~150 ms) manual-skip fade.
@@ -95,6 +99,16 @@ mixin NativeGaplessChannelMixin implements VyroGaplessPlayer {
   }
 
   @override
+  Future<void> setSkipSilenceBetweenTracks(bool enabled) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await gaplessChannel.invokeMethod<bool>('setSkipSilence', {
+        'enabled': enabled,
+      });
+    } catch (_) {}
+  }
+
+  @override
   Future<NativePlayerStateEvent?> skipToPreloaded({bool fade = false}) async {
     if (!Platform.isAndroid) return null;
     try {
@@ -140,3 +154,17 @@ double crossfadeGain({
 }
 
 double _equalPower(double t) => math.sin(t.clamp(0.0, 1.0) * math.pi / 2);
+
+/// mpv `af` entry that drops dead air for the Windows backend, or null when
+/// disabled. A single ffmpeg `silenceremove` instance: leading silence of
+/// 0.2 s or more below -50 dB (peak) is cut once at the start of the stream,
+/// and any later silence of 2 s or more below -55 dB (stop_periods=-1 means
+/// "every occurrence") is removed, which covers outro silences and hidden-track
+/// gaps. Shorter musical pauses are never touched.
+String? silenceRemoveFilter({required bool enabled}) {
+  if (!enabled) return null;
+  return 'lavfi=[silenceremove='
+      'start_periods=1:start_duration=0.2:start_threshold=-50dB:'
+      'detection=peak:'
+      'stop_periods=-1:stop_duration=2:stop_threshold=-55dB]';
+}

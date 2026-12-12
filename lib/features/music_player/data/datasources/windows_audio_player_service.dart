@@ -40,6 +40,7 @@ class WindowsAudioPlayerService
   bool _userPaused = false;
   bool _manualSkipping = false;
   double _lastVolume = 100;
+  bool _skipSilence = true;
   DateTime? _advancedAt;
 
   int _cacheLimitMb = 500;
@@ -597,6 +598,8 @@ class WindowsAudioPlayerService
     if (player == null) return;
     try {
       final filters = <String>[];
+      final silenceFilter = silenceRemoveFilter(enabled: _skipSilence);
+      if (silenceFilter != null) filters.add(silenceFilter);
       if (_eqEnabled) {
         const widths = [60, 180, 700, 2600, 8000];
         for (var i = 0; i < _bandFreqsHz.length; i++) {
@@ -618,10 +621,21 @@ class WindowsAudioPlayerService
       }
       final nativePlatform = player.platform;
       if (nativePlatform != null) {
-        await (nativePlatform as dynamic).setProperty(
-          'af',
-          filters.join(','),
-        );
+        try {
+          await (nativePlatform as dynamic).setProperty(
+            'af',
+            filters.join(','),
+          );
+        } catch (_) {
+          // Fail safe: if this mpv build rejects the silence filter, keep the
+          // equalizer chain working without it.
+          if (silenceFilter == null) rethrow;
+          filters.remove(silenceFilter);
+          await (nativePlatform as dynamic).setProperty(
+            'af',
+            filters.join(','),
+          );
+        }
       }
     } catch (_) {}
   }
@@ -713,6 +727,13 @@ class WindowsAudioPlayerService
 
   @override
   Future<void> setCrossfadeSeconds(int seconds) => _setCrossfadeImpl(seconds);
+
+  @override
+  Future<void> setSkipSilenceBetweenTracks(bool enabled) async {
+    if (_skipSilence == enabled) return;
+    _skipSilence = enabled;
+    await _applyDspFiltersToPlayer();
+  }
 
   @override
   Future<NativePlayerStateEvent?> skipToPreloaded({bool fade = false}) =>

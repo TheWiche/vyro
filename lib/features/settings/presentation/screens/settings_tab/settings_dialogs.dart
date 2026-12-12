@@ -42,7 +42,7 @@ Future<StreamingAudioQuality?> showStreamingQualityDialog(
     builder: (ctx) => SimpleDialog(
       backgroundColor: tokens.surface,
       title: Text(
-        'Calidad de streaming YT Music',
+        'Calidad de streaming',
         style: VyroTypography.headingSmall.copyWith(color: tokens.textPrimary),
       ),
       children: StreamingAudioQuality.values.map((q) {

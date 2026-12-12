@@ -95,7 +95,9 @@ mixin _SearchMixin on _MusicPlayerCubitBase {
         state.copyWith(
           isSearchingOnline: false,
           isLoadingMoreOnline: false,
-          errorMessage: 'Error buscando en YT Music: $e',
+          errorMessage:
+              'Error buscando en línea. Revisa tu conexión e inténtalo '
+              'de nuevo.',
         ),
       );
     }

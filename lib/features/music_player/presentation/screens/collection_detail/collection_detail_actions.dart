@@ -39,7 +39,7 @@ extension _CollectionDetailActions on _VyroCollectionDetailScreenState {
               author: track.displayArtist,
               thumbnailUrl: track.thumbnailUrl ?? '',
               duration: track.duration,
-              platform: 'YouTube Music',
+              platform: 'YouTube',
             ),
           ),
         );
@@ -80,7 +80,7 @@ extension _CollectionDetailActions on _VyroCollectionDetailScreenState {
             author: track.displayArtist,
             thumbnailUrl: track.thumbnailUrl ?? '',
             duration: track.duration,
-            platform: 'YouTube Music',
+            platform: 'YouTube',
           ),
         ),
       );
@@ -106,7 +106,9 @@ extension _CollectionDetailActions on _VyroCollectionDetailScreenState {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Guardada playlist "${pl.name}" (${tracks.length} pistas)',
+          VyroDevice.isTv
+              ? 'Playlist "${pl.name}" creada (${tracks.length} pistas)'
+              : 'Guardada playlist "${pl.name}" (${tracks.length} pistas)',
         ),
         behavior: SnackBarBehavior.floating,
       ),

@@ -68,6 +68,9 @@ class VyroPlayMorphButton extends StatelessWidget {
   final String? tooltip;
   final bool autofocus;
 
+  /// TV only: lets the host move focus here (e.g. when controls are revealed).
+  final FocusNode? focusNode;
+
   const VyroPlayMorphButton({
     super.key,
     required this.tokens,
@@ -76,6 +79,7 @@ class VyroPlayMorphButton extends StatelessWidget {
     this.size = 76,
     this.tooltip,
     this.autofocus = false,
+    this.focusNode,
   });
 
   @override
@@ -117,6 +121,7 @@ class VyroPlayMorphButton extends StatelessWidget {
       return VyroFocusable(
         semanticLabel: isPlaying ? 'Pausar' : 'Reproducir',
         autofocus: autofocus,
+        focusNode: focusNode,
         onTap: onTap,
         borderRadius: isPlaying ? size * 0.34 : size / 2,
         focusScale: 1.08,

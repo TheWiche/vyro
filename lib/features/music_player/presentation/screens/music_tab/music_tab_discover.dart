@@ -52,6 +52,11 @@ extension _MusicTabDiscover on _MusicTabState {
 
     final desktop = _isDesktop;
     final hp = desktop ? kMusicDesktopPad : 20.0;
+    // TV is music-only: no "Videos" search filter.
+    final searchFilters = [
+      for (final f in YtMusicSearchFilter.values)
+        if (!(VyroDevice.isTv && f == YtMusicSearchFilter.videos)) f,
+    ];
 
     void clearSearch() {
       _searchDebounce?.cancel();
@@ -198,10 +203,10 @@ extension _MusicTabDiscover on _MusicTabState {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: EdgeInsets.symmetric(horizontal: hp),
-              itemCount: YtMusicSearchFilter.values.length,
+              itemCount: searchFilters.length,
               separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (_, i) {
-                final filter = YtMusicSearchFilter.values[i];
+                final filter = searchFilters[i];
                 return VyroChip(
                   label: filter.label,
                   active: state.exploreFilter == filter,
@@ -378,6 +383,11 @@ extension _MusicTabDiscover on _MusicTabState {
     final cubit = context.read<MusicPlayerCubit>();
 
     final feed = ListView(
+      // TV: build a couple of screens ahead so D-pad Down always finds the
+      // next shelf (focus traversal only sees built items).
+      scrollCacheExtent: VyroDevice.isTv
+          ? const ScrollCacheExtent.pixels(1200)
+          : null,
       padding: EdgeInsets.fromLTRB(0, 0, 0, musicDockSpace(context)),
       children: [
         SizedBox(
@@ -466,7 +476,9 @@ extension _MusicTabDiscover on _MusicTabState {
             ),
             const SizedBox(height: 6),
             Text(
-              'Revisa tu conexión y reintenta. También puedes buscar una canción arriba o escuchar lo que ya guardaste.',
+              VyroDevice.isTv
+                  ? 'Revisa tu conexión y reintenta, o abre tu música offline.'
+                  : 'Revisa tu conexión y reintenta. También puedes buscar una canción arriba o escuchar lo que ya guardaste.',
               style: VyroTypography.bodySmall.copyWith(
                 color: tokens.textSecondary,
                 height: 1.4,

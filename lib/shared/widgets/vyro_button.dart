@@ -3,6 +3,7 @@ import '../../core/platform/vyro_device.dart';
 import '../../core/theme/vyro_colors.dart';
 import '../../core/theme/vyro_dimensions.dart';
 import '../../core/theme/vyro_typography.dart';
+import 'vyro_focus_ring.dart';
 import 'vyro_focusable.dart';
 
 enum VyroButtonVariant {
@@ -72,7 +73,7 @@ class VyroButton extends StatelessWidget {
         ),
     };
 
-    final button = SizedBox(
+    Widget buildButton(bool focused) => SizedBox(
       height: btnHeight,
       width: double.infinity,
       child: Semantics(
@@ -81,7 +82,7 @@ class VyroButton extends StatelessWidget {
         label: label,
         excludeSemantics: true,
         child: Material(
-          color: bg,
+          color: VyroFocusStyle.fill(bg, focused),
           borderRadius: _radius,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -129,13 +130,15 @@ class VyroButton extends StatelessWidget {
       ),
     );
 
-    if (!isTv) return button;
+    if (!isTv) return buildButton(false);
     return VyroFocusable(
       onTap: tap,
       autofocus: autofocus,
       borderRadius: 16,
       semanticLabel: label,
-      child: button,
+      child: Builder(
+        builder: (ctx) => buildButton(VyroFocusHighlight.of(ctx)),
+      ),
     );
   }
 }

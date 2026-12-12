@@ -64,11 +64,6 @@ class HomeTabState extends State<HomeTab> {
   void initState() {
     super.initState();
     _loadDefaultPreferences();
-    if (VyroDevice.isTv) _urlFocus.addListener(_onUrlFocusChange);
-  }
-
-  void _onUrlFocusChange() {
-    if (mounted) setState(() {});
   }
 
   void _loadDefaultPreferences() {
@@ -477,7 +472,7 @@ class HomeTabState extends State<HomeTab> {
               ],
 
               // Music recognition: compact secondary row
-              if (!hasPreview && !VyroDevice.isTv) ...[
+              if (!hasPreview) ...[
                 const SizedBox(height: 20),
                 HomeRecognitionRow(tokens: tokens, onTap: openMusicRecognition),
               ],

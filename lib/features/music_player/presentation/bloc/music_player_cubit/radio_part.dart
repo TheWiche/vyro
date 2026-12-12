@@ -1,10 +1,10 @@
 part of '../music_player_cubit.dart';
 
-/// Similar-songs radio and automatic up-next queueing.
+/// Autoplay ("Reproducción automática"): similar-songs queueing.
 mixin _RadioMixin on _MusicPlayerCubitBase {
   /// Plays a track tapped from online search results.
   ///
-  /// When [MusicPlayerState.autoRadioEnabled] is true, starts a similar-songs
+  /// When autoplay is on, starts a similar-songs
   /// radio seeded from [track] immediately (instead of queuing unrelated search
   /// results). Otherwise plays through [searchResults].
   Future<void> playFromSearch(
@@ -44,18 +44,47 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
 
     _radioSeedVideoId = seedVid;
     await playTrack(track, queue: [track]);
+    // Explicit user request: follow with similar music even if autoplay is off.
+    if (!state.autoRadioEnabled && state.currentTrack?.path == track.path) {
+      unawaited(_appendUpNextRadio(seedVid, requireSingleQueue: false));
+    }
   }
 
-  /// Toggles automatic queueing of similar songs and fetches immediately if
-  /// enabled near the end of an online queue.
-  Future<void> toggleAutoRadio() async {
-    final next = !state.autoRadioEnabled;
-    await SettingsService.instance.setAutoRadioSimilar(next);
+  /// Toggles autoplay ("Reproducción automática"), see [setAutoplayEnabled].
+  Future<void> toggleAutoRadio() => setAutoplayEnabled(!state.autoRadioEnabled);
+
+  /// Persists and applies autoplay live. When ON near the end of an online
+  /// queue it fetches more music right away; when OFF any in-flight fetch is
+  /// cancelled (already-appended tracks stay in the queue).
+  Future<void> setAutoplayEnabled(bool enabled) async {
+    if (enabled == state.autoRadioEnabled) {
+      await SettingsService.instance.setAutoplayEnabled(enabled);
+      return;
+    }
+    if (!enabled) {
+      _cancelRadioFetch();
+      _pendingUpNextSeedVideoId = null;
+    }
+    await SettingsService.instance.setAutoplayEnabled(enabled);
     if (isClosed) return;
-    emit(state.copyWith(autoRadioEnabled: next));
-    if (next && state.currentIndex >= 0) {
+    emit(
+      state.copyWith(
+        autoRadioEnabled: enabled,
+        isLoadingRadio: enabled ? state.isLoadingRadio : false,
+      ),
+    );
+    if (enabled && state.currentIndex >= 0) {
       _lastAutoRadioCheckedPath = null;
       _maybeAppendAutoRadioForIndex(state.currentIndex);
+    }
+    _refreshPreload();
+  }
+
+  void _cancelRadioFetch() {
+    _radioFetchGeneration++;
+    _isFetchingRadio = false;
+    if (!isClosed && state.isLoadingRadio) {
+      emit(state.copyWith(isLoadingRadio: false));
     }
   }
 
@@ -76,6 +105,8 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
     }
 
     _isFetchingRadio = true;
+    final fetchGen = ++_radioFetchGeneration;
+    bool cancelled() => isClosed || fetchGen != _radioFetchGeneration;
     emit(state.copyWith(isLoadingRadio: true));
     try {
       var page = await _ytMusicService.getUpNextRadioPage(
@@ -83,7 +114,7 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
         continuationToken: _radioContinuationToken,
         limit: 25,
       );
-      if (isClosed) return 0;
+      if (cancelled()) return 0;
 
       // If continuation exhausted or returned duplicates only, re-seed from the
       // last track in the queue so radio continues seamlessly.
@@ -95,7 +126,7 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
           videoId: fallbackTrack.effectiveVideoId,
           limit: 25,
         );
-        if (isClosed) return 0;
+        if (cancelled()) return 0;
       }
 
       if (page.continuationToken != null &&
@@ -109,7 +140,7 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
           .whereType<String>()
           .toSet();
       final cachedIds = (await _playerService.getCachedVideoIds()).toSet();
-      if (isClosed) return 0;
+      if (cancelled()) return 0;
 
       final additions = page.tracks
           .where((s) {
@@ -140,9 +171,11 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
     } catch (_) {
       return 0;
     } finally {
-      _isFetchingRadio = false;
-      if (!isClosed && state.isLoadingRadio) {
-        emit(state.copyWith(isLoadingRadio: false));
+      if (fetchGen == _radioFetchGeneration) {
+        _isFetchingRadio = false;
+        if (!isClosed && state.isLoadingRadio) {
+          emit(state.copyWith(isLoadingRadio: false));
+        }
       }
     }
   }
@@ -174,13 +207,15 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
   }) async {
     if (_isFetchingRadio || isClosed) return;
     _isFetchingRadio = true;
+    final fetchGen = ++_radioFetchGeneration;
+    bool cancelled() => isClosed || fetchGen != _radioFetchGeneration;
     emit(state.copyWith(isLoadingRadio: true));
     try {
       final page = await _ytMusicService.getUpNextRadioPage(
         videoId: seedVideoId,
         limit: 25,
       );
-      if (isClosed || page.tracks.isEmpty) return;
+      if (cancelled() || page.tracks.isEmpty) return;
       if (state.currentTrack?.effectiveVideoId != seedVideoId) return;
       if (requireSingleQueue && state.queue.length > 2) return;
 
@@ -196,7 +231,7 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
           .whereType<String>()
           .toSet();
       final cachedIds = (await _playerService.getCachedVideoIds()).toSet();
-      if (isClosed) return;
+      if (cancelled()) return;
 
       final additions = page.tracks
           .where((s) {
@@ -211,7 +246,7 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
             ),
           )
           .toList();
-      if (additions.isEmpty || isClosed) return;
+      if (additions.isEmpty || cancelled()) return;
 
       emit(
         state.copyWith(
@@ -222,9 +257,11 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
       _scheduleNextTrackPrefetch(state.currentIndex);
     } catch (_) {
     } finally {
-      _isFetchingRadio = false;
-      if (!isClosed && state.isLoadingRadio) {
-        emit(state.copyWith(isLoadingRadio: false));
+      if (fetchGen == _radioFetchGeneration) {
+        _isFetchingRadio = false;
+        if (!isClosed && state.isLoadingRadio) {
+          emit(state.copyWith(isLoadingRadio: false));
+        }
       }
     }
   }

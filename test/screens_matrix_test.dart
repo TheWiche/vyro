@@ -174,6 +174,13 @@ void main() {
 
     List<String> order() => cubit.state.queue.map((t) => t.title).toList();
     expect(order(), ['Cancion A', 'Cancion B', 'Cancion C', 'Cancion D']);
+
+    // The calm TV player hides the queue until the controls are revealed.
+    expect(find.text('Cancion B'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Cancion B'), findsWidgets);
     const hint = 'Sube o baja la canción';
 
     // Lift B (select on the row).

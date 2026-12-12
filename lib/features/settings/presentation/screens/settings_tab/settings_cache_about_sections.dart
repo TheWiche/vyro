@@ -10,8 +10,10 @@ import '../../../../../core/utils/formatters.dart';
 import '../../../../../shared/widgets/vyro_logo.dart';
 import '../../../../music_player/presentation/bloc/music_player_cubit.dart';
 import '../../../../onboarding/presentation/onboarding_screen.dart';
+import 'settings_autoplay_tile.dart';
 import 'settings_common_widgets.dart';
 import 'settings_search_index.dart';
+import 'settings_skip_silence_tile.dart';
 
 /// Música Offline y Caché: streaming quality, cache limit and clearing.
 class SettingsCacheSection extends SettingsSectionWidget {
@@ -96,7 +98,9 @@ class SettingsCacheSection extends SettingsSectionWidget {
         ? '$cacheCount canciones · ${Formatters.formatBytes(cacheBytes)} de $limitLabel'
         : 'Máximo $limitLabel';
     const clearTitle = 'Vaciar caché offline';
-    const clearSubtitle = 'No borra tus canciones descargadas permanentemente';
+    final clearSubtitle = VyroDevice.isTv
+        ? 'Libera espacio sin tocar la música de este dispositivo'
+        : 'No borra tus canciones descargadas permanentemente';
 
     return SettingsSectionData(
       id: 'cache',
@@ -113,7 +117,7 @@ class SettingsCacheSection extends SettingsSectionWidget {
             title: 'Usar caché de canciones',
             subtitle: VyroDevice.isTv
                 ? 'Desactivada por defecto en TV para ahorrar almacenamiento. '
-                      'Actívala para guardar canciones y escucharlas sin '
+                      'Actívala para tener canciones disponibles sin '
                       'conexión.'
                 : 'Guarda canciones mientras las escuchas para oírlas sin '
                       'conexión. Usa almacenamiento.',
@@ -171,6 +175,20 @@ class SettingsCacheSection extends SettingsSectionWidget {
             ),
             onTap: onPickCrossfade,
           ),
+        ),
+        SettingsEntry.row(
+          id: 'music.skip_silence',
+          keywords:
+              'silencio fundido transicion gapless omitir saltar silencios '
+              'entre canciones inicio final pausa musica',
+          row: SettingsSkipSilenceTile(cubit: playerCubit),
+        ),
+        SettingsEntry.row(
+          id: 'music.autoplay',
+          keywords:
+              'reproduccion automatica autoplay continuar seguir cola fin '
+              'siguiente musica parecida similar radio infinita',
+          row: SettingsAutoplayTile(cubit: playerCubit),
         ),
         if (cacheEnabled)
           SettingsEntry(

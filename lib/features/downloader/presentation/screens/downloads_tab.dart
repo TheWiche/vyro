@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../../core/platform/vyro_device.dart';
 import '../../../../core/theme/vyro_colors.dart';
 import '../../../../core/theme/vyro_motion.dart';
 import '../../../../core/theme/vyro_typography.dart';
@@ -79,7 +78,6 @@ class _DownloadsTabState extends State<DownloadsTab> {
                 children: [
                   _FilterToggle(
                     label: 'En curso',
-                    autofocus: VyroDevice.isTv,
                     count: inProgress.length,
                     active: _filter == DownloadsFilter.inProgress,
                     tokens: tokens,
@@ -406,10 +404,8 @@ class _FilterToggle extends StatelessWidget {
   final bool active;
   final VyroThemeTokens tokens;
   final VoidCallback onTap;
-  final bool autofocus;
 
   const _FilterToggle({
-    this.autofocus = false,
     required this.label,
     required this.count,
     required this.active,
@@ -427,7 +423,6 @@ class _FilterToggle extends StatelessWidget {
       child: VyroTvFocusRing(
         radius: 14,
         child: InkWell(
-          autofocus: autofocus,
           onTap: onTap,
           borderRadius: BorderRadius.circular(14),
           child: ConstrainedBox(

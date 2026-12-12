@@ -3,6 +3,7 @@ import '../../../../../core/theme/vyro_motion.dart';
 import '../../../../../core/platform/vyro_device.dart';
 import '../../../../../core/theme/vyro_colors.dart';
 import '../../../../../core/theme/vyro_typography.dart';
+import '../../../../../shared/widgets/vyro_focus_ring.dart';
 import '../../../../../shared/widgets/vyro_focusable.dart';
 import '../../../../../shared/widgets/vyro_pulse.dart';
 
@@ -23,7 +24,7 @@ Widget musicTvWrap({
   );
 }
 
-/// Mint ring around a text field while it (or a descendant) has focus.
+/// Focus ring around a text field while it (or a descendant) has focus.
 class MusicTvFocusRing extends StatefulWidget {
   final VyroThemeTokens tokens;
   final double radius;
@@ -49,14 +50,11 @@ class _MusicTvFocusRingState extends State<MusicTvFocusRing> {
       canRequestFocus: false,
       skipTraversal: true,
       onFocusChange: (v) => setState(() => _focused = v),
-      child: Container(
-        foregroundDecoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(widget.radius),
-          border: Border.all(
-            color: _focused ? widget.tokens.primary : Colors.transparent,
-            width: 3,
-          ),
-        ),
+      child: VyroFocusRing(
+        focused: _focused,
+        radius: widget.radius,
+        scale: 1.0,
+        reduceMotion: widget.tokens.reduceAnimations,
         child: widget.child,
       ),
     );
@@ -230,10 +228,12 @@ class VyroTonalAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = filled ? tokens.primary : tokens.elevated;
     final fg = filled ? tokens.onPrimary : tokens.textPrimary;
-    return Material(
-      color: bg,
+    Widget button(bool focused) => Material(
+      color: VyroFocusStyle.fill(
+        filled ? tokens.primary : tokens.elevated,
+        focused,
+      ),
       borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -260,6 +260,12 @@ class VyroTonalAction extends StatelessWidget {
           ),
         ),
       ),
+    );
+    if (!VyroDevice.isTv) return button(false);
+    return VyroTvFocusRing(
+      radius: 22,
+      scale: VyroFocusStyle.scale,
+      child: Builder(builder: (ctx) => button(VyroFocusHighlight.of(ctx))),
     );
   }
 }

@@ -1,6 +1,5 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
-import '../../../../core/platform/vyro_device.dart';
 import '../../../../core/theme/vyro_colors.dart';
 import '../../../../core/theme/vyro_dimensions.dart';
 import '../../../../core/theme/vyro_typography.dart';
@@ -260,7 +259,7 @@ class _PlaylistPreviewCardState extends State<PlaylistPreviewCard> {
                   child: Padding(
                     padding: EdgeInsets.symmetric(
                       horizontal: 4,
-                      vertical: VyroDevice.isTv ? 14 : 4,
+                      vertical: 4,
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,

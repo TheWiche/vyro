@@ -59,6 +59,7 @@ abstract class _MusicPlayerCubitBase extends Cubit<MusicPlayerState> {
   String? _radioContinuationToken;
   String? _lastAutoRadioCheckedPath;
   bool _isFetchingRadio = false;
+  int _radioFetchGeneration = 0;
   bool _discoveryInFlight = false;
   DateTime? _discoveryFetchedAt;
 

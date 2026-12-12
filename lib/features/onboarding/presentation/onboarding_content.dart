@@ -105,11 +105,6 @@ List<OnboardingPageData> onboardingPages({
               'Biblioteca',
               'Usa el mando para elegir y reproducir.',
             ),
-            OnboardingPermissionRow(
-              Icons.phone_android_rounded,
-              'Desde tu teléfono',
-              'La música sincronizada desde tu teléfono aparece aquí.',
-            ),
           ],
         )
       : const OnboardingPageData(

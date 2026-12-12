@@ -40,8 +40,8 @@ List<Widget> nowPlayingTrackInfoRows(
       'Origen',
       track.isStreamTrack
           ? (track.isCachedOffline
-                ? 'YouTube Music, en caché offline'
-                : 'YouTube Music en streaming')
+                ? 'En caché offline'
+                : 'En streaming')
           : 'Archivo guardado en el dispositivo',
       tokens,
     ),
@@ -53,7 +53,7 @@ List<Widget> nowPlayingTrackInfoRows(
 String nowPlayingStatusLabel(VyroAudioTrack track, MusicPlayerState state) {
   if (state.isBuffering) return 'Cargando audio...';
   if (track.isStreamTrack) {
-    return track.isCachedOffline ? 'En caché offline' : 'YouTube Music';
+    return track.isCachedOffline ? 'En caché offline' : 'En streaming';
   }
   return 'Guardada en el dispositivo';
 }

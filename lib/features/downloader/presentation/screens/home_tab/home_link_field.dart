@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../../../../core/platform/vyro_device.dart';
 import '../../../../../core/theme/vyro_colors.dart';
 import '../../../../../core/theme/vyro_dimensions.dart';
 import '../../../../../core/theme/vyro_typography.dart';
@@ -34,9 +33,6 @@ class HomeLinkField extends StatelessWidget {
       decoration: BoxDecoration(
         color: tokens.elevated,
         borderRadius: VyroDimensions.radiusFull,
-        border: VyroDevice.isTv && focusNode.hasFocus
-            ? Border.all(color: tokens.primary, width: 3)
-            : null,
       ),
       child: Row(
         children: [
@@ -86,7 +82,6 @@ class HomeLinkField extends StatelessWidget {
             VyroTvFocusRing(
               radius: 28,
               child: IconButton(
-                autofocus: VyroDevice.isTv,
                 onPressed: onPaste,
                 tooltip: 'Pegar',
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),

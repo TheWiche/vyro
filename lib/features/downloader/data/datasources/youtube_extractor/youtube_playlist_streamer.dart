@@ -14,15 +14,13 @@ Stream<PlaylistPreview> streamYoutubePlaylist(
   }
 
   final isYtMusic = rawUrl.toLowerCase().contains('music.youtube.com');
-  final platformLabel = isYtMusic
-      ? 'YouTube Music Playlist'
-      : 'YouTube Playlist';
+  const platformLabel = 'YouTube Playlist';
   final canonicalPlaylistUrl = isYtMusic
       ? 'https://music.youtube.com/playlist?list=$listId'
       : 'https://www.youtube.com/playlist?list=$listId';
 
   var currentTitle = 'Cargando playlist...';
-  var currentAuthor = isYtMusic ? 'YouTube Music' : 'YouTube';
+  var currentAuthor = 'YouTube';
   String? currentThumb;
   int? expectedCount;
   final items = <PlaylistTrackItem>[];

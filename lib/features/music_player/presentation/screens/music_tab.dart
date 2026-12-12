@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/platform/vyro_device.dart';
 import '../../../../core/services/settings_service.dart';
@@ -25,6 +26,7 @@ import '../../domain/unified_search.dart';
 import '../widgets/vyro_equalizer_sheet.dart';
 import '../widgets/vyro_playlist_picker_sheet.dart';
 import 'vyro_collection_detail_screen.dart';
+import 'vyro_now_playing_screen.dart';
 import 'music_tab/music_tab_constants.dart';
 import 'music_tab/music_tab_saved_hint.dart';
 import 'music_tab/music_tab_shared_widgets.dart';
@@ -202,11 +204,7 @@ class _MusicTabState extends State<MusicTab> {
           iconButtonTheme: IconButtonThemeData(
             style: ButtonStyle(
               shape: const WidgetStatePropertyAll(CircleBorder()),
-              side: WidgetStateProperty.resolveWith(
-                (states) => states.contains(WidgetState.focused)
-                    ? BorderSide(color: tokens.primary, width: 3)
-                    : null,
-              ),
+              // The ring comes from VyroTvFocusLayer (double ice/obsidian).
               backgroundColor: WidgetStateProperty.resolveWith(
                 (states) => states.contains(WidgetState.focused)
                     ? tokens.primary.withValues(alpha: 0.16)

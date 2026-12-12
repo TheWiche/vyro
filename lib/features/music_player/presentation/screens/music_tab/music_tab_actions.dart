@@ -2,10 +2,56 @@ part of '../music_tab.dart';
 
 // ignore_for_file: invalid_use_of_protected_member
 
+/// TV: the big Now Playing screen is already being opened / is open.
+bool _tvNowPlayingPushed = false;
+
 /// Search, playlist dialogs, downloads and the track context menu.
 extension _MusicTabActions on _MusicTabState {
   Duration _dur(VyroThemeTokens tokens, Duration d) =>
       tokens.reduceAnimations ? Duration.zero : d;
+
+  /// TV only: right after a search result starts playing, open the full Now
+  /// Playing screen (what the NowBar opens). Does nothing on phone/desktop, and
+  /// never pushes it twice (double Select, or already on top). Back pops to the
+  /// results and focus returns to the tapped result.
+  void _openNowPlayingOnTv(BuildContext context) {
+    if (!VyroDevice.isTv || _tvNowPlayingPushed || !mounted) return;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return;
+    _tvNowPlayingPushed = true;
+    final tapped = FocusManager.instance.primaryFocus;
+    VyroNowPlayingScreen.open(context).whenComplete(() {
+      _tvNowPlayingPushed = false;
+      // The route normally restores focus itself; make sure of it when the
+      // result row survived but focus fell back to nothing.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final now = FocusManager.instance.primaryFocus;
+        final lost = now == null || now is FocusScopeNode;
+        if (lost &&
+            tapped != null &&
+            tapped.context != null &&
+            tapped.canRequestFocus) {
+          tapped.requestFocus();
+        }
+      });
+    });
+  }
+
+  /// Plays an online search result, then opens Now Playing on TV.
+  void _playSearchResult(
+    BuildContext context,
+    VyroAudioTrack track,
+    List<VyroAudioTrack> results,
+  ) {
+    unawaited(
+      context.read<MusicPlayerCubit>().playFromSearch(
+        track,
+        searchResults: results,
+      ),
+    );
+    _openNowPlayingOnTv(context);
+  }
 
   void _openEqualizer(BuildContext context) {
     final cubit = context.read<MusicPlayerCubit>();
@@ -89,7 +135,7 @@ extension _MusicTabActions on _MusicTabState {
             author: track.displayArtist,
             thumbnailUrl: track.thumbnailUrl ?? '',
             duration: track.duration,
-            platform: 'YouTube Music',
+            platform: 'YouTube',
           ),
         ),
       );
@@ -115,6 +161,14 @@ extension _MusicTabActions on _MusicTabState {
     BuildContext context,
     VyroThemeTokens tokens,
   ) async {
+    if (VyroDevice.isTv) {
+      // No typing with a remote: the playlist gets a numbered name.
+      final cubit = context.read<MusicPlayerCubit>();
+      await cubit.createLocalPlaylist(
+        vyroAutoPlaylistName(cubit.state.localPlaylists.map((p) => p.name)),
+      );
+      return;
+    }
     final controller = TextEditingController();
     final name = await showDialog<String>(
       context: context,
@@ -201,13 +255,15 @@ extension _MusicTabActions on _MusicTabState {
     final cubit = context.read<MusicPlayerCubit>();
     showModalBottomSheet<void>(
       context: context,
+      // TV screens are only 540 dp tall: let the sheet use all of it.
+      isScrollControlled: VyroDevice.isTv,
       backgroundColor: tokens.surface,
       constraints: _isDesktop ? const BoxConstraints(maxWidth: 520) : null,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (ctx) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -235,7 +291,7 @@ extension _MusicTabActions on _MusicTabState {
                 autofocus: VyroDevice.isTv,
                 leading: Icon(Icons.radio_rounded, color: tokens.primary),
                 title: Text(
-                  'Iniciar radio similar',
+                  'Seguir con música parecida',
                   style: VyroTypography.label.copyWith(
                     color: tokens.textPrimary,
                   ),
@@ -289,7 +345,7 @@ extension _MusicTabActions on _MusicTabState {
                   color: tokens.primary,
                 ),
                 title: Text(
-                  'Guardar en playlist',
+                  VyroDevice.isTv ? 'Añadir a playlist' : 'Guardar en playlist',
                   style: VyroTypography.label.copyWith(
                     color: tokens.textPrimary,
                   ),
@@ -299,6 +355,27 @@ extension _MusicTabActions on _MusicTabState {
                   VyroPlaylistPickerSheet.show(context, track);
                 },
               ),
+              if (VyroDevice.isTv)
+                ListTile(
+                  leading: Icon(
+                    cubit.state.favoritePaths.contains(track.path)
+                        ? Icons.favorite_rounded
+                        : Icons.favorite_border_rounded,
+                    color: tokens.primary,
+                  ),
+                  title: Text(
+                    cubit.state.favoritePaths.contains(track.path)
+                        ? 'Quitar de favoritos'
+                        : 'Añadir a favoritos',
+                    style: VyroTypography.label.copyWith(
+                      color: tokens.textPrimary,
+                    ),
+                  ),
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    cubit.toggleFavorite(track.path);
+                  },
+                ),
               if (_canDownloadTracks &&
                   track.isStreamTrack &&
                   track.shareableUrl != null)

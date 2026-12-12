@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:media_kit/media_kit.dart';
+import 'shared/widgets/vyro_tv_focus_layer.dart';
 import 'shared/navigation/vyro_tv_keep_awake.dart';
 import 'core/services/background_service.dart';
 import 'core/services/notification_service.dart';
@@ -164,7 +165,9 @@ class _VyroAppState extends State<VyroApp> {
         ),
         themeMode: _themeMode,
         builder: (context, child) => VyroDevice.isTv && child != null
-            ? VyroTvKeepAwake(child: VyroMediaKeys(child: child))
+            ? VyroTvFocusLayer(
+                child: VyroTvKeepAwake(child: VyroMediaKeys(child: child)),
+              )
             : child ?? const SizedBox.shrink(),
         home: VyroOnboardingGate(
           show: widget.showOnboarding,

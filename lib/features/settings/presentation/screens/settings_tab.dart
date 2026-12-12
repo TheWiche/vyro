@@ -134,7 +134,7 @@ class _SettingsTabState extends State<SettingsTab> {
 
   bool _storagePermissionGranted = false;
   bool _batteryOptimizationIgnored = false;
-  String _appVersion = '3.8.0+41';
+  String _appVersion = '3.9.0+42';
   String _deviceAbi = 'universal';
   bool _autoCheckUpdates = true;
   bool _isCheckingUpdates = false;
@@ -473,14 +473,19 @@ class _SettingsTabState extends State<SettingsTab> {
       final skippedNote = result.status == VyroUpdateCheckStatus.skippedByUser
           ? ' (omitida antes)'
           : '';
-      return 'Disponible v${release.version}$sizeLabel$skippedNote · Toca para descargar o decidir';
+      final cta = VyroDevice.isTv
+          ? 'Pulsa Aceptar para ver'
+          : 'Toca para descargar o decidir';
+      return 'Disponible v${release.version}$sizeLabel$skippedNote · $cta';
     }
     if (result?.status == VyroUpdateCheckStatus.upToDate) {
       return 'Estás en la última versión oficial de GitHub.';
     }
     if (result?.status == VyroUpdateCheckStatus.error) {
       return result!.errorMessage ??
-          'Error al consultar GitHub. Toca para reintentar.';
+          (VyroDevice.isTv
+              ? 'Error al consultar GitHub. Pulsa Aceptar para reintentar.'
+              : 'Error al consultar GitHub. Toca para reintentar.');
     }
     return 'Comprueba si hay una nueva compilación en GitHub Releases.';
   }

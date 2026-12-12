@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../../core/platform/vyro_device.dart';
 import '../../../../../core/services/settings_service.dart';
 import '../../../../../core/theme/vyro_colors.dart';
 import '../../../../../core/theme/vyro_dimensions.dart';
@@ -59,7 +60,9 @@ class SettingsAppearanceSection extends SettingsSectionWidget {
             icon: Icons.contrast_rounded,
             iconColor: tokens.primary,
             title: 'Negro puro (AMOLED)',
-            subtitle: 'Fondo #000000 en modo oscuro para ahorrar batería',
+            subtitle: VyroDevice.isTv
+                ? 'Fondo #000000 en modo oscuro'
+                : 'Fondo #000000 en modo oscuro para ahorrar batería',
             value: amoledDark,
             onChanged: (val) async {
               await SettingsService.instance.setAmoledDark(val);

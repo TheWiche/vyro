@@ -7,15 +7,13 @@ import '../../core/theme/vyro_motion.dart';
 import '../../core/theme/vyro_typography.dart';
 import '../../features/music_player/presentation/bloc/music_player_cubit.dart';
 import '../../features/music_player/presentation/bloc/music_player_state.dart';
+import '../../features/music_player/presentation/screens/now_playing/now_playing_tv_controls.dart';
 import '../widgets/vyro_art.dart';
 import '../widgets/vyro_focusable.dart';
 import '../widgets/vyro_logo.dart';
 import '../widgets/vyro_pulse.dart';
 import '../widgets/vyro_track_waveform.dart';
 import 'vyro_dock.dart';
-
-/// Seconds a Left/Right press moves the playhead on the TV scrubber.
-const Duration kVyroTvSeekStep = Duration(seconds: 5);
 
 /// App-wide media-key handling (remote / keyboard media keys) wired to the
 /// [MusicPlayerCubit]. Used on TV and desktop.
@@ -74,6 +72,14 @@ class VyroMediaKeys extends StatelessWidget {
     return shortcuts;
   }
 }
+
+/// Rail icons per destination (same order as [kVyroDockDestinations]). TV has
+/// no downloads, so "Offline" shows a music-library glyph, not a download one.
+const _kTvRailIcons = <IconData>[
+  Icons.explore_outlined,
+  Icons.album_outlined,
+  Icons.library_music_outlined,
+];
 
 /// Left rail of the TV shell: logo, destinations and "Ajustes".
 /// Saving by link is intentionally not offered on TV (typing with a remote
@@ -153,7 +159,9 @@ class VyroTvRail extends StatelessWidget {
                               ),
                             )
                           : Icon(
-                              kVyroDockDestinations[i].icon,
+                              i < _kTvRailIcons.length
+                                  ? _kTvRailIcons[i]
+                                  : kVyroDockDestinations[i].icon,
                               size: 26,
                               color: tokens.textSecondary,
                             ),
@@ -252,9 +260,10 @@ String _fmt(Duration d) {
   return '$m:${s.toString().padLeft(2, '0')}';
 }
 
-/// Bottom now-playing bar for TV. Everything is a focus target: artwork opens
-/// the full player, prev/play/next, the waveform (Left/Right seek +/-5 s) and
-/// the queue.
+/// Bottom now-playing bar for TV. Focus targets: artwork opens the full
+/// player, prev / -10 s / play / +10 s / next (the -10 s and +10 s buttons
+/// only when the bar is wide enough) and the queue. The waveform is a
+/// read-only progress display: the TV never scrubs, it skips.
 class VyroTvNowBar extends StatelessWidget {
   final VoidCallback onOpenFullPlayer;
   final VoidCallback onOpenQueue;
@@ -294,188 +303,185 @@ class VyroTvNowBar extends StatelessWidget {
           color: tokens.textSecondary,
         );
 
-        KeyEventResult onScrubKey(FocusNode node, KeyEvent event) {
-          if (event is KeyUpEvent) return KeyEventResult.ignored;
-          final key = event.logicalKey;
-          final dir = key == LogicalKeyboardKey.arrowRight
-              ? 1
-              : key == LogicalKeyboardKey.arrowLeft
-              ? -1
-              : 0;
-          if (dir == 0) return KeyEventResult.ignored;
-          if (totalMs <= 0) return KeyEventResult.handled;
-          final s = cubit.state;
-          var target = s.position + kVyroTvSeekStep * dir;
-          if (target < Duration.zero) target = Duration.zero;
-          if (target > total) target = total;
-          cubit.seekTo(target);
-          return KeyEventResult.handled;
-        }
-
-        return Container(
-          height: 108,
-          margin: const EdgeInsets.only(top: 16),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(
-            color: tokens.isDark
-                ? Color.lerp(tokens.surface, tokens.elevated, 0.35)
-                : tokens.surface,
-            borderRadius: BorderRadius.circular(28),
-          ),
-          child: Row(
-            children: [
-              // Artwork + title (opens the full player).
-              Expanded(
-                flex: 4,
-                child: VyroFocusable(
-                  onTap: onOpenFullPlayer,
-                  borderRadius: 18,
-                  focusScale: 1.02,
-                  semanticLabel: 'Abrir reproductor',
-                  child: Row(
-                    children: [
-                      VyroArt(
-                        artworkPath: track.artworkPath,
-                        thumbnailUrl: track.thumbnailUrl,
-                        size: 68,
-                        radius: 16,
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              track.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: VyroTypography.label.copyWith(
-                                fontSize: 17,
-                                color: tokens.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              state.isBuffering
-                                  ? '${track.displayArtist} · Cargando...'
-                                  : track.displayArtist,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: VyroTypography.bodySmall.copyWith(
-                                fontSize: 14,
-                                color: tokens.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+        return LayoutBuilder(
+          builder: (context, bar) {
+            final showSkips = bar.maxWidth >= 860;
+            return Container(
+              height: 108,
+              margin: const EdgeInsets.only(top: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(
+                color: tokens.isDark
+                    ? Color.lerp(tokens.surface, tokens.elevated, 0.35)
+                    : tokens.surface,
+                borderRadius: BorderRadius.circular(28),
               ),
-              const SizedBox(width: 12),
-              // Transport.
-              _TransportButton(
-                icon: Icons.skip_previous_rounded,
-                label: 'Anterior',
-                tokens: tokens,
-                onTap: cubit.previousTrack,
-              ),
-              const SizedBox(width: 6),
-              _PlayButton(
-                playing: state.isPlaying,
-                tokens: tokens,
-                onTap: cubit.togglePlayPause,
-              ),
-              const SizedBox(width: 6),
-              _TransportButton(
-                icon: Icons.skip_next_rounded,
-                label: 'Siguiente',
-                tokens: tokens,
-                onTap: cubit.nextTrack,
-              ),
-              const SizedBox(width: 12),
-              // Waveform scrubber (keyboard seekable).
-              Expanded(
-                flex: 5,
-                child: Focus(
-                  canRequestFocus: false,
-                  skipTraversal: true,
-                  onKeyEvent: onScrubKey,
-                  child: VyroFocusable(
-                    onTap: cubit.togglePlayPause,
-                    borderRadius: 16,
-                    focusScale: 1.0,
-                    semanticLabel:
-                        'Progreso. Izquierda y derecha para avanzar o retroceder',
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
+              child: Row(
+                children: [
+                  // Artwork + title (opens the full player).
+                  Expanded(
+                    flex: 4,
+                    child: VyroFocusable(
+                      onTap: onOpenFullPlayer,
+                      borderRadius: 18,
+                      focusScale: 1.02,
+                      semanticLabel: 'Abrir reproductor',
+                      child: Row(
                         children: [
-                          VyroTrackWaveform(
-                            track: track,
-                            progress: state.progress,
-                            height: 30,
-                            barWidth: 3,
-                            gap: 3,
-                            loading: state.isBuffering,
+                          VyroArt(
+                            artworkPath: track.artworkPath,
+                            thumbnailUrl: track.thumbnailUrl,
+                            size: 68,
+                            radius: 16,
                           ),
-                          const SizedBox(height: 4),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(_fmt(state.position), style: timeStyle),
-                              Text(
-                                totalMs > 0 ? '-${_fmt(remaining)}' : '--:--',
-                                style: timeStyle,
-                              ),
-                            ],
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  track.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: VyroTypography.label.copyWith(
+                                    fontSize: 17,
+                                    color: tokens.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  state.isBuffering
+                                      ? '${track.displayArtist} · Cargando...'
+                                      : track.displayArtist,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: VyroTypography.bodySmall.copyWith(
+                                    fontSize: 14,
+                                    color: tokens.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              // Queue.
-              VyroFocusable(
-                onTap: onOpenQueue,
-                borderRadius: 18,
-                semanticLabel: 'Cola',
-                child: Container(
-                  constraints: const BoxConstraints(
-                    minWidth: 56,
-                    minHeight: 56,
+                  const SizedBox(width: 12),
+                  // Transport.
+                  _TransportButton(
+                    icon: Icons.skip_previous_rounded,
+                    label: 'Anterior',
+                    tokens: tokens,
+                    onTap: cubit.previousTrack,
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.queue_music_rounded,
-                        size: 26,
-                        color: tokens.textSecondary,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        '${state.queue.length}',
-                        style: VyroTypography.metricSmall.copyWith(
-                          fontSize: 14,
-                          color: tokens.textSecondary,
+                  if (showSkips) ...[
+                    const SizedBox(width: 6),
+                    NowPlayingTvSkipButton(tokens: tokens, forward: false),
+                  ],
+                  const SizedBox(width: 6),
+                  _PlayButton(
+                    playing: state.isPlaying,
+                    tokens: tokens,
+                    onTap: cubit.togglePlayPause,
+                  ),
+                  if (showSkips) ...[
+                    const SizedBox(width: 6),
+                    NowPlayingTvSkipButton(tokens: tokens, forward: true),
+                  ],
+                  const SizedBox(width: 6),
+                  _TransportButton(
+                    icon: Icons.skip_next_rounded,
+                    label: 'Siguiente',
+                    tokens: tokens,
+                    onTap: cubit.nextTrack,
+                  ),
+                  const SizedBox(width: 12),
+                  // Read-only progress (the remote skips +/-10 s, it never scrubs).
+                  Expanded(
+                    flex: 5,
+                    child: Semantics(
+                      label: 'Progreso',
+                      value: '${_fmt(state.position)} de ${_fmt(total)}',
+                      child: ExcludeSemantics(
+                        child: RepaintBoundary(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                VyroTrackWaveform(
+                                  track: track,
+                                  progress: state.progress,
+                                  height: 30,
+                                  barWidth: 3,
+                                  gap: 3,
+                                  loading: state.isBuffering,
+                                ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      _fmt(state.position),
+                                      style: timeStyle,
+                                    ),
+                                    Text(
+                                      totalMs > 0
+                                          ? '-${_fmt(remaining)}'
+                                          : '--:--',
+                                      style: timeStyle,
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  // Queue.
+                  VyroFocusable(
+                    onTap: onOpenQueue,
+                    borderRadius: 18,
+                    semanticLabel: 'Cola',
+                    child: Container(
+                      constraints: const BoxConstraints(
+                        minWidth: 56,
+                        minHeight: 56,
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.queue_music_rounded,
+                            size: 26,
+                            color: tokens.textSecondary,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            '${state.queue.length}',
+                            style: VyroTypography.metricSmall.copyWith(
+                              fontSize: 14,
+                              color: tokens.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         );
       },
     );

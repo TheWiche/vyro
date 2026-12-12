@@ -60,29 +60,33 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     VyroTvTextGuard.install();
     _selectedThemeMode = SettingsService.instance.getThemeMode();
 
-    ShareIntentService.instance.initialize(
-      onUrlReceived: _openIncomingUrlInHome,
-    );
+    // TV is a music player: no shared links, "open with" URLs or launcher
+    // quick actions (paste / recognize) exist there, so none are wired.
+    if (!VyroDevice.isTv) {
+      ShareIntentService.instance.initialize(
+        onUrlReceived: _openIncomingUrlInHome,
+      );
 
-    NativePlatformService.instance.setOpenMainUrlHandler(
-      _openIncomingUrlInHome,
-    );
-    NativePlatformService.instance.getMainOpenUrl().then((url) {
-      if (url != null && url.isNotEmpty) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          _openIncomingUrlInHome(url);
-        });
-      }
-    });
+      NativePlatformService.instance.setOpenMainUrlHandler(
+        _openIncomingUrlInHome,
+      );
+      NativePlatformService.instance.getMainOpenUrl().then((url) {
+        if (url != null && url.isNotEmpty) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _openIncomingUrlInHome(url);
+          });
+        }
+      });
 
-    NativePlatformService.instance.setQuickActionHandler(_handleQuickAction);
-    NativePlatformService.instance.getPendingQuickAction().then((action) {
-      if (action != null && action.isNotEmpty) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          _handleQuickAction(action);
-        });
-      }
-    });
+      NativePlatformService.instance.setQuickActionHandler(_handleQuickAction);
+      NativePlatformService.instance.getPendingQuickAction().then((action) {
+        if (action != null && action.isNotEmpty) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _handleQuickAction(action);
+          });
+        }
+      });
+    }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {

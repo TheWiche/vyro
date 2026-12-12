@@ -79,7 +79,9 @@ extension _CollectionDetailDesktop on _VyroCollectionDetailScreenState {
             _isLocal
                 ? Icons.remove_circle_outline_rounded
                 : Icons.playlist_add_rounded,
-            _isLocal ? 'Quitar de playlist' : 'Guardar en playlist',
+            _isLocal
+                ? 'Quitar de playlist'
+                : (tv ? 'Añadir a playlist' : 'Guardar en playlist'),
           ),
           if (canDownload)
             item('download', Icons.download_rounded, 'Descargar canción'),
@@ -111,7 +113,7 @@ extension _CollectionDetailDesktop on _VyroCollectionDetailScreenState {
                 child: IconButton(
                   autofocus: tv && tracks.isEmpty,
                   onPressed: () => Navigator.of(context).maybePop(),
-                  tooltip: 'Volver (Esc)',
+                  tooltip: tv ? 'Volver' : 'Volver (Esc)',
                   constraints: const BoxConstraints(
                     minWidth: 44,
                     minHeight: 44,
@@ -264,7 +266,7 @@ extension _CollectionDetailDesktop on _VyroCollectionDetailScreenState {
                     if (!_isLocal)
                       VyroCollectionActionIcon(
                         icon: Icons.playlist_add_rounded,
-                        tooltip: 'Guardar como playlist',
+                        tooltip: tv ? 'Añadir como playlist' : 'Guardar como playlist',
                         color: tokens.textPrimary,
                         onTap: () => _saveRemoteAsLocalPlaylist(title, tracks),
                       ),

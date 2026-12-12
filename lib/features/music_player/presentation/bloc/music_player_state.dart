@@ -21,6 +21,9 @@ class MusicPlayerState extends Equatable {
   final bool shuffleEnabled;
   final VyroRepeatMode repeatMode;
   final bool autoRadioEnabled;
+
+  /// "Reproducción automática" (alias of [autoRadioEnabled]).
+  bool get autoplayEnabled => autoRadioEnabled;
   final bool isLoadingRadio;
   final Set<String> favoritePaths;
   final List<String> recentPaths;

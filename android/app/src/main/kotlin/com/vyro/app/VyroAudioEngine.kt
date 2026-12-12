@@ -27,6 +27,8 @@ import androidx.media3.common.MediaMetadata as Media3MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
@@ -44,6 +46,8 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.SilenceSkippingAudioProcessor
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.extractor.DefaultExtractorsFactory
 import io.flutter.plugin.common.MethodCall
@@ -133,6 +137,13 @@ object VyroAudioEngine {
     private var fadeInOverrideMs = 0L
     @Volatile private var manualFadeActive = false
     private var duckFactor = 1.0f
+
+    // "Omitir silencios entre canciones": shortens LONG dead air (intro/outro silences, hidden
+    // track gaps) via Media3's SilenceSkippingAudioProcessor. Enabled for the whole track but
+    // with a conservative 1.2 s minimum, so normal musical pauses are never touched. The flag is
+    // set once per player (not toggled mid-track): toggling reconfigures the sink's processor
+    // pipeline, which could glitch the gapless hand-over.
+    @Volatile private var skipSilenceBetweenTracks: Boolean = true
 
     // AudioFocus
     private var audioFocusRequest: AudioFocusRequest? = null
@@ -551,6 +562,16 @@ object VyroAudioEngine {
                 scheduleFadeTick()
                 result.success(true)
             }
+            "setSkipSilence" -> {
+                val enabled = call.argument<Boolean>("enabled") ?: true
+                synchronized(lock) {
+                    skipSilenceBetweenTracks = enabled
+                    try {
+                        exoPlayer?.skipSilenceEnabled = enabled
+                    } catch (_: Exception) {}
+                }
+                result.success(true)
+            }
             "skipToPreloaded" -> {
                 val fade = call.argument<Boolean>("fade") ?: false
                 skipToPreloaded(context.applicationContext, fade, result)
@@ -786,8 +807,35 @@ object VyroAudioEngine {
             )
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
-        val renderersFactory = DefaultRenderersFactory(appCtx)
-            .setEnableDecoderFallback(true)
+        val renderersFactory = object : DefaultRenderersFactory(appCtx) {
+            // Same sink DefaultRenderersFactory builds, but with a music-tuned silence skipper
+            // (the default one is tuned for speech). Speed (Sonic) stays in the chain, so
+            // playback speed and the audio session id (equalizer) are unaffected.
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean,
+            ): AudioSink? {
+                val silenceSkipper = SilenceSkippingAudioProcessor(
+                    1_200_000L, // minimumSilenceDurationUs: only dead air >= 1.2 s is touched
+                    0.15f,      // silenceRetentionRatio: keep 15% of the silence...
+                    500_000L,   // maxSilenceToKeepDurationUs: ...but never more than 0.5 s
+                    10,         // minVolumeToKeepPercentageWhenMuting
+                    100.toShort(), // silenceThresholdLevel (~ -50 dBFS on 16-bit PCM)
+                )
+                return DefaultAudioSink.Builder(context)
+                    .setEnableFloatOutput(enableFloatOutput)
+                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                    .setAudioProcessorChain(
+                        DefaultAudioSink.DefaultAudioProcessorChain(
+                            emptyArray<AudioProcessor>(),
+                            silenceSkipper,
+                            SonicAudioProcessor(),
+                        ),
+                    )
+                    .build()
+            }
+        }.setEnableDecoderFallback(true)
         val player = ExoPlayer.Builder(appCtx, renderersFactory)
             .setAudioAttributes(attrs, false)
             .setHandleAudioBecomingNoisy(true)
@@ -796,6 +844,9 @@ object VyroAudioEngine {
             .build()
         // Gapless: never pause between playlist items (the preloaded next one).
         player.setPauseAtEndOfMediaItems(false)
+        try {
+            player.skipSilenceEnabled = skipSilenceBetweenTracks
+        } catch (_: Exception) {}
         player.addAnalyticsListener(object : AnalyticsListener {
             override fun onAudioSinkError(
                 eventTime: AnalyticsListener.EventTime,

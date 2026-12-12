@@ -17,10 +17,12 @@ import 'now_playing/now_playing_controls.dart';
 import 'now_playing/now_playing_desktop_keys.dart';
 import 'now_playing/now_playing_details.dart';
 import 'now_playing/now_playing_info.dart';
+import 'now_playing/now_playing_next_up.dart';
 import 'now_playing/now_playing_queue.dart';
 import 'now_playing/now_playing_queue_sheet.dart';
 import 'now_playing/now_playing_sheets.dart';
 import 'now_playing/now_playing_styles.dart';
+import 'now_playing/now_playing_tv.dart';
 
 /// Standalone immersive full-screen VYRO music player detached from navigation tabs.
 /// Artwork-tinted ambient wash, swipe the cover to skip, waveform scrubber,
@@ -149,6 +151,16 @@ class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
                           desktop ? 0.24 : 0.18,
                         )!;
 
+                  if (VyroDevice.isTv) {
+                    // Calm TV player: cover + title + progress, controls on OK.
+                    return NowPlayingTvLayout(
+                      state: state,
+                      track: track,
+                      tokens: tokens,
+                      wash: wash,
+                    );
+                  }
+
                   if (desktop) {
                     return _buildDesktop(
                       context,
@@ -227,7 +239,7 @@ class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
         .min(
           math.min(
             leftWidth - (tv ? 48 : 112),
-            usableHeight - (compact ? 100 : 160),
+            usableHeight - (compact ? 152 : 160),
           ),
           560.0,
         )
@@ -240,26 +252,36 @@ class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
       children: [
         NowPlayingDesktopTopRow(track: track, state: state, tokens: tokens),
         SizedBox(height: compact ? 10 : 24),
-        Text(
-          track.title,
-          maxLines: compact ? 1 : 2,
-          overflow: TextOverflow.ellipsis,
-          style: VyroTypography.headingLarge.copyWith(
-            fontSize: (compact ? 34 : 40) * (tv ? 1.1 : 1.0),
-            fontWeight: FontWeight.w800,
-            letterSpacing: -1.2,
-            height: 1.08,
-            color: tokens.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          track.displayArtist,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: VyroTypography.bodyLarge.copyWith(
-            fontSize: tv ? 21 : 18,
-            color: tokens.textSecondary,
+        NowPlayingSwap(
+          id: track.path,
+          tokens: tokens,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                track.title,
+                maxLines: compact ? 1 : 2,
+                overflow: TextOverflow.ellipsis,
+                style: VyroTypography.headingLarge.copyWith(
+                  fontSize: (compact ? 34 : 40) * (tv ? 1.1 : 1.0),
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -1.2,
+                  height: 1.08,
+                  color: tokens.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                track.displayArtist,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: VyroTypography.bodyLarge.copyWith(
+                  fontSize: tv ? 21 : 18,
+                  color: tokens.textSecondary,
+                ),
+              ),
+            ],
           ),
         ),
         SizedBox(height: compact ? 12 : 22),
@@ -436,17 +458,32 @@ class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
             children: [
               Expanded(
                 flex: tv ? 42 : 55,
-                child: Center(
-                  child: _buildArtwork(
-                    context,
-                    state,
-                    track,
-                    tokens,
-                    accent,
-                    artSize,
-                    radius: 32,
-                    pausedScale: 0.96,
-                  ),
+                child: Stack(
+                  children: [
+                    Center(
+                      child: _buildArtwork(
+                        context,
+                        state,
+                        track,
+                        tokens,
+                        accent,
+                        artSize,
+                        radius: 32,
+                        pausedScale: 0.96,
+                      ),
+                    ),
+                    Positioned(
+                      left: 24,
+                      bottom: 16,
+                      child: NowPlayingNextUp(
+                        tokens: tokens,
+                        maxWidth: math.max(
+                          200.0,
+                          math.min(360.0, leftWidth - 48),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               Expanded(
@@ -517,7 +554,28 @@ class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(child: artwork),
+            Center(
+              child: SizedBox(
+                width: artworkSize,
+                height: artworkSize,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    artwork,
+                    Positioned(
+                      left: 10,
+                      right: 10,
+                      bottom: 10,
+                      child: NowPlayingNextUp(
+                        tokens: tokens,
+                        maxWidth: artworkSize - 20,
+                        solid: true,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
             const SizedBox(height: 26),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 28),

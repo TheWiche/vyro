@@ -38,6 +38,19 @@ mixin _PreloadMixin on _MusicPlayerCubitBase {
       _crossfadeSeconds = SettingsService.instance.getCrossfadeSeconds();
       await _gapless?.setCrossfadeSeconds(_crossfadeSeconds);
     } catch (_) {}
+    try {
+      await _gapless?.setSkipSilenceBetweenTracks(
+        SettingsService.instance.getSkipSilenceBetweenTracks(),
+      );
+    } catch (_) {}
+  }
+
+  /// Persists and applies "Omitir silencios entre canciones", live.
+  Future<void> setSkipSilenceBetweenTracks(bool enabled) async {
+    await SettingsService.instance.setSkipSilenceBetweenTracks(enabled);
+    try {
+      await _gapless?.setSkipSilenceBetweenTracks(enabled);
+    } catch (_) {}
   }
 
   /// Persists and applies the fade between songs (0 = gapless only), live.
@@ -99,6 +112,17 @@ mixin _PreloadMixin on _MusicPlayerCubitBase {
     if (cur + 1 < queue.length) return cur + 1;
     if (state.repeatMode == VyroRepeatMode.all) return 0;
     return null;
+  }
+
+  /// Track that will start on its own when the current one ends: the same
+  /// plan the gapless preload follows (null for repeat-one, sleep-after-track,
+  /// a lone track or the last track without repeat). Drives the "Siguiente"
+  /// card of the full player.
+  VyroAudioTrack? get upNextTrack {
+    final idx = _planNextIndex();
+    final queue = state.queue;
+    if (idx == null || idx < 0 || idx >= queue.length) return null;
+    return queue[idx];
   }
 
   @override

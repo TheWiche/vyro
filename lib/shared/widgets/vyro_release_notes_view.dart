@@ -8,6 +8,7 @@ import '../../core/services/app_update_service.dart';
 import '../../core/services/release_notes_parser.dart';
 import '../../core/theme/vyro_colors.dart';
 import '../../core/theme/vyro_typography.dart';
+import 'vyro_focus_ring.dart';
 
 const _kMonths = [
   'ene',
@@ -124,10 +125,6 @@ class _VyroReleaseNotesViewState extends State<VyroReleaseNotesView> {
       decoration: BoxDecoration(
         color: tokens.elevated,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: _focused ? tokens.primary : Colors.transparent,
-          width: 2,
-        ),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
@@ -136,10 +133,19 @@ class _VyroReleaseNotesViewState extends State<VyroReleaseNotesView> {
     );
 
     if (!VyroDevice.isTv) return box;
-    return Focus(
-      onFocusChange: (v) => setState(() => _focused = v),
-      onKeyEvent: _onKey,
-      child: box,
+    return VyroFocusHighlight(
+      focused: _focused,
+      child: Focus(
+        onFocusChange: (v) => setState(() => _focused = v),
+        onKeyEvent: _onKey,
+        child: VyroFocusRing(
+          focused: _focused,
+          radius: 18,
+          scale: 1.0,
+          reduceMotion: tokens.reduceAnimations,
+          child: box,
+        ),
+      ),
     );
   }
 }

@@ -92,7 +92,7 @@ extension _MusicTabSearch on _MusicTabState {
                 isPlaying: isActive && state.isPlaying,
                 isFavorite: state.favoritePaths.contains(track.path),
                 tokens: tokens,
-                onTap: () => cubit.playFromSearch(track, searchResults: tracks),
+                onTap: () => _playSearchResult(context, track, tracks),
                 onFavoriteToggle: () => cubit.toggleFavorite(track.path),
                 onDownloadTap: _canDownloadTracks && track.shareableUrl != null
                     ? () => _downloadTrackPermanently(context, track)
@@ -190,7 +190,7 @@ extension _MusicTabSearch on _MusicTabState {
                   tracks: tracks,
                   keyPrefix: 'ytm_',
                   width: constraints.maxWidth,
-                  onPlay: (t) => cubit.playFromSearch(t, searchResults: tracks),
+                  onPlay: (t) => _playSearchResult(context, t, tracks),
                   canDownload: (t) =>
                       _canDownloadTracks && t.shareableUrl != null,
                 )

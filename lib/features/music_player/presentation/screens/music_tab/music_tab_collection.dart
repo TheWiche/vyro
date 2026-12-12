@@ -76,7 +76,10 @@ extension _MusicTabCollection on _MusicTabState {
 
     return Column(
       children: [
-        if (allFavs.isNotEmpty && desktop)
+        // Filtering favorites needs typing: not offered on TV.
+        if (allFavs.isNotEmpty && VyroDevice.isTv)
+          const SizedBox.shrink()
+        else if (allFavs.isNotEmpty && desktop)
           Padding(
             padding: const EdgeInsets.fromLTRB(
               kMusicDesktopPad,
@@ -118,7 +121,7 @@ extension _MusicTabCollection on _MusicTabState {
                       ? 'Aún no tienes favoritos'
                       : 'Nada coincide con tu búsqueda',
                   body: allFavs.isEmpty
-                      ? 'Toca el corazón de una canción y aparecerá aquí.'
+                      ? 'Marca una canción con el corazón y aparecerá aquí.'
                       : 'Prueba con otra palabra.',
                 )
               : desktop
@@ -268,15 +271,17 @@ extension _MusicTabCollection on _MusicTabState {
       color: tokens.elevated,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       items: [
-        PopupMenuItem(
-          value: 'rename',
-          child: Text(
-            'Renombrar',
-            style: VyroTypography.bodyMedium.copyWith(
-              color: tokens.textPrimary,
+        // Renaming needs a keyboard: not offered on TV.
+        if (!VyroDevice.isTv)
+          PopupMenuItem(
+            value: 'rename',
+            child: Text(
+              'Renombrar',
+              style: VyroTypography.bodyMedium.copyWith(
+                color: tokens.textPrimary,
+              ),
             ),
           ),
-        ),
         PopupMenuItem(
           value: 'delete',
           child: Text(
@@ -400,7 +405,7 @@ extension _MusicTabCollection on _MusicTabState {
                       const SizedBox(height: 2),
                       Text(
                         playlists.isEmpty
-                            ? 'Junta canciones de YouTube Music y de tu biblioteca'
+                            ? 'Junta canciones de tu biblioteca y de lo que descubras'
                             : 'Crea otra lista y ponle nombre',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

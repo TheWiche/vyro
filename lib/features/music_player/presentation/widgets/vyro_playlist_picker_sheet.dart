@@ -9,13 +9,21 @@ import '../bloc/music_player_state.dart';
 
 /// Shared bottom sheet for adding a track to an existing local playlist
 /// or creating a new custom playlist inline in one tap.
+/// Name for a playlist created on TV, where nobody types with a remote:
+/// "Playlist 1", "Playlist 2"... first number not already taken.
+String vyroAutoPlaylistName(Iterable<String> existingNames) {
+  final taken = existingNames.map((n) => n.trim().toLowerCase()).toSet();
+  var n = taken.length + 1;
+  while (taken.contains('playlist $n')) {
+    n++;
+  }
+  return 'Playlist $n';
+}
+
 class VyroPlaylistPickerSheet extends StatelessWidget {
   final VyroAudioTrack track;
 
-  const VyroPlaylistPickerSheet({
-    super.key,
-    required this.track,
-  });
+  const VyroPlaylistPickerSheet({super.key, required this.track});
 
   static Future<void> show(BuildContext context, VyroAudioTrack track) {
     final cubit = context.read<MusicPlayerCubit>();
@@ -35,36 +43,46 @@ class VyroPlaylistPickerSheet extends StatelessWidget {
     VyroThemeTokens tokens,
   ) async {
     final controller = TextEditingController();
-    final createdName = await showDialog<String>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: tokens.surface,
-        title: Text(
-          'Nueva playlist',
-          style: VyroTypography.headingSmall.copyWith(color: tokens.textPrimary),
-        ),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.sentences,
-          style: VyroTypography.bodyMedium.copyWith(color: tokens.textPrimary),
-          decoration: const InputDecoration(
-            hintText: 'Ej. Favoritas gym, Roadtrip...',
-          ),
-          onSubmitted: (v) => Navigator.of(dialogCtx).pop(v),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(controller.text),
-            child: const Text('Crear y añadir'),
-          ),
-        ],
-      ),
-    );
+    final createdName = VyroDevice.isTv
+        ? vyroAutoPlaylistName(
+            context.read<MusicPlayerCubit>().state.localPlaylists.map(
+              (p) => p.name,
+            ),
+          )
+        : await showDialog<String>(
+            context: context,
+            builder: (dialogCtx) => AlertDialog(
+              backgroundColor: tokens.surface,
+              title: Text(
+                'Nueva playlist',
+                style: VyroTypography.headingSmall.copyWith(
+                  color: tokens.textPrimary,
+                ),
+              ),
+              content: TextField(
+                controller: controller,
+                autofocus: true,
+                textCapitalization: TextCapitalization.sentences,
+                style: VyroTypography.bodyMedium.copyWith(
+                  color: tokens.textPrimary,
+                ),
+                decoration: const InputDecoration(
+                  hintText: 'Ej. Favoritas gym, Roadtrip...',
+                ),
+                onSubmitted: (v) => Navigator.of(dialogCtx).pop(v),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogCtx).pop(),
+                  child: const Text('Cancelar'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.of(dialogCtx).pop(controller.text),
+                  child: const Text('Crear y añadir'),
+                ),
+              ],
+            ),
+          );
     controller.dispose();
     if (createdName == null || !context.mounted) return;
 
@@ -123,7 +141,9 @@ class VyroPlaylistPickerSheet extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Guardar en playlist',
+                            VyroDevice.isTv
+                                ? 'Añadir a playlist'
+                                : 'Guardar en playlist',
                             style: VyroTypography.headingLarge.copyWith(
                               fontSize: 26,
                               fontWeight: FontWeight.w800,

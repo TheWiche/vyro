@@ -15,6 +15,7 @@ class VyroFakePlayerService
   int clearPreloadCalls = 0;
   int skipToPreloadedCalls = 0;
   final List<int> crossfadeCalls = [];
+  final List<bool> skipSilenceCalls = [];
 
   /// Whether the fake engine accepts `preloadNext` (false = rejected).
   bool acceptPreload = true;
@@ -118,6 +119,11 @@ class VyroFakePlayerService
   @override
   Future<void> setCrossfadeSeconds(int seconds) async {
     crossfadeCalls.add(seconds);
+  }
+
+  @override
+  Future<void> setSkipSilenceBetweenTracks(bool enabled) async {
+    skipSilenceCalls.add(enabled);
   }
 
   @override

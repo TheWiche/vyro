@@ -68,7 +68,7 @@ void downloadNowPlayingTrack(
           author: track.displayArtist,
           thumbnailUrl: track.thumbnailUrl ?? '',
           duration: track.duration,
-          platform: 'YouTube Music',
+          platform: 'YouTube',
         ),
       ),
     );

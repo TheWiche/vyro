@@ -9,6 +9,7 @@ import '../../bloc/music_player_state.dart';
 import '../../widgets/vyro_playlist_picker_sheet.dart';
 import '../../widgets/vyro_timeline_bar.dart';
 import 'now_playing_controls.dart';
+import 'now_playing_next_up.dart';
 import 'now_playing_queue_sheet.dart';
 import 'now_playing_sheets.dart';
 
@@ -42,30 +43,35 @@ class NowPlayingPhoneDetails extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    track.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: VyroTypography.headingLarge.copyWith(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w800,
-                      color: tokens.textPrimary,
+              child: NowPlayingSwap(
+                id: track.path,
+                tokens: tokens,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      track.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: VyroTypography.headingLarge.copyWith(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        color: tokens.textPrimary,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    track.displayArtist,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: VyroTypography.bodyLarge.copyWith(
-                      fontSize: 15,
-                      color: tokens.textSecondary,
+                    const SizedBox(height: 4),
+                    Text(
+                      track.displayArtist,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: VyroTypography.bodyLarge.copyWith(
+                        fontSize: 15,
+                        color: tokens.textSecondary,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             const SizedBox(width: 4),
