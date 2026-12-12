@@ -30,17 +30,17 @@ if (-not $Version) {
 $AssetDir = "build\release_assets"
 switch ($Platform) {
   "android" {
-    $Tag = "android-v$Version"; $Title = "VYRO v$Version · Android"
+    $Tag = "android-v$Version"; $Title = "VYRO v$Version (Android)"
     $Assets = @("vyro_v${Version}_arm64.apk", "vyro_v${Version}_armeabi-v7a.apk", "vyro_v${Version}_x86_64.apk", "vyro_v${Version}_universal.apk")
     $NotesDefault = "release_notes\android-$Version.md"
   }
   "tv" {
-    $Tag = "tv-v$Version"; $Title = "VYRO v$Version · Android TV"
+    $Tag = "tv-v$Version"; $Title = "VYRO v$Version (Android TV)"
     $Assets = @("vyro_tv_v${Version}_arm64.apk", "vyro_tv_v${Version}_armeabi-v7a.apk", "vyro_tv_v${Version}_universal.apk")
     $NotesDefault = "release_notes\tv-$Version.md"
   }
   "windows" {
-    $Tag = "windows-v$Version"; $Title = "VYRO v$Version · Windows"
+    $Tag = "windows-v$Version"; $Title = "VYRO v$Version (Windows)"
     $Assets = @("vyro_v${Version}_windows_x64_setup.exe")
     $NotesDefault = "release_notes\windows-$Version.md"
   }
