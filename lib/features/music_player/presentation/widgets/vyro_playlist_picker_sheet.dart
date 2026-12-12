@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/platform/vyro_device.dart';
 import '../../../../core/theme/vyro_colors.dart';
 import '../../../../core/theme/vyro_typography.dart';
 import '../../data/models/vyro_audio_track.dart';
@@ -143,6 +144,7 @@ class VyroPlaylistPickerSheet extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     TextButton.icon(
+                      autofocus: VyroDevice.isTv && playlists.isEmpty,
                       onPressed: () => _promptNewPlaylist(context, tokens),
                       style: TextButton.styleFrom(
                         foregroundColor: tokens.primary,
@@ -216,6 +218,7 @@ class VyroPlaylistPickerSheet extends StatelessWidget {
                           borderRadius: BorderRadius.circular(20),
                           clipBehavior: Clip.antiAlias,
                           child: ListTile(
+                            autofocus: VyroDevice.isTv && index == 0,
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: 12,
                               vertical: 2,

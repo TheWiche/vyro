@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import '../../core/platform/vyro_device.dart';
 import '../../core/theme/vyro_colors.dart';
 import '../../core/theme/vyro_dimensions.dart';
 import '../../core/theme/vyro_typography.dart';
+import 'vyro_focusable.dart';
 
 enum VyroButtonVariant {
   /// Mint filled.
@@ -41,7 +43,11 @@ class VyroButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = VyroThemeTokens.of(context);
     final enabled = onPressed != null && !isLoading;
-    final btnHeight = height ?? VyroDimensions.buttonHeight;
+    final isTv = VyroDevice.isTv;
+    // TV: minimum 56 dp focus target, and remote Select activates via VyroFocusable.
+    final baseHeight = height ?? VyroDimensions.buttonHeight;
+    final btnHeight = isTv && baseHeight < 56 ? 56.0 : baseHeight;
+    final tap = enabled ? onPressed : null;
 
     final (Color bg, Color fg) = switch (variant) {
       VyroButtonVariant.primary => (
@@ -62,7 +68,7 @@ class VyroButton extends StatelessWidget {
         ),
     };
 
-    return SizedBox(
+    final button = SizedBox(
       height: btnHeight,
       width: double.infinity,
       child: Semantics(
@@ -75,7 +81,7 @@ class VyroButton extends StatelessWidget {
           borderRadius: _radius,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: enabled ? onPressed : null,
+            onTap: isTv ? null : tap,
             borderRadius: _radius,
             child: Padding(
               padding: const EdgeInsets.symmetric(
@@ -116,6 +122,14 @@ class VyroButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+
+    if (!isTv) return button;
+    return VyroFocusable(
+      onTap: tap,
+      borderRadius: 16,
+      semanticLabel: label,
+      child: button,
     );
   }
 }

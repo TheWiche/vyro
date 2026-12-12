@@ -2,12 +2,14 @@ import 'dart:async';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/platform/vyro_device.dart';
 import '../../../../core/services/settings_service.dart';
 import '../../../../core/theme/vyro_colors.dart';
 import '../../../../core/theme/vyro_motion.dart';
 import '../../../../core/theme/vyro_typography.dart';
 import '../../../../shared/widgets/vyro_art.dart';
 import '../../../../shared/widgets/vyro_editorial_tabs.dart';
+import '../../../../shared/widgets/vyro_focusable.dart';
 import '../../../../shared/widgets/vyro_pulse.dart';
 import '../../../downloader/data/models/download_task.dart';
 import '../../../downloader/data/models/media_metadata.dart';
@@ -53,7 +55,12 @@ const double _kDesktopPad = 40;
 
 /// Bottom space at the end of a scroll: the dock only exists below 840px.
 double _dockSpace(BuildContext context) =>
-    MediaQuery.sizeOf(context).width >= 840 ? 32 : _kDockSpace;
+    VyroDevice.isTv || MediaQuery.sizeOf(context).width >= 840
+    ? 32
+    : _kDockSpace;
+
+/// Height of the horizontal chip rows (taller on TV for the focus ring).
+double get _chipRowHeight => VyroDevice.isTv ? 56 : 40;
 
 /// Mouse-drag scrolling and no overscroll glow for desktop carousels.
 class _DesktopScrollBehavior extends MaterialScrollBehavior {
@@ -61,17 +68,16 @@ class _DesktopScrollBehavior extends MaterialScrollBehavior {
 
   @override
   Set<PointerDeviceKind> get dragDevices => {
-        ...super.dragDevices,
-        PointerDeviceKind.mouse,
-      };
+    ...super.dragDevices,
+    PointerDeviceKind.mouse,
+  };
 
   @override
   Widget buildOverscrollIndicator(
     BuildContext context,
     Widget child,
     ScrollableDetails details,
-  ) =>
-      child;
+  ) => child;
 }
 
 /// VYRO music experience.
@@ -105,7 +111,7 @@ class _MusicTabState extends State<MusicTab> {
 
   /// Width given to this tab by the last layout pass.
   double _layoutWidth = 0;
-  bool get _isDesktop => _layoutWidth >= _kDesktopBreakpoint;
+  bool get _isDesktop => VyroDevice.isTv || _layoutWidth >= _kDesktopBreakpoint;
 
   @override
   void initState() {
@@ -169,10 +175,7 @@ class _MusicTabState extends State<MusicTab> {
     });
   }
 
-  void _downloadTrackPermanently(
-    BuildContext context,
-    VyroAudioTrack track,
-  ) {
+  void _downloadTrackPermanently(BuildContext context, VyroAudioTrack track) {
     final url = track.shareableUrl;
     if (url == null) return;
     try {
@@ -223,7 +226,9 @@ class _MusicTabState extends State<MusicTab> {
         backgroundColor: tokens.surface,
         title: Text(
           'Nueva playlist',
-          style: VyroTypography.headingSmall.copyWith(color: tokens.textPrimary),
+          style: VyroTypography.headingSmall.copyWith(
+            color: tokens.textPrimary,
+          ),
         ),
         content: TextField(
           controller: controller,
@@ -264,7 +269,9 @@ class _MusicTabState extends State<MusicTab> {
         backgroundColor: tokens.surface,
         title: Text(
           'Renombrar playlist',
-          style: VyroTypography.headingSmall.copyWith(color: tokens.textPrimary),
+          style: VyroTypography.headingSmall.copyWith(
+            color: tokens.textPrimary,
+          ),
         ),
         content: TextField(
           controller: controller,
@@ -299,8 +306,7 @@ class _MusicTabState extends State<MusicTab> {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: tokens.surface,
-      constraints:
-          _isDesktop ? const BoxConstraints(maxWidth: 520) : null,
+      constraints: _isDesktop ? const BoxConstraints(maxWidth: 520) : null,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -330,10 +336,13 @@ class _MusicTabState extends State<MusicTab> {
               ),
               const SizedBox(height: 12),
               ListTile(
+                autofocus: VyroDevice.isTv,
                 leading: Icon(Icons.radio_rounded, color: tokens.primary),
                 title: Text(
                   'Iniciar radio similar',
-                  style: VyroTypography.label.copyWith(color: tokens.textPrimary),
+                  style: VyroTypography.label.copyWith(
+                    color: tokens.textPrimary,
+                  ),
                 ),
                 subtitle: Text(
                   'Reproducir esta canción y seguir con temas parecidos',
@@ -347,10 +356,15 @@ class _MusicTabState extends State<MusicTab> {
                 },
               ),
               ListTile(
-                leading: Icon(Icons.playlist_play_rounded, color: tokens.primary),
+                leading: Icon(
+                  Icons.playlist_play_rounded,
+                  color: tokens.primary,
+                ),
                 title: Text(
                   'Reproducir siguiente',
-                  style: VyroTypography.label.copyWith(color: tokens.textPrimary),
+                  style: VyroTypography.label.copyWith(
+                    color: tokens.textPrimary,
+                  ),
                 ),
                 onTap: () {
                   Navigator.of(ctx).pop();
@@ -358,10 +372,15 @@ class _MusicTabState extends State<MusicTab> {
                 },
               ),
               ListTile(
-                leading: Icon(Icons.queue_music_rounded, color: tokens.textPrimary),
+                leading: Icon(
+                  Icons.queue_music_rounded,
+                  color: tokens.textPrimary,
+                ),
                 title: Text(
                   'Añadir a la cola',
-                  style: VyroTypography.label.copyWith(color: tokens.textPrimary),
+                  style: VyroTypography.label.copyWith(
+                    color: tokens.textPrimary,
+                  ),
                 ),
                 onTap: () {
                   Navigator.of(ctx).pop();
@@ -369,10 +388,15 @@ class _MusicTabState extends State<MusicTab> {
                 },
               ),
               ListTile(
-                leading: Icon(Icons.playlist_add_rounded, color: tokens.primary),
+                leading: Icon(
+                  Icons.playlist_add_rounded,
+                  color: tokens.primary,
+                ),
                 title: Text(
                   'Guardar en playlist',
-                  style: VyroTypography.label.copyWith(color: tokens.textPrimary),
+                  style: VyroTypography.label.copyWith(
+                    color: tokens.textPrimary,
+                  ),
                 ),
                 onTap: () {
                   Navigator.of(ctx).pop();
@@ -384,8 +408,9 @@ class _MusicTabState extends State<MusicTab> {
                   leading: Icon(Icons.download_rounded, color: tokens.primary),
                   title: Text(
                     'Descargar permanentemente',
-                    style:
-                        VyroTypography.label.copyWith(color: tokens.textPrimary),
+                    style: VyroTypography.label.copyWith(
+                      color: tokens.textPrimary,
+                    ),
                   ),
                   subtitle: Text(
                     'Guardar archivo permanente en Biblioteca',
@@ -413,59 +438,122 @@ class _MusicTabState extends State<MusicTab> {
   Widget build(BuildContext context) {
     final tokens = VyroThemeTokens.of(context);
 
-    return BlocListener<DownloadBloc, DownloadState>(
-      listenWhen: (prev, curr) =>
-          prev.completedTasks.length != curr.completedTasks.length,
-      listener: (context, state) {
-        final completedAudio = state.completedTasks
-            .where((t) => t.mediaType == MediaType.audio)
-            .toList();
-        context.read<MusicPlayerCubit>().refreshLibrary(
-              completedAudioTasks: completedAudio,
-            );
-      },
-      child: BlocBuilder<MusicPlayerCubit, MusicPlayerState>(
-        buildWhen: (prev, curr) =>
-            prev.exploreTracks != curr.exploreTracks ||
-            prev.exploreCollections != curr.exploreCollections ||
-            prev.discoveryShelves != curr.discoveryShelves ||
-            prev.isLoadingDiscoveryFeed != curr.isLoadingDiscoveryFeed ||
-            prev.localPlaylists != curr.localPlaylists ||
-            prev.libraryTracks != curr.libraryTracks ||
-            prev.exploreQuery != curr.exploreQuery ||
-            prev.exploreFilter != curr.exploreFilter ||
-            prev.exploreContinuationToken != curr.exploreContinuationToken ||
-            prev.activeCategoryId != curr.activeCategoryId ||
-            prev.isSearchingOnline != curr.isSearchingOnline ||
-            prev.isLoadingMoreOnline != curr.isLoadingMoreOnline ||
-            prev.currentIndex != curr.currentIndex ||
-            prev.queue != curr.queue ||
-            prev.isPlaying != curr.isPlaying ||
-            prev.favoritePaths != curr.favoritePaths ||
-            prev.recentPaths != curr.recentPaths ||
-            prev.errorMessage != curr.errorMessage ||
-            prev.equalizerEnabled != curr.equalizerEnabled,
-        builder: (context, playerState) {
-          return LayoutBuilder(
-            builder: (context, constraints) {
-              _layoutWidth = constraints.hasBoundedWidth
-                  ? constraints.maxWidth
-                  : MediaQuery.sizeOf(context).width;
-              final view = switch (widget.section) {
-                VyroMusicSection.discover =>
-                  _buildDiscover(context, tokens, playerState),
-                VyroMusicSection.collection =>
-                  _buildCollection(context, tokens, playerState),
-              };
-              if (!_isDesktop) return view;
-              return ScrollConfiguration(
-                behavior: const _DesktopScrollBehavior(),
-                child: view,
-              );
-            },
+    return _tvScope(
+      context,
+      tokens,
+      BlocListener<DownloadBloc, DownloadState>(
+        listenWhen: (prev, curr) =>
+            prev.completedTasks.length != curr.completedTasks.length,
+        listener: (context, state) {
+          final completedAudio = state.completedTasks
+              .where((t) => t.mediaType == MediaType.audio)
+              .toList();
+          context.read<MusicPlayerCubit>().refreshLibrary(
+            completedAudioTasks: completedAudio,
           );
         },
+        child: BlocBuilder<MusicPlayerCubit, MusicPlayerState>(
+          buildWhen: (prev, curr) =>
+              prev.exploreTracks != curr.exploreTracks ||
+              prev.exploreCollections != curr.exploreCollections ||
+              prev.discoveryShelves != curr.discoveryShelves ||
+              prev.isLoadingDiscoveryFeed != curr.isLoadingDiscoveryFeed ||
+              prev.localPlaylists != curr.localPlaylists ||
+              prev.libraryTracks != curr.libraryTracks ||
+              prev.exploreQuery != curr.exploreQuery ||
+              prev.exploreFilter != curr.exploreFilter ||
+              prev.exploreContinuationToken != curr.exploreContinuationToken ||
+              prev.activeCategoryId != curr.activeCategoryId ||
+              prev.isSearchingOnline != curr.isSearchingOnline ||
+              prev.isLoadingMoreOnline != curr.isLoadingMoreOnline ||
+              prev.currentIndex != curr.currentIndex ||
+              prev.queue != curr.queue ||
+              prev.isPlaying != curr.isPlaying ||
+              prev.favoritePaths != curr.favoritePaths ||
+              prev.recentPaths != curr.recentPaths ||
+              prev.errorMessage != curr.errorMessage ||
+              prev.equalizerEnabled != curr.equalizerEnabled,
+          builder: (context, playerState) {
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                _layoutWidth = constraints.hasBoundedWidth
+                    ? constraints.maxWidth
+                    : MediaQuery.sizeOf(context).width;
+                final view = switch (widget.section) {
+                  VyroMusicSection.discover => _buildDiscover(
+                    context,
+                    tokens,
+                    playerState,
+                  ),
+                  VyroMusicSection.collection => _buildCollection(
+                    context,
+                    tokens,
+                    playerState,
+                  ),
+                };
+                if (!_isDesktop) return view;
+                return ScrollConfiguration(
+                  behavior: const _DesktopScrollBehavior(),
+                  child: view,
+                );
+              },
+            );
+          },
+        ),
       ),
+    );
+  }
+
+  /// TV only: ten-foot text (+15%), visible focus on icon buttons / inkwells.
+  Widget _tvScope(BuildContext context, VyroThemeTokens tokens, Widget child) {
+    if (!VyroDevice.isTv) return child;
+    final theme = Theme.of(context);
+    final media = MediaQuery.of(context);
+    return MediaQuery(
+      data: media.copyWith(
+        textScaler: TextScaler.linear(media.textScaler.scale(1.0) * 1.15),
+      ),
+      child: Theme(
+        data: theme.copyWith(
+          focusColor: tokens.primary.withValues(alpha: 0.22),
+          iconButtonTheme: IconButtonThemeData(
+            style: ButtonStyle(
+              shape: const WidgetStatePropertyAll(CircleBorder()),
+              side: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.focused)
+                    ? BorderSide(color: tokens.primary, width: 3)
+                    : null,
+              ),
+              backgroundColor: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.focused)
+                    ? tokens.primary.withValues(alpha: 0.16)
+                    : null,
+              ),
+            ),
+          ),
+        ),
+        child: child,
+      ),
+    );
+  }
+
+  /// TV only: gives a custom tappable D-pad focus + ring. Passthrough elsewhere.
+  Widget _tvFocusable({
+    required Widget child,
+    required VoidCallback onTap,
+    VoidCallback? onLongPress,
+    bool autofocus = false,
+    double radius = 14,
+    double scale = 1.03,
+  }) {
+    if (!VyroDevice.isTv) return child;
+    return VyroFocusable(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      autofocus: autofocus,
+      borderRadius: radius,
+      focusScale: scale,
+      child: child,
     );
   }
 
@@ -515,64 +603,64 @@ class _MusicTabState extends State<MusicTab> {
     IconData icon = Icons.search_rounded,
     EdgeInsetsGeometry padding = const EdgeInsets.fromLTRB(20, 4, 20, 12),
   }) {
-    return Padding(
-      padding: padding,
-      child: Container(
-        height: 56,
-        decoration: BoxDecoration(
-          color: tokens.surface,
-          borderRadius: BorderRadius.circular(28),
-        ),
-        child: Row(
-          children: [
-            const SizedBox(width: 18),
-            Icon(icon, size: 22, color: tokens.textSecondary),
-            const SizedBox(width: 10),
-            Expanded(
-              child: TextField(
-                controller: controller,
-                textInputAction: TextInputAction.search,
-                onTap: onTap,
-                onSubmitted: onSubmitted,
-                onChanged: onChanged,
-                cursorColor: tokens.primary,
-                style: VyroTypography.bodyMedium.copyWith(
-                  color: tokens.textPrimary,
+    Widget field = Container(
+      height: 56,
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Row(
+        children: [
+          const SizedBox(width: 18),
+          Icon(icon, size: 22, color: tokens.textSecondary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: TextField(
+              controller: controller,
+              textInputAction: TextInputAction.search,
+              onTap: onTap,
+              onSubmitted: onSubmitted,
+              onChanged: onChanged,
+              cursorColor: tokens.primary,
+              style: VyroTypography.bodyMedium.copyWith(
+                color: tokens.textPrimary,
+                fontSize: 15,
+              ),
+              decoration: InputDecoration(
+                hintText: hint,
+                hintStyle: VyroTypography.bodyMedium.copyWith(
+                  color: tokens.textSecondary.withValues(alpha: 0.8),
                   fontSize: 15,
                 ),
-                decoration: InputDecoration(
-                  hintText: hint,
-                  hintStyle: VyroTypography.bodyMedium.copyWith(
-                    color: tokens.textSecondary.withValues(alpha: 0.8),
-                    fontSize: 15,
-                  ),
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  filled: false,
-                  isCollapsed: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 16),
-                ),
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
+                isCollapsed: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 16),
               ),
             ),
-            if (showClear)
-              IconButton(
-                onPressed: onClear,
-                tooltip: 'Borrar',
-                constraints:
-                    const BoxConstraints.tightFor(width: 44, height: 44),
-                padding: EdgeInsets.zero,
-                icon: Icon(
-                  Icons.close_rounded,
-                  size: 20,
-                  color: tokens.textSecondary,
-                ),
+          ),
+          if (showClear)
+            IconButton(
+              onPressed: onClear,
+              tooltip: 'Borrar',
+              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+              padding: EdgeInsets.zero,
+              icon: Icon(
+                Icons.close_rounded,
+                size: 20,
+                color: tokens.textSecondary,
               ),
-            trailing ?? const SizedBox(width: 12),
-          ],
-        ),
+            ),
+          trailing ?? const SizedBox(width: 12),
+        ],
       ),
     );
+    if (VyroDevice.isTv) {
+      field = _TvFocusRing(tokens: tokens, radius: 28, child: field);
+    }
+    return Padding(padding: padding, child: field);
   }
 
   Widget _buildListenButton(VyroThemeTokens tokens) {
@@ -589,11 +677,7 @@ class _MusicTabState extends State<MusicTab> {
             child: SizedBox(
               width: 44,
               height: 44,
-              child: Icon(
-                Icons.mic_rounded,
-                size: 22,
-                color: tokens.onPrimary,
-              ),
+              child: Icon(Icons.mic_rounded, size: 22, color: tokens.onPrimary),
             ),
           ),
         ),
@@ -611,7 +695,8 @@ class _MusicTabState extends State<MusicTab> {
     MusicPlayerState state,
   ) {
     final cubit = context.read<MusicPlayerCubit>();
-    final hasSearchQuery = state.exploreQuery.isNotEmpty ||
+    final hasSearchQuery =
+        state.exploreQuery.isNotEmpty ||
         state.exploreTracks.isNotEmpty ||
         state.exploreCollections.isNotEmpty;
 
@@ -660,77 +745,102 @@ class _MusicTabState extends State<MusicTab> {
     }
 
     // Desktop: headline left, search pill + mic + equalizer on the same row.
+    // On narrow desktop/TV widths (e.g. 960x540 with a rail) the pill drops to
+    // its own row so it never gets squeezed to a few pixels.
+    final stackedHeader = _layoutWidth < 820;
+    final desktopTitle = Text(
+      'Descubrir',
+      maxLines: 1,
+      style: VyroTypography.headingLarge.copyWith(
+        fontSize: 40,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -1.6,
+        height: 1.05,
+        color: tokens.textPrimary,
+      ),
+    );
+    final desktopSearch = ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: stackedHeader ? 720 : 560),
+      child: _buildPill(
+        tokens: tokens,
+        controller: _onlineSearchController,
+        hint: 'Canciones, álbumes o artistas',
+        onTap: cubit.prewarmConnections,
+        onSubmitted: _submitOnlineSearch,
+        onChanged: _onOnlineSearchChanged,
+        showClear: _onlineSearchController.text.isNotEmpty,
+        onClear: clearSearch,
+        padding: EdgeInsets.zero,
+      ),
+    );
+    final desktopActions = <Widget>[
+      // Song recognition needs the microphone: not offered on TV.
+      if (!VyroDevice.isTv) ...[
+        Tooltip(
+          message: 'Reconocer canción',
+          child: Material(
+            color: tokens.primary,
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: widget.onListenMusic,
+              child: SizedBox(
+                width: 56,
+                height: 56,
+                child: Icon(
+                  Icons.mic_rounded,
+                  size: 24,
+                  color: tokens.onPrimary,
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 4),
+      ],
+      IconButton(
+        onPressed: () => _openEqualizer(context),
+        tooltip: 'Ecualizador',
+        constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+        icon: Icon(
+          Icons.equalizer_rounded,
+          color: state.equalizerEnabled
+              ? tokens.primary
+              : tokens.textSecondary.withValues(alpha: 0.7),
+          size: 22,
+        ),
+      ),
+    ];
     final desktopHeader = Padding(
       padding: const EdgeInsets.fromLTRB(_kDesktopPad, 32, _kDesktopPad, 18),
-      child: Row(
-        children: [
-          Text(
-            'Descubrir',
-            maxLines: 1,
-            style: VyroTypography.headingLarge.copyWith(
-              fontSize: 40,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -1.6,
-              height: 1.05,
-              color: tokens.textPrimary,
-            ),
-          ),
-          const SizedBox(width: 32),
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                child: _buildPill(
-                  tokens: tokens,
-                  controller: _onlineSearchController,
-                  hint: 'Canciones, álbumes o artistas',
-                  onTap: cubit.prewarmConnections,
-                  onSubmitted: _submitOnlineSearch,
-                  onChanged: _onOnlineSearchChanged,
-                  showClear: _onlineSearchController.text.isNotEmpty,
-                  onClear: clearSearch,
-                  padding: EdgeInsets.zero,
+      child: stackedHeader
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: desktopTitle),
+                    ...desktopActions,
+                  ],
                 ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Tooltip(
-            message: 'Reconocer canción',
-            child: Material(
-              color: tokens.primary,
-              shape: const CircleBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: widget.onListenMusic,
-                child: SizedBox(
-                  width: 56,
-                  height: 56,
-                  child: Icon(
-                    Icons.mic_rounded,
-                    size: 24,
-                    color: tokens.onPrimary,
+                const SizedBox(height: 14),
+                desktopSearch,
+              ],
+            )
+          : Row(
+              children: [
+                desktopTitle,
+                const SizedBox(width: 32),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: desktopSearch,
                   ),
                 ),
-              ),
+                const SizedBox(width: 12),
+                ...desktopActions,
+              ],
             ),
-          ),
-          const SizedBox(width: 4),
-          IconButton(
-            onPressed: () => _openEqualizer(context),
-            tooltip: 'Ecualizador',
-            constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-            icon: Icon(
-              Icons.equalizer_rounded,
-              color: state.equalizerEnabled
-                  ? tokens.primary
-                  : tokens.textSecondary.withValues(alpha: 0.7),
-              size: 22,
-            ),
-          ),
-        ],
-      ),
     );
 
     return Column(
@@ -762,7 +872,7 @@ class _MusicTabState extends State<MusicTab> {
         _buildErrorBanner(tokens, state, horizontal: hp),
         if (hasSearchQuery)
           SizedBox(
-            height: 40,
+            height: _chipRowHeight,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: EdgeInsets.symmetric(horizontal: hp),
@@ -798,8 +908,8 @@ class _MusicTabState extends State<MusicTab> {
           child: state.isSearchingOnline
               ? _PulseLoader(tokens: tokens, label: 'Buscando música')
               : (!hasSearchQuery)
-                  ? _buildDiscoveryFeedView(context, tokens, state)
-                  : _buildSearchResultsList(context, tokens, state),
+              ? _buildDiscoveryFeedView(context, tokens, state)
+              : _buildSearchResultsList(context, tokens, state),
         ),
       ],
     );
@@ -836,8 +946,7 @@ class _MusicTabState extends State<MusicTab> {
     final recents = state.recentTracks.take(12).toList();
     final heroTrack =
         state.currentTrack ?? (recents.isNotEmpty ? recents.first : null);
-    final discs =
-        recents.where((t) => t.path != heroTrack?.path).toList();
+    final discs = recents.where((t) => t.path != heroTrack?.path).toList();
 
     if (_isDesktop) {
       return _buildDiscoveryFeedDesktop(
@@ -942,58 +1051,63 @@ class _MusicTabState extends State<MusicTab> {
   ) {
     final cubit = context.read<MusicPlayerCubit>();
 
+    final feed = ListView(
+      padding: EdgeInsets.fromLTRB(0, 0, 0, _dockSpace(context)),
+      children: [
+        SizedBox(
+          height: _chipRowHeight,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: _kDesktopPad),
+            itemCount: YtMusicService.quickCategories.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (_, index) {
+              final category = YtMusicService.quickCategories[index];
+              return MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: _VyroChip(
+                  label: category.label,
+                  active: false,
+                  autofocus: VyroDevice.isTv && index == 0 && heroTrack == null,
+                  tokens: tokens,
+                  onTap: () {
+                    _searchDebounce?.cancel();
+                    _onlineSearchController.text = category.searchQuery;
+                    cubit.loadExploreCategory(category);
+                  },
+                ),
+              );
+            },
+          ),
+        ),
+        if (heroTrack != null) ...[
+          const SizedBox(height: 28),
+          _buildHeroDesktop(context, tokens, state, heroTrack, recents, discs),
+        ],
+        if (state.isLoadingDiscoveryFeed && state.discoveryShelves.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 36),
+            child: _PulseLoader(
+              tokens: tokens,
+              label: 'Preparando música para ti',
+            ),
+          )
+        else if (state.discoveryShelves.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: _buildFeedEmpty(context, tokens, cubit),
+          )
+        else
+          ..._buildShelvesDesktop(context, tokens, state),
+      ],
+    );
+    // No pull-to-refresh on TV: there is no touch (the empty state has a
+    // "Reintentar" action instead).
+    if (VyroDevice.isTv) return feed;
     return RefreshIndicator(
       color: tokens.primary,
       onRefresh: () => cubit.loadDiscoveryFeed(forceRefresh: true),
-      child: ListView(
-        padding: EdgeInsets.fromLTRB(0, 0, 0, _dockSpace(context)),
-        children: [
-          SizedBox(
-            height: 40,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: _kDesktopPad),
-              itemCount: YtMusicService.quickCategories.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (_, index) {
-                final category = YtMusicService.quickCategories[index];
-                return MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  child: _VyroChip(
-                    label: category.label,
-                    active: false,
-                    tokens: tokens,
-                    onTap: () {
-                      _searchDebounce?.cancel();
-                      _onlineSearchController.text = category.searchQuery;
-                      cubit.loadExploreCategory(category);
-                    },
-                  ),
-                );
-              },
-            ),
-          ),
-          if (heroTrack != null) ...[
-            const SizedBox(height: 28),
-            _buildHeroDesktop(context, tokens, state, heroTrack, recents, discs),
-          ],
-          if (state.isLoadingDiscoveryFeed && state.discoveryShelves.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 36),
-              child: _PulseLoader(
-                tokens: tokens,
-                label: 'Preparando música para ti',
-              ),
-            )
-          else if (state.discoveryShelves.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: _buildFeedEmpty(context, tokens, cubit),
-            )
-          else
-            ..._buildShelvesDesktop(context, tokens, state),
-        ],
-      ),
+      child: feed,
     );
   }
 
@@ -1032,128 +1146,135 @@ class _MusicTabState extends State<MusicTab> {
             : Color.lerp(tokens.surface, tint, 0.16)!;
 
         Widget info() => Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
               children: [
-                Row(
-                  children: [
-                    if (isCurrent) ...[
-                      VyroPulseGlyph(
-                        active: playing,
-                        size: 14,
-                        color: tokens.primary,
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                    Flexible(
-                      child: Text(
-                        caption,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: VyroTypography.bodySmall.copyWith(
-                          color: isCurrent
-                              ? tokens.primary
-                              : tokens.textSecondary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                if (isCurrent) ...[
+                  VyroPulseGlyph(
+                    active: playing,
+                    size: 14,
+                    color: tokens.primary,
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Flexible(
+                  child: Text(
+                    caption,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: VyroTypography.bodySmall.copyWith(
+                      color: isCurrent ? tokens.primary : tokens.textSecondary,
+                      fontWeight: FontWeight.w600,
                     ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  track.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: VyroTypography.headingMedium.copyWith(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.8,
-                    height: 1.12,
-                    color: tokens.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  track.displayArtist,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: VyroTypography.bodySmall.copyWith(
-                    fontSize: 14,
-                    color: tokens.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 22),
-                BlocSelector<MusicPlayerCubit, MusicPlayerState, double>(
-                  selector: (s) =>
-                      s.currentTrack?.path == track.path ? s.progress : 0.0,
-                  builder: (context, progress) => VyroWaveform(
-                    seed: track.path,
-                    progress: progress,
-                    height: 40,
-                    barWidth: 3,
-                    gap: 3,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    Semantics(
-                      button: true,
-                      label: action,
-                      child: MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        child: GestureDetector(
-                          onTap: onPlay,
-                          child: AnimatedContainer(
-                            duration: _dur(tokens, VyroMotion.base),
-                            curve: VyroMotion.snap,
-                            width: 56,
-                            height: 56,
-                            decoration: BoxDecoration(
-                              color: tokens.primary,
-                              borderRadius:
-                                  BorderRadius.circular(playing ? 18 : 28),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              track.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: VyroTypography.headingMedium.copyWith(
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.8,
+                height: 1.12,
+                color: tokens.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              track.displayArtist,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: VyroTypography.bodySmall.copyWith(
+                fontSize: 14,
+                color: tokens.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 22),
+            BlocSelector<MusicPlayerCubit, MusicPlayerState, double>(
+              selector: (s) =>
+                  s.currentTrack?.path == track.path ? s.progress : 0.0,
+              builder: (context, progress) => VyroWaveform(
+                seed: track.path,
+                progress: progress,
+                height: 40,
+                barWidth: 3,
+                gap: 3,
+              ),
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                _tvFocusable(
+                  autofocus: true,
+                  radius: playing ? 18 : 28,
+                  scale: 1.08,
+                  onTap: onPlay,
+                  child: Semantics(
+                    button: true,
+                    label: action,
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: GestureDetector(
+                        onTap: onPlay,
+                        child: AnimatedContainer(
+                          duration: _dur(tokens, VyroMotion.base),
+                          curve: VyroMotion.snap,
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            color: tokens.primary,
+                            borderRadius: BorderRadius.circular(
+                              playing ? 18 : 28,
                             ),
-                            child: Icon(
-                              playing
-                                  ? Icons.pause_rounded
-                                  : Icons.play_arrow_rounded,
-                              size: 30,
-                              color: tokens.onPrimary,
-                            ),
+                          ),
+                          child: Icon(
+                            playing
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                            size: 30,
+                            color: tokens.onPrimary,
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Text(
-                        action,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: VyroTypography.label.copyWith(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: tokens.textPrimary,
-                        ),
-                      ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(
+                    action,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: VyroTypography.label.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: tokens.textPrimary,
                     ),
-                    IconButton(
-                      onPressed: () =>
-                          _showTrackContextMenu(context, tokens, track),
-                      tooltip: 'Más opciones',
-                      constraints:
-                          const BoxConstraints.tightFor(width: 44, height: 44),
-                      icon: Icon(
-                        Icons.more_horiz_rounded,
-                        color: tokens.textSecondary,
-                      ),
-                    ),
-                  ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: () =>
+                      _showTrackContextMenu(context, tokens, track),
+                  tooltip: 'Más opciones',
+                  constraints: const BoxConstraints.tightFor(
+                    width: 44,
+                    height: 44,
+                  ),
+                  icon: Icon(
+                    Icons.more_horiz_rounded,
+                    color: tokens.textSecondary,
+                  ),
                 ),
               ],
-            );
+            ),
+          ],
+        );
 
         final left = AnimatedContainer(
           duration: _dur(tokens, VyroMotion.slow),
@@ -1168,18 +1289,25 @@ class _MusicTabState extends State<MusicTab> {
               final inner = c.maxWidth;
               final sideBySide = inner >= 560;
               final artSize = sideBySide || inner >= 280 ? 280.0 : inner;
-              final art = MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  onTap: onPlay,
-                  onSecondaryTapDown: (_) =>
-                      _showTrackContextMenu(context, tokens, track),
-                  child: VyroArt(
-                    artworkPath: track.artworkPath,
-                    thumbnailUrl: track.thumbnailUrl,
-                    size: artSize,
-                    radius: 24,
-                    fallbackIcon: Icons.music_note_rounded,
+              final art = _tvFocusable(
+                radius: 24,
+                scale: 1.03,
+                onTap: onPlay,
+                onLongPress: () =>
+                    _showTrackContextMenu(context, tokens, track),
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: GestureDetector(
+                    onTap: onPlay,
+                    onSecondaryTapDown: (_) =>
+                        _showTrackContextMenu(context, tokens, track),
+                    child: VyroArt(
+                      artworkPath: track.artworkPath,
+                      thumbnailUrl: track.thumbnailUrl,
+                      size: artSize,
+                      radius: 24,
+                      fallbackIcon: Icons.music_note_rounded,
+                    ),
                   ),
                 ),
               );
@@ -1326,17 +1454,13 @@ class _MusicTabState extends State<MusicTab> {
       if (shelf.isEmpty) continue;
       final isHeroShelf = out.isEmpty;
       out.add(
-        _sectionTitle(
-          tokens,
-          shelf.title,
-          top: 36,
-          horizontal: _kDesktopPad,
-        ),
+        _sectionTitle(tokens, shelf.title, top: 36, horizontal: _kDesktopPad),
       );
 
       if (shelf.collections.isNotEmpty) {
-        final allArtists = shelf.collections
-            .every((c) => c.type == YtMusicCollectionType.artist);
+        final allArtists = shelf.collections.every(
+          (c) => c.type == YtMusicCollectionType.artist,
+        );
         final double size = isHeroShelf ? 200 : (allArtists ? 160 : 184);
         out.add(
           _DesktopCarousel(
@@ -1359,8 +1483,9 @@ class _MusicTabState extends State<MusicTab> {
                 circle: isArtist,
                 hoverPlay: true,
                 hoverIcon: Icons.arrow_forward_rounded,
-                fallbackIcon:
-                    isArtist ? Icons.person_rounded : Icons.album_rounded,
+                fallbackIcon: isArtist
+                    ? Icons.person_rounded
+                    : Icons.album_rounded,
                 onTap: () =>
                     VyroCollectionDetailScreen.openCollection(context, col),
               );
@@ -1404,9 +1529,10 @@ class _MusicTabState extends State<MusicTab> {
                                 state.currentTrack?.path == tracks[i].path,
                             isPlaying:
                                 state.currentTrack?.path == tracks[i].path &&
-                                    state.isPlaying,
-                            isFavorite:
-                                state.favoritePaths.contains(tracks[i].path),
+                                state.isPlaying,
+                            isFavorite: state.favoritePaths.contains(
+                              tracks[i].path,
+                            ),
                             tokens: tokens,
                             onTap: () =>
                                 cubit.playTrack(tracks[i], queue: tracks),
@@ -1475,6 +1601,7 @@ class _MusicTabState extends State<MusicTab> {
                   icon: Icons.refresh_rounded,
                   label: 'Reintentar',
                   filled: true,
+                  autofocus: VyroDevice.isTv,
                   onTap: () => cubit.loadDiscoveryFeed(forceRefresh: true),
                 ),
                 if (widget.onGoToLibrary != null)
@@ -1484,12 +1611,13 @@ class _MusicTabState extends State<MusicTab> {
                     label: 'Abrir offline',
                     onTap: widget.onGoToLibrary!,
                   ),
-                _TonalAction(
-                  tokens: tokens,
-                  icon: Icons.mic_rounded,
-                  label: 'Reconocer canción',
-                  onTap: widget.onListenMusic,
-                ),
+                if (!VyroDevice.isTv)
+                  _TonalAction(
+                    tokens: tokens,
+                    icon: Icons.mic_rounded,
+                    label: 'Reconocer canción',
+                    onTap: widget.onListenMusic,
+                  ),
               ],
             ),
           ],
@@ -1643,8 +1771,9 @@ class _MusicTabState extends State<MusicTab> {
                           height: 56,
                           decoration: BoxDecoration(
                             color: tokens.primary,
-                            borderRadius:
-                                BorderRadius.circular(playing ? 18 : 28),
+                            borderRadius: BorderRadius.circular(
+                              playing ? 18 : 28,
+                            ),
                           ),
                           child: Icon(
                             playing
@@ -1671,8 +1800,10 @@ class _MusicTabState extends State<MusicTab> {
                       onPressed: () =>
                           _showTrackContextMenu(context, tokens, track),
                       tooltip: 'Más opciones',
-                      constraints:
-                          const BoxConstraints.tightFor(width: 44, height: 44),
+                      constraints: const BoxConstraints.tightFor(
+                        width: 44,
+                        height: 44,
+                      ),
                       icon: Icon(
                         Icons.more_horiz_rounded,
                         color: tokens.textSecondary,
@@ -1706,8 +1837,9 @@ class _MusicTabState extends State<MusicTab> {
       out.add(_sectionTitle(tokens, shelf.title, top: isHeroShelf ? 32 : 28));
 
       if (shelf.collections.isNotEmpty) {
-        final allArtists = shelf.collections
-            .every((c) => c.type == YtMusicCollectionType.artist);
+        final allArtists = shelf.collections.every(
+          (c) => c.type == YtMusicCollectionType.artist,
+        );
         final double size = isHeroShelf ? 168 : (allArtists ? 112 : 140);
         out.add(
           SizedBox(
@@ -1728,8 +1860,9 @@ class _MusicTabState extends State<MusicTab> {
                   size: size,
                   radius: isHeroShelf ? 22 : 20,
                   circle: isArtist,
-                  fallbackIcon:
-                      isArtist ? Icons.person_rounded : Icons.album_rounded,
+                  fallbackIcon: isArtist
+                      ? Icons.person_rounded
+                      : Icons.album_rounded,
                   onTap: () =>
                       VyroCollectionDetailScreen.openCollection(context, col),
                 );
@@ -1852,7 +1985,8 @@ class _MusicTabState extends State<MusicTab> {
                       track: tracks[i],
                       compact: true,
                       isActive: state.currentTrack?.path == tracks[i].path,
-                      isPlaying: state.currentTrack?.path == tracks[i].path &&
+                      isPlaying:
+                          state.currentTrack?.path == tracks[i].path &&
                           state.isPlaying,
                       isFavorite: state.favoritePaths.contains(tracks[i].path),
                       tokens: tokens,
@@ -1937,13 +2071,11 @@ class _MusicTabState extends State<MusicTab> {
           }
 
           Widget buildColRow(int idx) => _CollectionRowTile(
-                item: cols[idx],
-                tokens: tokens,
-                onTap: () => VyroCollectionDetailScreen.openCollection(
-                  context,
-                  cols[idx],
-                ),
-              );
+            item: cols[idx],
+            tokens: tokens,
+            onTap: () =>
+                VyroCollectionDetailScreen.openCollection(context, cols[idx]),
+          );
 
           const gridDelegate = SliverGridDelegateWithMaxCrossAxisExtent(
             maxCrossAxisExtent: 340,
@@ -1984,23 +2116,16 @@ class _MusicTabState extends State<MusicTab> {
                   canDownload: (t) => t.shareableUrl != null,
                 )
               else if (tracks.isNotEmpty)
+                // Narrow only: the wide case is handled by the branch above.
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                  sliver: isWide
-                      ? SliverGrid(
-                          delegate: SliverChildBuilderDelegate(
-                            (_, idx) => buildTrackRow(idx),
-                            childCount: tracks.length,
-                          ),
-                          gridDelegate: gridDelegate,
-                        )
-                      : SliverFixedExtentList(
-                          itemExtent: _kRowExtent,
-                          delegate: SliverChildBuilderDelegate(
-                            (_, idx) => buildTrackRow(idx),
-                            childCount: tracks.length,
-                          ),
-                        ),
+                  sliver: SliverFixedExtentList(
+                    itemExtent: _kRowExtent,
+                    delegate: SliverChildBuilderDelegate(
+                      (_, idx) => buildTrackRow(idx),
+                      childCount: tracks.length,
+                    ),
+                  ),
                 ),
               if (hasMoreSlot)
                 SliverToBoxAdapter(
@@ -2030,9 +2155,7 @@ class _MusicTabState extends State<MusicTab> {
                           ),
                         ),
                 ),
-              SliverToBoxAdapter(
-                child: SizedBox(height: _dockSpace(context)),
-              ),
+              SliverToBoxAdapter(child: SizedBox(height: _dockSpace(context))),
             ],
           );
         },
@@ -2051,6 +2174,7 @@ class _MusicTabState extends State<MusicTab> {
     required double width,
     required void Function(VyroAudioTrack track) onPlay,
     required bool Function(VyroAudioTrack track) canDownload,
+    bool autofocusFirst = false,
   }) {
     final cubit = context.read<MusicPlayerCubit>();
     final table = width >= _kTableBreakpoint;
@@ -2062,10 +2186,12 @@ class _MusicTabState extends State<MusicTab> {
       final isFav = state.favoritePaths.contains(track.path);
       void download() => _downloadTrackPermanently(context, track);
       void menu() => _showTrackContextMenu(context, tokens, track);
+      final focusFirst = autofocusFirst && VyroDevice.isTv && i == 0;
       return RepaintBoundary(
         child: table
             ? _TrackTableRow(
                 key: ValueKey('$keyPrefix${track.path}'),
+                autofocus: focusFirst,
                 track: track,
                 isActive: isActive,
                 isPlaying: isPlaying,
@@ -2078,6 +2204,7 @@ class _MusicTabState extends State<MusicTab> {
               )
             : _VyroTrackRow(
                 key: ValueKey('$keyPrefix${track.path}'),
+                autofocus: focusFirst,
                 track: track,
                 artSize: 56,
                 isActive: isActive,
@@ -2184,12 +2311,12 @@ class _MusicTabState extends State<MusicTab> {
     final filtered = q.isEmpty
         ? allFavs
         : allFavs
-            .where(
-              (t) =>
-                  t.title.toLowerCase().contains(q) ||
-                  t.displayArtist.toLowerCase().contains(q),
-            )
-            .toList();
+              .where(
+                (t) =>
+                    t.title.toLowerCase().contains(q) ||
+                    t.displayArtist.toLowerCase().contains(q),
+              )
+              .toList();
 
     final desktop = _isDesktop;
     void clearFavSearch() {
@@ -2245,25 +2372,26 @@ class _MusicTabState extends State<MusicTab> {
                       : 'Prueba con otra palabra.',
                 )
               : desktop
-                  ? CustomScrollView(
-                      slivers: [
-                        ..._desktopTrackSlivers(
-                          context: context,
-                          tokens: tokens,
-                          state: state,
-                          tracks: filtered,
-                          keyPrefix: 'fav_',
-                          width: _layoutWidth,
-                          onPlay: (t) => cubit.playTrack(t, queue: filtered),
-                          canDownload: (t) =>
-                              t.isStreamTrack && t.shareableUrl != null,
-                        ),
-                        SliverToBoxAdapter(
-                          child: SizedBox(height: _dockSpace(context)),
-                        ),
-                      ],
-                    )
-                  : ListView.builder(
+              ? CustomScrollView(
+                  slivers: [
+                    ..._desktopTrackSlivers(
+                      context: context,
+                      tokens: tokens,
+                      state: state,
+                      tracks: filtered,
+                      keyPrefix: 'fav_',
+                      autofocusFirst: true,
+                      width: _layoutWidth,
+                      onPlay: (t) => cubit.playTrack(t, queue: filtered),
+                      canDownload: (t) =>
+                          t.isStreamTrack && t.shareableUrl != null,
+                    ),
+                    SliverToBoxAdapter(
+                      child: SizedBox(height: _dockSpace(context)),
+                    ),
+                  ],
+                )
+              : ListView.builder(
                   padding: EdgeInsets.fromLTRB(12, 0, 12, _dockSpace(context)),
                   itemExtent: _kRowExtent,
                   itemCount: filtered.length,
@@ -2283,8 +2411,8 @@ class _MusicTabState extends State<MusicTab> {
                             cubit.toggleFavorite(track.path),
                         onDownloadTap:
                             track.isStreamTrack && track.shareableUrl != null
-                                ? () => _downloadTrackPermanently(context, track)
-                                : null,
+                            ? () => _downloadTrackPermanently(context, track)
+                            : null,
                         onLongPress: () =>
                             _showTrackContextMenu(context, tokens, track),
                       ),
@@ -2322,6 +2450,7 @@ class _MusicTabState extends State<MusicTab> {
             state: state,
             tracks: recents,
             keyPrefix: 'rec_',
+            autofocusFirst: true,
             width: _layoutWidth,
             onPlay: (t) => cubit.playTrack(t, queue: recents),
             canDownload: (t) => t.isStreamTrack && t.shareableUrl != null,
@@ -2365,7 +2494,8 @@ class _MusicTabState extends State<MusicTab> {
     Offset position,
   ) async {
     final cubit = context.read<MusicPlayerCubit>();
-    final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final overlay =
+        Overlay.of(context).context.findRenderObject()! as RenderBox;
     final value = await showMenu<String>(
       context: context,
       position: RelativeRect.fromRect(
@@ -2379,8 +2509,9 @@ class _MusicTabState extends State<MusicTab> {
           value: 'rename',
           child: Text(
             'Renombrar',
-            style:
-                VyroTypography.bodyMedium.copyWith(color: tokens.textPrimary),
+            style: VyroTypography.bodyMedium.copyWith(
+              color: tokens.textPrimary,
+            ),
           ),
         ),
         PopupMenuItem(
@@ -2436,6 +2567,7 @@ class _MusicTabState extends State<MusicTab> {
                 tokens: tokens,
                 size: cell,
                 hasPlaylists: playlists.isNotEmpty,
+                autofocus: VyroDevice.isTv,
                 onTap: () => _promptCreatePlaylist(context, tokens),
               );
             }
@@ -2498,10 +2630,7 @@ class _MusicTabState extends State<MusicTab> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Nueva playlist',
-                        style: _rowTitle(tokens.primary),
-                      ),
+                      Text('Nueva playlist', style: _rowTitle(tokens.primary)),
                       const SizedBox(height: 2),
                       Text(
                         playlists.isEmpty
@@ -2523,10 +2652,8 @@ class _MusicTabState extends State<MusicTab> {
         final count = pl.tracks.length;
         return _RowShell(
           tokens: tokens,
-          onTap: () => VyroCollectionDetailScreen.openLocalPlaylist(
-            context,
-            pl.id,
-          ),
+          onTap: () =>
+              VyroCollectionDetailScreen.openLocalPlaylist(context, pl.id),
           child: Row(
             children: [
               VyroArt(
@@ -2558,12 +2685,12 @@ class _MusicTabState extends State<MusicTab> {
               if (pl.tracks.isNotEmpty)
                 IconButton(
                   tooltip: 'Reproducir playlist',
-                  constraints:
-                      const BoxConstraints.tightFor(width: 44, height: 44),
-                  onPressed: () => cubit.playTrack(
-                    pl.tracks.first,
-                    queue: pl.tracks,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 44,
+                    height: 44,
                   ),
+                  onPressed: () =>
+                      cubit.playTrack(pl.tracks.first, queue: pl.tracks),
                   icon: Icon(
                     Icons.play_circle_rounded,
                     color: tokens.primary,
@@ -2593,16 +2720,18 @@ class _MusicTabState extends State<MusicTab> {
                     value: 'rename',
                     child: Text(
                       'Renombrar',
-                      style: VyroTypography.bodyMedium
-                          .copyWith(color: tokens.textPrimary),
+                      style: VyroTypography.bodyMedium.copyWith(
+                        color: tokens.textPrimary,
+                      ),
                     ),
                   ),
                   PopupMenuItem(
                     value: 'delete',
                     child: Text(
                       'Eliminar playlist',
-                      style: VyroTypography.bodyMedium
-                          .copyWith(color: tokens.error),
+                      style: VyroTypography.bodyMedium.copyWith(
+                        color: tokens.error,
+                      ),
                     ),
                   ),
                 ],
@@ -2619,41 +2748,112 @@ class _MusicTabState extends State<MusicTab> {
 // Shared pieces
 // -----------------------------------------------------------------------------
 
-TextStyle _rowTitle(Color color) => VyroTypography.label.copyWith(
-      fontSize: 15,
-      fontWeight: FontWeight.w600,
-      color: color,
-      height: 1.25,
+/// TV only: D-pad focus + ring around a custom tappable. Passthrough elsewhere.
+Widget _tvWrap({
+  required Widget child,
+  required VoidCallback onTap,
+  bool autofocus = false,
+  double radius = 14,
+}) {
+  if (!VyroDevice.isTv) return child;
+  return VyroFocusable(
+    onTap: onTap,
+    autofocus: autofocus,
+    borderRadius: radius,
+    focusScale: 1.03,
+    child: child,
+  );
+}
+
+/// Mint ring around a text field while it (or a descendant) has focus.
+class _TvFocusRing extends StatefulWidget {
+  final VyroThemeTokens tokens;
+  final double radius;
+  final Widget child;
+
+  const _TvFocusRing({
+    required this.tokens,
+    required this.radius,
+    required this.child,
+  });
+
+  @override
+  State<_TvFocusRing> createState() => _TvFocusRingState();
+}
+
+class _TvFocusRingState extends State<_TvFocusRing> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (v) => setState(() => _focused = v),
+      child: Container(
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(widget.radius),
+          border: Border.all(
+            color: _focused ? widget.tokens.primary : Colors.transparent,
+            width: 3,
+          ),
+        ),
+        child: widget.child,
+      ),
     );
+  }
+}
+
+TextStyle _rowTitle(Color color) => VyroTypography.label.copyWith(
+  fontSize: 15,
+  fontWeight: FontWeight.w600,
+  color: color,
+  height: 1.25,
+);
 
 TextStyle _rowMeta(VyroThemeTokens tokens) => VyroTypography.bodySmall.copyWith(
-      fontSize: 12,
-      color: tokens.textSecondary,
-      height: 1.3,
-    );
+  fontSize: 12,
+  color: tokens.textSecondary,
+  height: 1.3,
+);
 
 /// Borderless row with a tonal press state.
 class _RowShell extends StatelessWidget {
   final VyroThemeTokens tokens;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
+  final bool autofocus;
   final Widget child;
 
   const _RowShell({
     required this.tokens,
     required this.onTap,
     this.onLongPress,
+    this.autofocus = false,
     required this.child,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (VyroDevice.isTv) {
+      return VyroFocusable(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        autofocus: autofocus,
+        borderRadius: 18,
+        focusScale: 1.02,
+        ringWidth: 2,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: child,
+        ),
+      );
+    }
     return InkWell(
       onTap: onTap,
       onLongPress: onLongPress,
       borderRadius: BorderRadius.circular(18),
-      onSecondaryTapDown:
-          onLongPress == null ? null : (_) => onLongPress!(),
+      onSecondaryTapDown: onLongPress == null ? null : (_) => onLongPress!(),
       highlightColor: tokens.surface,
       splashColor: tokens.primary.withValues(alpha: 0.08),
       hoverColor: tokens.surface,
@@ -2689,9 +2889,7 @@ class _PulseLoader extends StatelessWidget {
         const SizedBox(height: 14),
         Text(
           label,
-          style: VyroTypography.bodySmall.copyWith(
-            color: tokens.textSecondary,
-          ),
+          style: VyroTypography.bodySmall.copyWith(color: tokens.textSecondary),
         ),
       ],
     );
@@ -2759,6 +2957,7 @@ class _TonalAction extends StatelessWidget {
   final IconData icon;
   final String label;
   final bool filled;
+  final bool autofocus;
   final VoidCallback onTap;
 
   const _TonalAction({
@@ -2767,6 +2966,7 @@ class _TonalAction extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.filled = false,
+    this.autofocus = false,
   });
 
   @override
@@ -2779,8 +2979,9 @@ class _TonalAction extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
+        autofocus: autofocus,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
+          constraints: BoxConstraints(minHeight: VyroDevice.isTv ? 56 : 44),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
@@ -2808,6 +3009,7 @@ class _TonalAction extends StatelessWidget {
 class _VyroChip extends StatelessWidget {
   final String label;
   final bool active;
+  final bool autofocus;
   final VyroThemeTokens tokens;
   final VoidCallback onTap;
 
@@ -2816,12 +3018,14 @@ class _VyroChip extends StatelessWidget {
     required this.active,
     required this.tokens,
     required this.onTap,
+    this.autofocus = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final dur = tokens.reduceAnimations ? Duration.zero : VyroMotion.base;
-    return Semantics(
+    final tv = VyroDevice.isTv;
+    final chip = Semantics(
       button: true,
       selected: active,
       label: label,
@@ -2832,7 +3036,7 @@ class _VyroChip extends StatelessWidget {
           child: AnimatedContainer(
             duration: dur,
             curve: VyroMotion.snap,
-            height: 36,
+            height: tv ? 44 : 36,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             alignment: Alignment.center,
             decoration: BoxDecoration(
@@ -2851,6 +3055,16 @@ class _VyroChip extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+    if (!tv) return chip;
+    return Center(
+      child: VyroFocusable(
+        onTap: onTap,
+        autofocus: autofocus,
+        borderRadius: 22,
+        focusScale: 1.05,
+        child: chip,
       ),
     );
   }
@@ -2914,14 +3128,28 @@ class _CoverCardState extends State<_CoverCard> {
     final hasSub = widget.subtitle != null && widget.subtitle!.isNotEmpty;
     final show = widget.hoverPlay && (_hover || _focus);
     final dur = tokens.reduceAnimations ? Duration.zero : VyroMotion.fast;
+    final tvRing = VyroDevice.isTv && _focus;
 
-    final art = VyroArt(
-      artworkPath: widget.artworkPath,
-      thumbnailUrl: widget.thumbnailUrl,
-      size: size,
-      radius: widget.radius,
-      circle: circle,
-      fallbackIcon: widget.fallbackIcon,
+    final Widget art = Container(
+      width: size,
+      height: size,
+      foregroundDecoration: tvRing
+          ? BoxDecoration(
+              shape: circle ? BoxShape.circle : BoxShape.rectangle,
+              borderRadius: circle
+                  ? null
+                  : BorderRadius.circular(widget.radius),
+              border: Border.all(color: tokens.primary, width: 3),
+            )
+          : null,
+      child: VyroArt(
+        artworkPath: widget.artworkPath,
+        thumbnailUrl: widget.thumbnailUrl,
+        size: size,
+        radius: widget.radius,
+        circle: circle,
+        fallbackIcon: widget.fallbackIcon,
+      ),
     );
 
     final cover = widget.hoverPlay
@@ -2983,10 +3211,12 @@ class _CoverCardState extends State<_CoverCard> {
             ? null
             : (_) => widget.onLongPress!(),
         onHover: widget.hoverPlay ? (h) => setState(() => _hover = h) : null,
-        onFocusChange:
-            widget.hoverPlay ? (f) => setState(() => _focus = f) : null,
-        borderRadius:
-            BorderRadius.circular(circle ? size / 2 : widget.radius + 4),
+        onFocusChange: widget.hoverPlay || VyroDevice.isTv
+            ? (f) => setState(() => _focus = f)
+            : null,
+        borderRadius: BorderRadius.circular(
+          circle ? size / 2 : widget.radius + 4,
+        ),
         highlightColor: tokens.surface,
         splashColor: tokens.primary.withValues(alpha: 0.08),
         hoverColor: widget.hoverPlay ? Colors.transparent : null,
@@ -3070,8 +3300,10 @@ class _DesktopCarouselState extends State<_DesktopCarousel> {
     if (!_ready) return;
     final pos = _controller.position;
     final step = (widget.itemWidth + widget.gap) * 3 * direction;
-    final target =
-        (pos.pixels + step).clamp(pos.minScrollExtent, pos.maxScrollExtent);
+    final target = (pos.pixels + step).clamp(
+      pos.minScrollExtent,
+      pos.maxScrollExtent,
+    );
     if (widget.tokens.reduceAnimations) {
       _controller.jumpTo(target);
     } else {
@@ -3093,8 +3325,7 @@ class _DesktopCarouselState extends State<_DesktopCarousel> {
           ignoring: !visible,
           child: AnimatedOpacity(
             opacity: visible ? 1 : 0,
-            duration:
-                tokens.reduceAnimations ? Duration.zero : VyroMotion.fast,
+            duration: tokens.reduceAnimations ? Duration.zero : VyroMotion.fast,
             child: Tooltip(
               message: forward ? 'Siguiente' : 'Anterior',
               child: Material(
@@ -3145,8 +3376,11 @@ class _DesktopCarouselState extends State<_DesktopCarousel> {
                 itemBuilder: widget.itemBuilder,
               ),
             ),
-            Positioned(left: 8, top: widget.arrowTop, child: _arrow(false)),
-            Positioned(right: 8, top: widget.arrowTop, child: _arrow(true)),
+            // TV scrolls with the D-pad (focus follows); arrows are mouse UI.
+            if (!VyroDevice.isTv) ...[
+              Positioned(left: 8, top: widget.arrowTop, child: _arrow(false)),
+              Positioned(right: 8, top: widget.arrowTop, child: _arrow(true)),
+            ],
           ],
         ),
       ),
@@ -3183,53 +3417,66 @@ class _NewPlaylistTile extends StatelessWidget {
   final double size;
   final bool hasPlaylists;
   final VoidCallback onTap;
+  final bool autofocus;
 
   const _NewPlaylistTile({
     required this.tokens,
     required this.size,
     required this.hasPlaylists,
     required this.onTap,
+    this.autofocus = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final dur = tokens.reduceAnimations ? Duration.zero : VyroMotion.base;
     return _Hoverable(
-      builder: (context, hovered) => Semantics(
-        button: true,
-        label: 'Nueva playlist',
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AnimatedContainer(
-                duration: dur,
-                curve: VyroMotion.snap,
-                width: size,
-                height: size,
-                decoration: BoxDecoration(
-                  color: tokens.primary.withValues(alpha: hovered ? 0.22 : 0.12),
-                  borderRadius: BorderRadius.circular(hovered ? 28 : 22),
+      builder: (context, hovered) => _tvWrap(
+        onTap: onTap,
+        autofocus: autofocus,
+        radius: 24,
+        child: Semantics(
+          button: true,
+          label: 'Nueva playlist',
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AnimatedContainer(
+                  duration: dur,
+                  curve: VyroMotion.snap,
+                  width: size,
+                  height: size,
+                  decoration: BoxDecoration(
+                    color: tokens.primary.withValues(
+                      alpha: hovered ? 0.22 : 0.12,
+                    ),
+                    borderRadius: BorderRadius.circular(hovered ? 28 : 22),
+                  ),
+                  child: Icon(
+                    Icons.add_rounded,
+                    size: 44,
+                    color: tokens.primary,
+                  ),
                 ),
-                child: Icon(Icons.add_rounded, size: 44, color: tokens.primary),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Nueva playlist',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: _rowTitle(tokens.primary),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                hasPlaylists ? 'Crea otra lista' : 'Empieza tu primera lista',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: _rowMeta(tokens),
-              ),
-            ],
+                const SizedBox(height: 10),
+                Text(
+                  'Nueva playlist',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _rowTitle(tokens.primary),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  hasPlaylists ? 'Crea otra lista' : 'Empieza tu primera lista',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _rowMeta(tokens),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -3260,117 +3507,126 @@ class _PlaylistCard extends StatelessWidget {
     final dur = tokens.reduceAnimations ? Duration.zero : VyroMotion.fast;
     final count = playlist.tracks.length;
     return _Hoverable(
-      builder: (context, hovered) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onOpen,
-        onSecondaryTapDown: (d) => onMenu(d.globalPosition),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: size,
-              height: size,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Positioned.fill(
-                    child: AnimatedScale(
-                      scale: hovered ? 1.03 : 1,
-                      duration: dur,
-                      curve: VyroMotion.settle,
-                      child: VyroArt(
-                        artworkPath: playlist.coverFilePath,
-                        thumbnailUrl: playlist.coverUrl,
-                        size: size,
-                        radius: 22,
-                        fallbackIcon: Icons.queue_music_rounded,
+      builder: (context, hoveredByMouse) {
+        // TV has no hover: keep the play / options buttons visible.
+        final hovered = hoveredByMouse || VyroDevice.isTv;
+        return _tvWrap(
+          onTap: onOpen,
+          radius: 24,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onOpen,
+            onSecondaryTapDown: (d) => onMenu(d.globalPosition),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: size,
+                  height: size,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned.fill(
+                        child: AnimatedScale(
+                          scale: hovered ? 1.03 : 1,
+                          duration: dur,
+                          curve: VyroMotion.settle,
+                          child: VyroArt(
+                            artworkPath: playlist.coverFilePath,
+                            thumbnailUrl: playlist.coverUrl,
+                            size: size,
+                            radius: 22,
+                            fallbackIcon: Icons.queue_music_rounded,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: AnimatedOpacity(
-                      opacity: hovered ? 1 : 0,
-                      duration: dur,
-                      child: Builder(
-                        builder: (ctx) => Material(
-                          color: Colors.black.withValues(alpha: 0.5),
-                          shape: const CircleBorder(),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: () {
-                              final box = ctx.findRenderObject()! as RenderBox;
-                              onMenu(
-                                box.localToGlobal(
-                                  Offset(0, box.size.height),
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: AnimatedOpacity(
+                          opacity: hovered ? 1 : 0,
+                          duration: dur,
+                          child: Builder(
+                            builder: (ctx) => Material(
+                              color: Colors.black.withValues(alpha: 0.5),
+                              shape: const CircleBorder(),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: () {
+                                  final box =
+                                      ctx.findRenderObject()! as RenderBox;
+                                  onMenu(
+                                    box.localToGlobal(
+                                      Offset(0, box.size.height),
+                                    ),
+                                  );
+                                },
+                                child: Tooltip(
+                                  message: 'Más opciones',
+                                  child: SizedBox(
+                                    width: 36,
+                                    height: 36,
+                                    child: Icon(
+                                      Icons.more_horiz_rounded,
+                                      size: 20,
+                                      color: tokens.textPrimary,
+                                    ),
+                                  ),
                                 ),
-                              );
-                            },
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (onPlay != null)
+                        Positioned(
+                          right: 10,
+                          bottom: 10,
+                          child: AnimatedOpacity(
+                            opacity: hovered ? 1 : 0,
+                            duration: dur,
                             child: Tooltip(
-                              message: 'Más opciones',
-                              child: SizedBox(
-                                width: 36,
-                                height: 36,
-                                child: Icon(
-                                  Icons.more_horiz_rounded,
-                                  size: 20,
-                                  color: tokens.textPrimary,
+                              message: 'Reproducir playlist',
+                              child: Material(
+                                color: tokens.primary,
+                                shape: const CircleBorder(),
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  onTap: onPlay,
+                                  child: SizedBox(
+                                    width: 44,
+                                    height: 44,
+                                    child: Icon(
+                                      Icons.play_arrow_rounded,
+                                      size: 26,
+                                      color: tokens.onPrimary,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
+                    ],
                   ),
-                  if (onPlay != null)
-                    Positioned(
-                      right: 10,
-                      bottom: 10,
-                      child: AnimatedOpacity(
-                        opacity: hovered ? 1 : 0,
-                        duration: dur,
-                        child: Tooltip(
-                          message: 'Reproducir playlist',
-                          child: Material(
-                            color: tokens.primary,
-                            shape: const CircleBorder(),
-                            clipBehavior: Clip.antiAlias,
-                            child: InkWell(
-                              onTap: onPlay,
-                              child: SizedBox(
-                                width: 44,
-                                height: 44,
-                                child: Icon(
-                                  Icons.play_arrow_rounded,
-                                  size: 26,
-                                  color: tokens.onPrimary,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  playlist.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _rowTitle(tokens.textPrimary),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  count == 1 ? '1 canción' : '$count canciones',
+                  style: _rowMeta(tokens),
+                ),
+              ],
             ),
-            const SizedBox(height: 10),
-            Text(
-              playlist.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: _rowTitle(tokens.textPrimary),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              count == 1 ? '1 canción' : '$count canciones',
-              style: _rowMeta(tokens),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -3424,9 +3680,11 @@ class _TrackTableRow extends StatelessWidget {
   final VoidCallback onFavoriteToggle;
   final VoidCallback? onDownloadTap;
   final VoidCallback? onLongPress;
+  final bool autofocus;
 
   const _TrackTableRow({
     super.key,
+    this.autofocus = false,
     required this.track,
     required this.isActive,
     required this.isPlaying,
@@ -3444,6 +3702,7 @@ class _TrackTableRow extends StatelessWidget {
       tokens: tokens,
       onTap: onTap,
       onLongPress: onLongPress,
+      autofocus: autofocus,
       child: Row(
         children: [
           VyroArt(
@@ -3512,8 +3771,10 @@ class _TrackTableRow extends StatelessWidget {
                 : IconButton(
                     onPressed: onDownloadTap,
                     tooltip: 'Descargar',
-                    constraints:
-                        const BoxConstraints.tightFor(width: 44, height: 44),
+                    constraints: const BoxConstraints.tightFor(
+                      width: 44,
+                      height: 44,
+                    ),
                     padding: EdgeInsets.zero,
                     icon: Icon(
                       Icons.download_rounded,
@@ -3617,9 +3878,11 @@ class _VyroTrackRow extends StatelessWidget {
   final VoidCallback onFavoriteToggle;
   final VoidCallback? onDownloadTap;
   final VoidCallback? onLongPress;
+  final bool autofocus;
 
   const _VyroTrackRow({
     super.key,
+    this.autofocus = false,
     required this.track,
     required this.isActive,
     required this.isPlaying,
@@ -3639,6 +3902,7 @@ class _VyroTrackRow extends StatelessWidget {
       tokens: tokens,
       onTap: onTap,
       onLongPress: onLongPress,
+      autofocus: autofocus,
       child: Row(
         children: [
           VyroArt(
@@ -3705,8 +3969,10 @@ class _VyroTrackRow extends StatelessWidget {
               IconButton(
                 onPressed: onDownloadTap,
                 tooltip: 'Descargar',
-                constraints:
-                    const BoxConstraints.tightFor(width: 44, height: 44),
+                constraints: const BoxConstraints.tightFor(
+                  width: 44,
+                  height: 44,
+                ),
                 padding: EdgeInsets.zero,
                 icon: Icon(
                   Icons.download_rounded,
@@ -3716,8 +3982,9 @@ class _VyroTrackRow extends StatelessWidget {
               ),
             IconButton(
               onPressed: onFavoriteToggle,
-              tooltip:
-                  isFavorite ? 'Quitar de favoritos' : 'Añadir a favoritos',
+              tooltip: isFavorite
+                  ? 'Quitar de favoritos'
+                  : 'Añadir a favoritos',
               constraints: const BoxConstraints.tightFor(width: 44, height: 44),
               padding: EdgeInsets.zero,
               icon: Icon(

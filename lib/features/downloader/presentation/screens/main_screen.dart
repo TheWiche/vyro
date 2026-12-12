@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/platform/vyro_device.dart';
 import '../../../../core/services/app_update_service.dart';
 import '../../../../core/services/native_platform_service.dart';
 import '../../../../core/services/settings_service.dart';
@@ -10,6 +11,7 @@ import '../../../../core/theme/vyro_colors.dart';
 import '../../../../shared/navigation/vyro_dock.dart';
 import '../../../../shared/navigation/vyro_desktop_navigation.dart';
 import '../../../../shared/navigation/vyro_desktop_now_panel.dart';
+import '../../../../shared/navigation/vyro_tv_navigation.dart';
 import '../../../../shared/widgets/vyro_logo.dart';
 import '../../../../shared/widgets/vyro_update_dialog.dart';
 import '../../../music_player/presentation/bloc/music_player_cubit.dart';
@@ -28,10 +30,7 @@ import 'library_tab.dart';
 class MainScreen extends StatefulWidget {
   final ValueChanged<ThemeMode> onThemeModeChanged;
 
-  const MainScreen({
-    super.key,
-    required this.onThemeModeChanged,
-  });
+  const MainScreen({super.key, required this.onThemeModeChanged});
 
   @override
   State<MainScreen> createState() => _MainScreenState();
@@ -56,7 +55,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       onUrlReceived: _openIncomingUrlInHome,
     );
 
-    NativePlatformService.instance.setOpenMainUrlHandler(_openIncomingUrlInHome);
+    NativePlatformService.instance.setOpenMainUrlHandler(
+      _openIncomingUrlInHome,
+    );
     NativePlatformService.instance.getMainOpenUrl().then((url) {
       if (url != null && url.isNotEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -102,6 +103,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         currentVersion: result.currentVersion,
         deviceAbi: result.deviceAbi,
         allowSkipVersion: true,
+        changelog: result.changelog,
+        channel: result.channel,
       );
     }
   }
@@ -114,8 +117,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         .where((t) => t.mediaType == MediaType.audio)
         .toList();
     context.read<MusicPlayerCubit>().refreshLibrary(
-          completedAudioTasks: completedAudio,
-        );
+      completedAudioTasks: completedAudio,
+    );
   }
 
   void _openIncomingUrlInHome(String url) {
@@ -207,7 +210,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     return (sum / active.length).clamp(0.0, 1.0);
   }
 
-  Widget _buildTopBar(VyroThemeTokens tokens, int activeCount, double? progress) {
+  Widget _buildTopBar(
+    VyroThemeTokens tokens,
+    int activeCount,
+    double? progress,
+  ) {
     return SafeArea(
       bottom: false,
       child: Padding(
@@ -251,13 +258,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             section: VyroMusicSection.discover,
             onGoToDownloads: () => _openCapture(tab: 1),
             onGoToLibrary: () => _onTabSelected(2),
-            onListenMusic: () => _homeTabKey.currentState?.openMusicRecognition(),
+            onListenMusic: () =>
+                _homeTabKey.currentState?.openMusicRecognition(),
           ),
           MusicTab(
             section: VyroMusicSection.collection,
             onGoToDownloads: () => _openCapture(tab: 1),
             onGoToLibrary: () => _onTabSelected(2),
-            onListenMusic: () => _homeTabKey.currentState?.openMusicRecognition(),
+            onListenMusic: () =>
+                _homeTabKey.currentState?.openMusicRecognition(),
           ),
           LibraryTab(
             onPlayAudioInPlayer: () => VyroNowPlayingScreen.open(context),
@@ -292,7 +301,82 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             MediaQuery.sizeOf(context).width >= kVyroDesktopBreakpoint;
 
         Widget scaffold;
-        if (isDesktop) {
+        if (VyroDevice.isTv) {
+          final insets = VyroDevice.tvSafeInsets(context);
+          final tvCapture = VyroCaptureLayer(
+            key: _captureKey,
+            open: _captureOpen,
+            onClose: _closeCapture,
+            queueCount: activeCount,
+            side: true,
+            sideWidth: 600,
+            tv: true,
+            capture: captureChild,
+            queue: queueChild,
+          );
+          scaffold = Scaffold(
+            body: VyroMediaKeys(
+              autofocus: true,
+              child: CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(LogicalKeyboardKey.escape):
+                      _closeCapture,
+                },
+                child: Stack(
+                  children: [
+                    Padding(
+                      padding: insets,
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: Row(
+                              children: [
+                                VyroTvRail(
+                                  currentIndex: _currentIndex,
+                                  activeDownloadsCount: activeCount,
+                                  downloadProgress: progress,
+                                  onDestinationSelected: _onTabSelected,
+                                  onOpenSettings: _openSettingsScreen,
+                                  onOpenCapture: () => _openCapture(
+                                    tab: activeCount > 0 ? 1 : 0,
+                                  ),
+                                ),
+                                const SizedBox(width: 24),
+                                Expanded(
+                                  child: IndexedStack(
+                                    index: _currentIndex,
+                                    children: [
+                                      for (var i = 0; i < screens.length; i++)
+                                        ExcludeFocus(
+                                          excluding: i != _currentIndex,
+                                          child: screens[i],
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          VyroTvNowBar(
+                            onOpenFullPlayer: () =>
+                                VyroNowPlayingScreen.open(context),
+                            onOpenQueue: () =>
+                                VyroNowPlayingScreen.openQueueSheet(
+                                  context,
+                                  tokens,
+                                  context.read<MusicPlayerCubit>().state,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Positioned.fill(child: tvCapture),
+                  ],
+                ),
+              ),
+            ),
+          );
+        } else if (isDesktop) {
           final width = MediaQuery.sizeOf(context).width;
           final compact = width < 1040;
           final showPanel = width >= 1240;
@@ -307,67 +391,85 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           );
           void openFull() => VyroNowPlayingScreen.open(context);
           scaffold = Scaffold(
-            body: CallbackShortcuts(
-              bindings: {
-                const SingleActivator(LogicalKeyboardKey.escape): _closeCapture,
-                const SingleActivator(LogicalKeyboardKey.digit1, control: true):
-                    () => _onTabSelected(0),
-                const SingleActivator(LogicalKeyboardKey.digit2, control: true):
-                    () => _onTabSelected(1),
-                const SingleActivator(LogicalKeyboardKey.digit3, control: true):
-                    () => _onTabSelected(2),
-                const SingleActivator(LogicalKeyboardKey.keyL, control: true):
-                    () => _openCapture(tab: 0),
-              },
-              child: Focus(
-                autofocus: true,
-                child: Stack(
-                  children: [
-                    Row(
-                      children: [
-                        VyroDesktopSidebar(
-                          currentIndex: _currentIndex,
-                          compact: compact,
-                          activeDownloadsCount: activeCount,
-                          downloadProgress: progress,
-                          onDestinationSelected: _onTabSelected,
-                          onOpenSettings: _openSettingsScreen,
-                          onOpenCapture: () =>
-                              _openCapture(tab: activeCount > 0 ? 1 : 0),
-                        ),
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.topCenter,
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 1560),
-                              child: IndexedStack(
-                                index: _currentIndex,
-                                children: screens,
+            body: VyroMediaKeys(
+              child: CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(LogicalKeyboardKey.escape):
+                      _closeCapture,
+                  const SingleActivator(
+                    LogicalKeyboardKey.digit1,
+                    control: true,
+                  ): () =>
+                      _onTabSelected(0),
+                  const SingleActivator(
+                    LogicalKeyboardKey.digit2,
+                    control: true,
+                  ): () =>
+                      _onTabSelected(1),
+                  const SingleActivator(
+                    LogicalKeyboardKey.digit3,
+                    control: true,
+                  ): () =>
+                      _onTabSelected(2),
+                  const SingleActivator(
+                    LogicalKeyboardKey.keyL,
+                    control: true,
+                  ): () =>
+                      _openCapture(tab: 0),
+                },
+                child: Focus(
+                  autofocus: true,
+                  child: Stack(
+                    children: [
+                      Row(
+                        children: [
+                          VyroDesktopSidebar(
+                            currentIndex: _currentIndex,
+                            compact: compact,
+                            activeDownloadsCount: activeCount,
+                            downloadProgress: progress,
+                            onDestinationSelected: _onTabSelected,
+                            onOpenSettings: _openSettingsScreen,
+                            onOpenCapture: () =>
+                                _openCapture(tab: activeCount > 0 ? 1 : 0),
+                          ),
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.topCenter,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 1560,
+                                ),
+                                child: IndexedStack(
+                                  index: _currentIndex,
+                                  children: screens,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        if (showPanel)
-                          Container(
-                            width: 380,
-                            color: tokens.surface,
-                            child: VyroDesktopNowPanel(
-                              onOpenFullPlayer: openFull,
-                              onOpenEqualizer: () =>
-                                  VyroNowPlayingScreen.openEqualizerSheet(
-                                      context),
-                              onOpenQueue: () =>
-                                  VyroNowPlayingScreen.openQueueSheet(
-                                context,
-                                tokens,
-                                context.read<MusicPlayerCubit>().state,
+                          if (showPanel)
+                            Container(
+                              width: 380,
+                              color: tokens.surface,
+                              child: VyroDesktopNowPanel(
+                                onOpenFullPlayer: openFull,
+                                onOpenEqualizer: () =>
+                                    VyroNowPlayingScreen.openEqualizerSheet(
+                                      context,
+                                    ),
+                                onOpenQueue: () =>
+                                    VyroNowPlayingScreen.openQueueSheet(
+                                      context,
+                                      tokens,
+                                      context.read<MusicPlayerCubit>().state,
+                                    ),
                               ),
                             ),
-                          ),
-                      ],
-                    ),
-                    Positioned.fill(child: desktopCapture),
-                  ],
+                        ],
+                      ),
+                      Positioned.fill(child: desktopCapture),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -419,10 +521,17 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           );
         }
 
+        // TV Back: close Capture first, else return to Descubrir, else exit.
+        final tvAtHome = !VyroDevice.isTv || _currentIndex == 0;
         return PopScope(
-          canPop: !_captureOpen,
+          canPop: !_captureOpen && tvAtHome,
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _closeCapture();
+            if (didPop) return;
+            if (_captureOpen) {
+              _closeCapture();
+            } else if (!tvAtHome) {
+              _onTabSelected(0);
+            }
           },
           child: scaffold,
         );

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import '../../core/platform/vyro_device.dart';
 import '../../core/theme/vyro_colors.dart';
 import '../../core/theme/vyro_motion.dart';
 import '../../core/theme/vyro_typography.dart';
+import 'vyro_focusable.dart';
 
 /// Section switcher set in type: the active title is large, the others sit
 /// beside it small and quiet. Replaces pill/segmented tab bars.
@@ -31,6 +33,9 @@ class VyroEditorialTabs extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = VyroThemeTokens.of(context);
     final dur = tokens.reduceAnimations ? Duration.zero : VyroMotion.base;
+    final isTv = VyroDevice.isTv;
+    // Ten-foot UI on TV: larger type, and each tab is a focus target.
+    final scale = isTv ? 1.15 : 1.0;
 
     return Padding(
       padding: padding,
@@ -51,20 +56,14 @@ class VyroEditorialTabs extends StatelessWidget {
                       button: true,
                       selected: i == index,
                       label: labels[i],
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => onChanged(i),
-                        child: Padding(
-                          padding: EdgeInsets.only(
-                            right: i == labels.length - 1 ? 0 : 18,
-                            top: 6,
-                            bottom: 6,
-                          ),
-                          child: AnimatedDefaultTextStyle(
+                      child: Builder(
+                        builder: (_) {
+                          final label = AnimatedDefaultTextStyle(
                             duration: dur,
                             curve: VyroMotion.settle,
                             style: VyroTypography.headingLarge.copyWith(
-                              fontSize: i == index ? activeSize : idleSize,
+                              fontSize: (i == index ? activeSize : idleSize) *
+                                  scale,
                               fontWeight:
                                   i == index ? FontWeight.w800 : FontWeight.w600,
                               letterSpacing: i == index ? -1.2 : -0.2,
@@ -75,8 +74,31 @@ class VyroEditorialTabs extends StatelessWidget {
                                       .withValues(alpha: 0.75),
                             ),
                             child: Text(labels[i], maxLines: 1),
-                          ),
-                        ),
+                          );
+                          final padded = Padding(
+                            padding: EdgeInsets.only(
+                              right: i == labels.length - 1 ? 0 : 18,
+                              top: isTv ? 10 : 6,
+                              bottom: isTv ? 10 : 6,
+                            ),
+                            child: label,
+                          );
+                          if (isTv) {
+                            return VyroFocusable(
+                              onTap: () => onChanged(i),
+                              borderRadius: 8,
+                              focusScale: 1.0,
+                              ringWidth: 2,
+                              semanticLabel: labels[i],
+                              child: padded,
+                            );
+                          }
+                          return GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => onChanged(i),
+                            child: padded,
+                          );
+                        },
                       ),
                     ),
                 ],

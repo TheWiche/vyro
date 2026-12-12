@@ -29,6 +29,18 @@ class NativePlatformService {
   void Function(Map<String, dynamic> payload)? _onFloatingCaptureCallback;
   bool _handlerRegistered = false;
 
+  /// True on Android TV / Google TV / Fire TV (UiModeManager or leanback feature).
+  Future<bool> isTelevision() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return (await _channel.invokeMethod<bool>('isTelevision')) ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
   void _ensureMethodCallHandler() {
     if (_handlerRegistered) return;
     _handlerRegistered = true;
@@ -210,12 +222,12 @@ class NativePlatformService {
 
   /// Reads versionName+versionCode from Android PackageInfo or Windows Runner.
   Future<String> getAppVersion() async {
-    if (!Platform.isAndroid && !Platform.isWindows) return '3.5.0+37';
+    if (!Platform.isAndroid && !Platform.isWindows) return '3.6.0+38';
     try {
       final version = await _channel.invokeMethod<String>('getAppVersion');
-      return (version != null && version.isNotEmpty) ? version : '3.5.0+37';
+      return (version != null && version.isNotEmpty) ? version : '3.6.0+38';
     } catch (_) {
-      return '3.5.0+37';
+      return '3.6.0+38';
     }
   }
 

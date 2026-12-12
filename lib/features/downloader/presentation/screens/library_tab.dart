@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../../../core/platform/vyro_device.dart';
 import '../../../../core/services/media_opener_service.dart';
 import '../../../../core/theme/vyro_colors.dart';
 import '../../../../core/theme/vyro_motion.dart';
@@ -9,6 +10,7 @@ import '../../../../core/theme/vyro_typography.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../shared/widgets/vyro_art.dart';
 import '../../../../shared/widgets/vyro_editorial_tabs.dart';
+import '../../../../shared/widgets/vyro_focusable.dart';
 import '../../../../shared/widgets/vyro_pulse.dart';
 import '../../../music_player/data/models/vyro_audio_track.dart';
 import '../../../music_player/presentation/bloc/music_player_cubit.dart';
@@ -18,6 +20,7 @@ import '../../data/models/download_task.dart';
 import '../bloc/download_bloc.dart';
 import '../bloc/download_event.dart';
 import '../bloc/download_state.dart';
+import '../widgets/vyro_tv_focus_ring.dart';
 
 enum _LibraryFilter {
   all,
@@ -324,10 +327,15 @@ class _LibraryTabState extends State<LibraryTab> {
 
             final refreshButton = Padding(
               padding: const EdgeInsets.only(left: 4),
-              child: IconButton(
+              child: VyroTvFocusRing(
+                radius: 28,
+                child: IconButton(
                 onPressed: playerState.isScanning ? null : refresh,
                 tooltip: 'Actualizar biblioteca',
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                constraints: BoxConstraints(
+                  minWidth: vyroTvMinTarget(44),
+                  minHeight: vyroTvMinTarget(44),
+                ),
                 icon: playerState.isScanning
                     ? SizedBox(
                         width: 18,
@@ -342,13 +350,15 @@ class _LibraryTabState extends State<LibraryTab> {
                         size: 22,
                         color: tokens.textSecondary,
                       ),
+                ),
               ),
             );
 
             return LayoutBuilder(
               builder: (context, constraints) {
                 final width = constraints.maxWidth;
-                final desktop = width >= 700;
+                final tv = VyroDevice.isTv;
+                final desktop = width >= 700 || tv;
                 final wide = width >= 1000;
                 final hPad = desktop ? 40.0 : 20.0;
                 final bottomPad = desktop ? 32.0 : 160.0;
@@ -412,7 +422,9 @@ class _LibraryTabState extends State<LibraryTab> {
                 final isEmpty =
                     isCachedView ? filteredCached.isEmpty : filtered.isEmpty;
 
-                final searchField = TextField(
+                final searchField = VyroTvFocusRing(
+                  radius: 18,
+                  child: TextField(
                   controller: _searchController,
                   onChanged: (v) => setState(() => _query = v),
                   style: VyroTypography.bodyMedium.copyWith(
@@ -446,6 +458,7 @@ class _LibraryTabState extends State<LibraryTab> {
                             ),
                           )
                         : null,
+                  ),
                   ),
                 );
 
@@ -514,9 +527,14 @@ class _LibraryTabState extends State<LibraryTab> {
                   );
                 }
 
-                Widget audioRow(_LibraryEntry entry, {required bool table}) {
+                Widget audioRow(
+                  _LibraryEntry entry, {
+                  required bool table,
+                  bool autofocus = false,
+                }) {
                   return RepaintBoundary(
                     child: _AudioRow(
+                      autofocus: autofocus,
                       entry: entry,
                       tokens: tokens,
                       current: entry.path == currentPath,
@@ -596,18 +614,24 @@ class _LibraryTabState extends State<LibraryTab> {
                                             ),
                                           ),
                                           if (playerState.cacheSizeBytes > 0)
-                                            TextButton(
-                                              onPressed: () =>
-                                                  cubit.clearMusicCache(),
-                                              style: TextButton.styleFrom(
-                                                minimumSize: const Size(44, 44),
-                                              ),
-                                              child: Text(
-                                                'Vaciar',
-                                                style: VyroTypography.label
-                                                    .copyWith(
-                                                  color: tokens.error,
-                                                  fontSize: 13,
+                                            VyroTvFocusRing(
+                                              radius: 28,
+                                              child: TextButton(
+                                                onPressed: () =>
+                                                    cubit.clearMusicCache(),
+                                                style: TextButton.styleFrom(
+                                                  minimumSize: Size(
+                                                    44,
+                                                    vyroTvMinTarget(44),
+                                                  ),
+                                                ),
+                                                child: Text(
+                                                  'Vaciar',
+                                                  style: VyroTypography.label
+                                                      .copyWith(
+                                                    color: tokens.error,
+                                                    fontSize: 13,
+                                                  ),
                                                 ),
                                               ),
                                             ),
@@ -618,6 +642,7 @@ class _LibraryTabState extends State<LibraryTab> {
                                 if (showRecent)
                                   SliverToBoxAdapter(
                                     child: _RecentStrip(
+                                      autofocusFirst: tv,
                                       entries: recent,
                                       tokens: tokens,
                                       hPad: hPad,
@@ -645,6 +670,7 @@ class _LibraryTabState extends State<LibraryTab> {
                                             );
                                         return RepaintBoundary(
                                           child: _CachedStreamTile(
+                                            autofocus: tv && index == 0,
                                             track: track,
                                             tokens: tokens,
                                             current: track.path == currentPath,
@@ -732,6 +758,8 @@ class _LibraryTabState extends State<LibraryTab> {
                                               audioRow(
                                             audioEntries[index],
                                             table: wide,
+                                            autofocus:
+                                                tv && !showRecent && index == 0,
                                           ),
                                         ),
                                       ),
@@ -758,6 +786,10 @@ class _LibraryTabState extends State<LibraryTab> {
                                             final entry = videoEntries[index];
                                             return RepaintBoundary(
                                               child: _VideoTile(
+                                                autofocus: tv &&
+                                                    !showRecent &&
+                                                    audioEntries.isEmpty &&
+                                                    index == 0,
                                                 entry: entry,
                                                 tokens: tokens,
                                                 onTap: () => _openEntry(
@@ -921,7 +953,7 @@ class _EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Align(
       alignment: Alignment.topLeft,
-      child: Padding(
+      child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(hPad == 20 ? 24 : hPad, 48, 24, 160),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -945,16 +977,22 @@ class _EmptyState extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            TextButton(
-              onPressed: onAction,
-              style: TextButton.styleFrom(
-                foregroundColor: tokens.primary,
-                minimumSize: const Size(44, 44),
-                padding: EdgeInsets.zero,
-              ),
-              child: Text(
-                actionLabel,
-                style: VyroTypography.label.copyWith(color: tokens.primary),
+            VyroTvFocusRing(
+              radius: 28,
+              child: TextButton(
+                autofocus: VyroDevice.isTv,
+                onPressed: onAction,
+                style: TextButton.styleFrom(
+                  foregroundColor: tokens.primary,
+                  minimumSize: Size(44, vyroTvMinTarget(44)),
+                  padding: VyroDevice.isTv
+                      ? const EdgeInsets.symmetric(horizontal: 16)
+                      : EdgeInsets.zero,
+                ),
+                child: Text(
+                  actionLabel,
+                  style: VyroTypography.label.copyWith(color: tokens.primary),
+                ),
               ),
             ),
           ],
@@ -983,7 +1021,10 @@ class _SortButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PopupMenuButton<_LibrarySort>(
+    final size = vyroTvMinTarget(48);
+    return VyroTvFocusRing(
+      radius: 18,
+      child: PopupMenuButton<_LibrarySort>(
       tooltip: 'Ordenar: ${_label(value)}',
       initialValue: value,
       onSelected: onChanged,
@@ -1004,8 +1045,8 @@ class _SortButton extends StatelessWidget {
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         child: Container(
-          width: 48,
-          height: 48,
+          width: size,
+          height: size,
           decoration: BoxDecoration(
             color: tokens.surface,
             borderRadius: BorderRadius.circular(18),
@@ -1016,6 +1057,7 @@ class _SortButton extends StatelessWidget {
             color: tokens.textSecondary,
           ),
         ),
+      ),
       ),
     );
   }
@@ -1028,8 +1070,10 @@ class _RecentStrip extends StatefulWidget {
   final bool desktop;
   final ValueChanged<_LibraryEntry> onTap;
   final void Function(_LibraryEntry entry, Offset globalPosition)? onContext;
+  final bool autofocusFirst;
 
   const _RecentStrip({
+    this.autofocusFirst = false,
     required this.entries,
     required this.tokens,
     required this.hPad,
@@ -1119,6 +1163,7 @@ class _RecentStripState extends State<_RecentStrip> {
                   itemBuilder: (context, i) {
                     final e = widget.entries[i];
                     return _RecentCard(
+                      autofocus: widget.autofocusFirst && i == 0,
                       entry: e,
                       tokens: tokens,
                       side: i == 0 ? bigSide : smallSide,
@@ -1205,8 +1250,10 @@ class _RecentCard extends StatefulWidget {
   final bool big;
   final VoidCallback onTap;
   final ValueChanged<Offset>? onContext;
+  final bool autofocus;
 
   const _RecentCard({
+    this.autofocus = false,
     required this.entry,
     required this.tokens,
     required this.side,
@@ -1221,6 +1268,7 @@ class _RecentCard extends StatefulWidget {
 
 class _RecentCardState extends State<_RecentCard> {
   bool _hover = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
@@ -1230,6 +1278,7 @@ class _RecentCardState extends State<_RecentCard> {
     final big = widget.big;
     final dur = tokens.reduceAnimations ? Duration.zero : VyroMotion.fast;
     final isVideo = e.mediaType == MediaType.video;
+    final active = _hover || _focused;
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -1237,11 +1286,22 @@ class _RecentCardState extends State<_RecentCard> {
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
         onSecondaryTapDown: widget.onContext == null
             ? null
             : (d) => widget.onContext!(d.globalPosition),
-        child: Semantics(
+        child: Builder(
+          builder: (ctx) => VyroFocusable(
+          autofocus: widget.autofocus,
+          borderRadius: 22,
+          focusScale: 1.0,
+          onTap: widget.onTap,
+          onLongPress: widget.onContext == null
+              ? null
+              : () => widget.onContext!(_centerOf(ctx)),
+          onFocusChange: (f) {
+            if (mounted) setState(() => _focused = f);
+          },
+          child: Semantics(
           button: true,
           label: 'Reproducir ${e.title}',
           child: SizedBox(
@@ -1252,7 +1312,7 @@ class _RecentCardState extends State<_RecentCard> {
                 Stack(
                   children: [
                     AnimatedScale(
-                      scale: _hover ? 1.03 : 1,
+                      scale: active ? 1.03 : 1,
                       duration: dur,
                       curve: VyroMotion.settle,
                       child: VyroArt(
@@ -1270,20 +1330,20 @@ class _RecentCardState extends State<_RecentCard> {
                       bottom: 8,
                       child: AnimatedOpacity(
                         duration: dur,
-                        opacity: (isVideo || _hover) ? 1 : 0,
+                        opacity: (isVideo || active) ? 1 : 0,
                         child: Container(
-                          width: _hover ? 36 : 28,
-                          height: _hover ? 36 : 28,
+                          width: active ? 36 : 28,
+                          height: active ? 36 : 28,
                           decoration: BoxDecoration(
-                            color: _hover
+                            color: active
                                 ? tokens.primary
                                 : Colors.black.withValues(alpha: 0.55),
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
                             Icons.play_arrow_rounded,
-                            size: _hover ? 24 : 18,
-                            color: _hover ? tokens.onPrimary : Colors.white,
+                            size: active ? 24 : 18,
+                            color: active ? tokens.onPrimary : Colors.white,
                           ),
                         ),
                       ),
@@ -1313,9 +1373,19 @@ class _RecentCardState extends State<_RecentCard> {
             ),
           ),
         ),
+        ),
+        ),
       ),
     );
   }
+}
+
+/// Global center of the widget behind [context], used to anchor menus opened
+/// from the keyboard / remote instead of a pointer position.
+Offset _centerOf(BuildContext context) {
+  final box = context.findRenderObject() as RenderBox?;
+  if (box == null || !box.hasSize) return Offset.zero;
+  return box.localToGlobal(box.size.center(Offset.zero));
 }
 
 class _EntryMenu extends StatelessWidget {
@@ -1333,9 +1403,11 @@ class _EntryMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PopupMenuButton<String>(
+    return VyroTvFocusRing(
+      radius: 28,
+      child: PopupMenuButton<String>(
       tooltip: 'Más acciones',
-      padding: const EdgeInsets.all(10),
+      padding: EdgeInsets.all(VyroDevice.isTv ? 17 : 10),
       color: tokens.elevated,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       icon: Icon(
@@ -1358,6 +1430,7 @@ class _EntryMenu extends StatelessWidget {
         playlist: onAddToPlaylist != null,
         share: true,
         delete: onDelete != null,
+      ),
       ),
     );
   }
@@ -1412,8 +1485,10 @@ class _AudioRow extends StatefulWidget {
   final VoidCallback onShare;
   final VoidCallback? onDelete;
   final ValueChanged<Offset>? onContext;
+  final bool autofocus;
 
   const _AudioRow({
+    this.autofocus = false,
     required this.entry,
     required this.tokens,
     required this.current,
@@ -1594,8 +1669,10 @@ class _AudioRowState extends State<_AudioRow> {
 
     final radius = BorderRadius.circular(table ? 14 : 20);
     final inkWell = InkWell(
+      autofocus: widget.autofocus,
       // In the table a single click only focuses; double-click or Enter plays.
-      onTap: table ? () {} : widget.onTap,
+      // On TV there is no double-click, so Select always plays.
+      onTap: (table && !VyroDevice.isTv) ? () {} : widget.onTap,
       onDoubleTap: table ? widget.onTap : null,
       borderRadius: radius,
       mouseCursor: SystemMouseCursors.click,
@@ -1626,7 +1703,10 @@ class _AudioRowState extends State<_AudioRow> {
                     : Colors.transparent),
             borderRadius: radius,
             clipBehavior: Clip.antiAlias,
-            child: inkWell,
+            child: VyroTvFocusRing(
+              radius: table ? 14 : 20,
+              child: inkWell,
+            ),
           ),
         ),
       ),
@@ -1753,8 +1833,10 @@ class _VideoTile extends StatefulWidget {
   final VoidCallback onShare;
   final VoidCallback? onDelete;
   final ValueChanged<Offset> onContext;
+  final bool autofocus;
 
   const _VideoTile({
+    this.autofocus = false,
     required this.entry,
     required this.tokens,
     required this.onTap,
@@ -1769,6 +1851,7 @@ class _VideoTile extends StatefulWidget {
 
 class _VideoTileState extends State<_VideoTile> {
   bool _hover = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
@@ -1782,9 +1865,18 @@ class _VideoTileState extends State<_VideoTile> {
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
         onSecondaryTapDown: (d) => widget.onContext(d.globalPosition),
-        child: Semantics(
+        child: Builder(
+          builder: (ctx) => VyroFocusable(
+          autofocus: widget.autofocus,
+          borderRadius: 20,
+          focusScale: 1.0,
+          onTap: widget.onTap,
+          onLongPress: () => widget.onContext(_centerOf(ctx)),
+          onFocusChange: (f) {
+            if (mounted) setState(() => _focused = f);
+          },
+          child: Semantics(
           button: true,
           label: 'Reproducir ${entry.title}',
           child: Column(
@@ -1798,7 +1890,7 @@ class _VideoTileState extends State<_VideoTile> {
                     fit: StackFit.expand,
                     children: [
                       AnimatedScale(
-                        scale: _hover ? 1.03 : 1,
+                        scale: (_hover || _focused) ? 1.03 : 1,
                         duration: dur,
                         curve: VyroMotion.settle,
                         child: VyroArt(
@@ -1811,7 +1903,7 @@ class _VideoTileState extends State<_VideoTile> {
                       Center(
                         child: AnimatedOpacity(
                           duration: dur,
-                          opacity: _hover ? 1 : 0,
+                          opacity: (_hover || _focused) ? 1 : 0,
                           child: Container(
                             width: 52,
                             height: 52,
@@ -1871,6 +1963,8 @@ class _VideoTileState extends State<_VideoTile> {
             ],
           ),
         ),
+        ),
+        ),
       ),
     );
   }
@@ -1884,8 +1978,10 @@ class _CachedStreamTile extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onAddToPlaylist;
   final ValueChanged<Offset>? onContext;
+  final bool autofocus;
 
   const _CachedStreamTile({
+    this.autofocus = false,
     required this.track,
     required this.tokens,
     required this.current,
@@ -1903,7 +1999,10 @@ class _CachedStreamTile extends StatelessWidget {
       onSecondaryTapDown: onContext == null
           ? null
           : (d) => onContext!(d.globalPosition),
-      child: InkWell(
+      child: VyroTvFocusRing(
+        radius: 20,
+        child: InkWell(
+        autofocus: autofocus,
         onTap: onTap,
         borderRadius: BorderRadius.circular(20),
         mouseCursor: SystemMouseCursors.click,
@@ -1972,18 +2071,25 @@ class _CachedStreamTile extends StatelessWidget {
                   ],
                 ),
               ),
-              IconButton(
-                onPressed: onAddToPlaylist,
-                tooltip: 'Añadir a playlist',
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                icon: Icon(
-                  Icons.playlist_add_rounded,
-                  color: tokens.textSecondary,
-                  size: 22,
+              VyroTvFocusRing(
+                radius: 28,
+                child: IconButton(
+                  onPressed: onAddToPlaylist,
+                  tooltip: 'Añadir a playlist',
+                  constraints: BoxConstraints(
+                    minWidth: vyroTvMinTarget(44),
+                    minHeight: vyroTvMinTarget(44),
+                  ),
+                  icon: Icon(
+                    Icons.playlist_add_rounded,
+                    color: tokens.textSecondary,
+                    size: 22,
+                  ),
                 ),
               ),
             ],
           ),
+        ),
         ),
       ),
     );

@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/platform/vyro_device.dart';
 import '../../../../core/theme/vyro_colors.dart';
 import '../../../../core/theme/vyro_motion.dart';
 import '../../../../core/theme/vyro_typography.dart';
+import '../../../../shared/widgets/vyro_focusable.dart';
 import '../bloc/music_player_cubit.dart';
 import '../bloc/music_player_state.dart';
 
@@ -108,6 +110,7 @@ class VyroEqualizerSheet extends StatelessWidget {
                       Switch.adaptive(
                         value: state.equalizerEnabled,
                         activeTrackColor: tokens.primary,
+                        autofocus: VyroDevice.isTv,
                         onChanged: (v) => cubit.setEqualizerEnabled(v),
                       ),
                     ],
@@ -116,7 +119,7 @@ class VyroEqualizerSheet extends StatelessWidget {
 
                   // Presets strip: tonal chips, mint when selected
                   SizedBox(
-                    height: 44,
+                    height: VyroDevice.isTv ? 56 : 44,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       itemCount: kVyroEqualizerPresets.length,
@@ -125,10 +128,7 @@ class VyroEqualizerSheet extends StatelessWidget {
                         final preset = kVyroEqualizerPresets[index];
                         final active = state.equalizerEnabled &&
                             state.equalizerPresetName == preset.name;
-                        return GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => cubit.applyEqualizerPreset(preset),
-                          child: AnimatedContainer(
+                        final chip = AnimatedContainer(
                             duration: tokens.reduceAnimations
                                 ? Duration.zero
                                 : VyroMotion.base,
@@ -149,7 +149,21 @@ class VyroEqualizerSheet extends StatelessWidget {
                                     : tokens.textSecondary,
                               ),
                             ),
-                          ),
+                          );
+                        if (VyroDevice.isTv) {
+                          return VyroFocusable(
+                            onTap: () => cubit.applyEqualizerPreset(preset),
+                            borderRadius: 14,
+                            focusScale: 1.0,
+                            ringWidth: 2,
+                            semanticLabel: preset.name,
+                            child: chip,
+                          );
+                        }
+                        return GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => cubit.applyEqualizerPreset(preset),
+                          child: chip,
                         );
                       },
                     ),

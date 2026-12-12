@@ -7,8 +7,10 @@ import 'core/services/background_service.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/settings_service.dart';
 import 'core/theme/vyro_colors.dart';
+import 'core/platform/vyro_device.dart';
 import 'core/theme/vyro_theme.dart';
 import 'features/downloader/presentation/bloc/download_bloc.dart';
+import 'shared/navigation/vyro_tv_navigation.dart';
 import 'features/downloader/presentation/screens/main_screen.dart';
 import 'features/music_player/presentation/bloc/music_player_cubit.dart';
 import 'features/music_recognition/presentation/bloc/music_recognition_cubit.dart';
@@ -25,7 +27,13 @@ void main() async {
   await NotificationService.instance.initialize();
   BackgroundService.instance.initialize();
 
-  if (Platform.isAndroid || Platform.isIOS) {
+  await VyroDevice.initialize();
+  if (VyroDevice.isTv) {
+    await SystemChrome.setPreferredOrientations([
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+  } else if (Platform.isAndroid || Platform.isIOS) {
     await SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
       DeviceOrientation.portraitDown,
@@ -146,6 +154,9 @@ class _VyroAppState extends State<VyroApp> {
           reduceAnimations: _reduceAnimations,
         ),
         themeMode: _themeMode,
+        builder: (context, child) => VyroDevice.isTv && child != null
+            ? VyroMediaKeys(child: child)
+            : child ?? const SizedBox.shrink(),
         home: MainScreen(onThemeModeChanged: _updateThemeMode),
       ),
     );

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/platform/vyro_device.dart';
 import '../../../../core/services/permission_service.dart';
 import '../../../../core/services/settings_service.dart';
 import '../../../../core/services/share_intent_service.dart';
@@ -24,6 +25,7 @@ import '../bloc/download_event.dart';
 import '../bloc/download_state.dart';
 import '../widgets/media_preview_card.dart';
 import '../widgets/playlist_preview_card.dart';
+import '../widgets/vyro_tv_focus_ring.dart';
 
 class HomeTab extends StatefulWidget {
   final VoidCallback onNavigateToQueue;
@@ -49,6 +51,8 @@ class HomeTabState extends State<HomeTab> {
   VideoStreamOption? _selectedVideoOption;
   AudioStreamOption? _selectedAudioOption;
 
+  final FocusNode _urlFocus = FocusNode();
+
   String? _localError;
   RecognizedTrack? _lastRecognizedTrack;
 
@@ -56,6 +60,11 @@ class HomeTabState extends State<HomeTab> {
   void initState() {
     super.initState();
     _loadDefaultPreferences();
+    if (VyroDevice.isTv) _urlFocus.addListener(_onUrlFocusChange);
+  }
+
+  void _onUrlFocusChange() {
+    if (mounted) setState(() {});
   }
 
   void _loadDefaultPreferences() {
@@ -69,6 +78,7 @@ class HomeTabState extends State<HomeTab> {
 
   @override
   void dispose() {
+    _urlFocus.dispose();
     _urlController.dispose();
     super.dispose();
   }
@@ -118,6 +128,8 @@ class HomeTabState extends State<HomeTab> {
   }
 
   Future<void> openMusicRecognition() async {
+    // Microphone recognition is not offered on TV remotes.
+    if (VyroDevice.isTv) return;
     final cubit = context.read<MusicRecognitionCubit>();
     await showModalBottomSheet<void>(
       context: context,
@@ -153,7 +165,8 @@ class HomeTabState extends State<HomeTab> {
     final targetUrl = track.youtubeUrl?.trim();
     if (targetUrl == null || targetUrl.isEmpty) return;
 
-    final storageOk = await PermissionService.instance.requestStoragePermission();
+    final storageOk = await PermissionService.instance
+        .requestStoragePermission();
     if (!storageOk && mounted) {
       VyroToast.show(
         context,
@@ -188,15 +201,15 @@ class HomeTabState extends State<HomeTab> {
     });
 
     context.read<DownloadBloc>().add(
-          EnqueueDownloadEvent(
-            url: targetUrl,
-            mediaType: MediaType.audio,
-            quality: _selectedQuality,
-            metadata: quickMeta,
-            fileExtension: audioFmt.extensionName,
-            specSummary: '${audioFmt.shortLabel} · Alta calidad',
-          ),
-        );
+      EnqueueDownloadEvent(
+        url: targetUrl,
+        mediaType: MediaType.audio,
+        quality: _selectedQuality,
+        metadata: quickMeta,
+        fileExtension: audioFmt.extensionName,
+        specSummary: '${audioFmt.shortLabel} · Alta calidad',
+      ),
+    );
 
     VyroToast.show(
       context,
@@ -290,7 +303,8 @@ class HomeTabState extends State<HomeTab> {
       return;
     }
 
-    final storageOk = await PermissionService.instance.requestStoragePermission();
+    final storageOk = await PermissionService.instance
+        .requestStoragePermission();
     if (!storageOk && mounted) {
       VyroToast.show(
         context,
@@ -309,25 +323,26 @@ class HomeTabState extends State<HomeTab> {
         ? (chosenAudio?.extension ?? _selectedAudioFormat.extensionName)
         : (chosenVideo?.container ?? 'mp4');
     final specSummary = isAudio
-        ? (chosenAudio?.specSummary ?? '${_selectedAudioFormat.shortLabel} · Alta')
+        ? (chosenAudio?.specSummary ??
+              '${_selectedAudioFormat.shortLabel} · Alta')
         : (chosenVideo?.specSummary ?? '${_selectedQuality.label} · MP4');
 
     context.read<DownloadBloc>().add(
-          EnqueueDownloadEvent(
-            url: url,
-            mediaType: _selectedMediaType,
-            quality: chosenVideo?.quality ?? _selectedQuality,
-            metadata: meta,
-            fileExtension: fileExt,
-            videoItag: isAudio ? null : chosenVideo?.videoItag,
-            audioItag: isAudio ? chosenAudio?.itag : chosenVideo?.audioItag,
-            audioLanguage: chosenAudio?.trackLanguage,
-            specSummary: specSummary,
-            estimatedTotalBytes: isAudio
-                ? (chosenAudio?.sizeBytes ?? meta?.audioSizeBytes)
-                : (chosenVideo?.totalSizeBytes ?? meta?.videoSizeBytes),
-          ),
-        );
+      EnqueueDownloadEvent(
+        url: url,
+        mediaType: _selectedMediaType,
+        quality: chosenVideo?.quality ?? _selectedQuality,
+        metadata: meta,
+        fileExtension: fileExt,
+        videoItag: isAudio ? null : chosenVideo?.videoItag,
+        audioItag: isAudio ? chosenAudio?.itag : chosenVideo?.audioItag,
+        audioLanguage: chosenAudio?.trackLanguage,
+        specSummary: specSummary,
+        estimatedTotalBytes: isAudio
+            ? (chosenAudio?.sizeBytes ?? meta?.audioSizeBytes)
+            : (chosenVideo?.totalSizeBytes ?? meta?.videoSizeBytes),
+      ),
+    );
 
     final label = isAudio
         ? _selectedAudioFormat.shortLabel
@@ -360,7 +375,8 @@ class HomeTabState extends State<HomeTab> {
       return;
     }
 
-    final storageOk = await PermissionService.instance.requestStoragePermission();
+    final storageOk = await PermissionService.instance
+        .requestStoragePermission();
     if (!storageOk && mounted) {
       VyroToast.show(
         context,
@@ -372,12 +388,12 @@ class HomeTabState extends State<HomeTab> {
     if (!mounted) return;
 
     context.read<DownloadBloc>().add(
-          EnqueuePlaylistDownloadsEvent(
-            mediaType: _selectedMediaType,
-            quality: _selectedQuality,
-            audioFormat: _selectedAudioFormat,
-          ),
-        );
+      EnqueuePlaylistDownloadsEvent(
+        mediaType: _selectedMediaType,
+        quality: _selectedQuality,
+        audioFormat: _selectedAudioFormat,
+      ),
+    );
 
     final label = _selectedMediaType == MediaType.audio
         ? _selectedAudioFormat.shortLabel
@@ -405,7 +421,8 @@ class HomeTabState extends State<HomeTab> {
     PlaylistPreview playlist,
     String itemId,
   ) async {
-    final storageOk = await PermissionService.instance.requestStoragePermission();
+    final storageOk = await PermissionService.instance
+        .requestStoragePermission();
     if (!storageOk && mounted) {
       VyroToast.show(
         context,
@@ -417,13 +434,13 @@ class HomeTabState extends State<HomeTab> {
     if (!mounted) return;
 
     context.read<DownloadBloc>().add(
-          EnqueueSinglePlaylistItemEvent(
-            itemId: itemId,
-            mediaType: _selectedMediaType,
-            quality: _selectedQuality,
-            audioFormat: _selectedAudioFormat,
-          ),
-        );
+      EnqueueSinglePlaylistItemEvent(
+        itemId: itemId,
+        mediaType: _selectedMediaType,
+        quality: _selectedQuality,
+        audioFormat: _selectedAudioFormat,
+      ),
+    );
 
     VyroToast.show(
       context,
@@ -476,19 +493,19 @@ class HomeTabState extends State<HomeTab> {
         final String actionLabel = busy
             ? 'Analizando...'
             : (meta != null
-                ? 'Guardar'
-                : (playlist != null
-                    ? 'Guardar (${playlist.selectedCount})'
-                    : 'Analizar'));
+                  ? 'Guardar'
+                  : (playlist != null
+                        ? 'Guardar (${playlist.selectedCount})'
+                        : 'Analizar'));
         final VoidCallback? action = busy
             ? null
             : (meta != null
-                ? () => _addToQueue(meta)
-                : (playlist != null
-                    ? (playlist.selectedCount == 0
-                        ? null
-                        : () => _enqueueSelectedPlaylist(playlist))
-                    : _analyzeUrl));
+                  ? () => _addToQueue(meta)
+                  : (playlist != null
+                        ? (playlist.selectedCount == 0
+                              ? null
+                              : () => _enqueueSelectedPlaylist(playlist))
+                        : _analyzeUrl));
 
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
@@ -503,12 +520,16 @@ class HomeTabState extends State<HomeTab> {
                 decoration: BoxDecoration(
                   color: tokens.elevated,
                   borderRadius: VyroDimensions.radiusFull,
+                  border: VyroDevice.isTv && _urlFocus.hasFocus
+                      ? Border.all(color: tokens.primary, width: 3)
+                      : null,
                 ),
                 child: Row(
                   children: [
                     Expanded(
                       child: TextField(
                         controller: _urlController,
+                        focusNode: _urlFocus,
                         style: VyroTypography.bodyMedium.copyWith(
                           color: tokens.textPrimary,
                         ),
@@ -534,27 +555,38 @@ class HomeTabState extends State<HomeTab> {
                       ),
                     ),
                     if (_urlController.text.isNotEmpty)
-                      IconButton(
-                        onPressed: _clearAll,
-                        tooltip: 'Borrar',
-                        constraints:
-                            const BoxConstraints(minWidth: 48, minHeight: 48),
-                        icon: Icon(
-                          Icons.close_rounded,
-                          size: 20,
-                          color: tokens.textSecondary,
+                      VyroTvFocusRing(
+                        radius: 28,
+                        child: IconButton(
+                          onPressed: _clearAll,
+                          tooltip: 'Borrar',
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
+                          icon: Icon(
+                            Icons.close_rounded,
+                            size: 20,
+                            color: tokens.textSecondary,
+                          ),
                         ),
                       )
                     else
-                      IconButton(
-                        onPressed: _pasteFromClipboard,
-                        tooltip: 'Pegar',
-                        constraints:
-                            const BoxConstraints(minWidth: 48, minHeight: 48),
-                        icon: Icon(
-                          Icons.content_paste_rounded,
-                          size: 20,
-                          color: tokens.primary,
+                      VyroTvFocusRing(
+                        radius: 28,
+                        child: IconButton(
+                          autofocus: VyroDevice.isTv,
+                          onPressed: _pasteFromClipboard,
+                          tooltip: 'Pegar',
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
+                          icon: Icon(
+                            Icons.content_paste_rounded,
+                            size: 20,
+                            color: tokens.primary,
+                          ),
                         ),
                       ),
                   ],
@@ -654,9 +686,9 @@ class HomeTabState extends State<HomeTab> {
                 MediaPreviewCard(
                   metadata: meta,
                   onClear: () {
-                    context
-                        .read<DownloadBloc>()
-                        .add(const ClearMetadataEvent());
+                    context.read<DownloadBloc>().add(
+                      const ClearMetadataEvent(),
+                    );
                     setState(() {
                       _selectedVideoOption = null;
                       _selectedAudioOption = null;
@@ -693,8 +725,10 @@ class HomeTabState extends State<HomeTab> {
                       setState(() => _selectedMediaType = type),
                   onQualityChanged: (q) => setState(() {
                     _selectedQuality = q;
-                    _selectedVideoOption =
-                        meta.bestVideoOptionFor(q, _selectedVideoFormat);
+                    _selectedVideoOption = meta.bestVideoOptionFor(
+                      q,
+                      _selectedVideoFormat,
+                    );
                   }),
                 ),
               ],
@@ -705,20 +739,20 @@ class HomeTabState extends State<HomeTab> {
                 PlaylistPreviewCard(
                   playlist: playlist,
                   onClear: () {
-                    context
-                        .read<DownloadBloc>()
-                        .add(const ClearMetadataEvent());
+                    context.read<DownloadBloc>().add(
+                      const ClearMetadataEvent(),
+                    );
                     setState(() {
                       _selectedVideoOption = null;
                       _selectedAudioOption = null;
                     });
                   },
-                  onToggleItem: (id) => context
-                      .read<DownloadBloc>()
-                      .add(TogglePlaylistItemEvent(id)),
-                  onToggleAll: (selected) => context
-                      .read<DownloadBloc>()
-                      .add(SetAllPlaylistItemsSelectedEvent(selected)),
+                  onToggleItem: (id) => context.read<DownloadBloc>().add(
+                    TogglePlaylistItemEvent(id),
+                  ),
+                  onToggleAll: (selected) => context.read<DownloadBloc>().add(
+                    SetAllPlaylistItemsSelectedEvent(selected),
+                  ),
                   onDownloadSingle: (id) =>
                       _enqueueSingleFromPlaylist(playlist, id),
                 ),
@@ -775,7 +809,7 @@ class HomeTabState extends State<HomeTab> {
               ],
 
               // Music recognition: compact secondary row
-              if (!hasPreview) ...[
+              if (!hasPreview && !VyroDevice.isTv) ...[
                 const SizedBox(height: 20),
                 Semantics(
                   button: true,
@@ -864,30 +898,36 @@ class _ModeChip extends StatelessWidget {
       button: true,
       selected: selected,
       label: label,
-      child: Material(
-        color: selected ? tokens.primary : tokens.elevated,
-        borderRadius: VyroDimensions.radiusFull,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44, minWidth: 88),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icon, size: 18, color: fg),
-                  const SizedBox(width: 6),
-                  Text(
-                    label,
-                    style: VyroTypography.label.copyWith(
-                      color: fg,
-                      fontSize: 13,
+      child: VyroTvFocusRing(
+        radius: 28,
+        child: Material(
+          color: selected ? tokens.primary : tokens.elevated,
+          borderRadius: VyroDimensions.radiusFull,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: vyroTvMinTarget(44),
+                minWidth: 88,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, size: 18, color: fg),
+                    const SizedBox(width: 6),
+                    Text(
+                      label,
+                      style: VyroTypography.label.copyWith(
+                        color: fg,
+                        fontSize: 13,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -997,35 +1037,38 @@ class _MixedVideoPlaylistToggle extends StatelessWidget {
     required VoidCallback onTap,
   }) {
     return Expanded(
-      child: Material(
-        color: active ? tokens.primary : Colors.transparent,
-        borderRadius: VyroDimensions.radiusFull,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 44),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            alignment: Alignment.center,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    icon,
-                    size: 18,
-                    color: active ? tokens.onPrimary : tokens.textSecondary,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    label,
-                    style: VyroTypography.label.copyWith(
-                      fontSize: 12.5,
+      child: VyroTvFocusRing(
+        radius: 28,
+        child: Material(
+          color: active ? tokens.primary : Colors.transparent,
+          borderRadius: VyroDimensions.radiusFull,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              constraints: BoxConstraints(minHeight: vyroTvMinTarget(44)),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              alignment: Alignment.center,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      icon,
+                      size: 18,
                       color: active ? tokens.onPrimary : tokens.textSecondary,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 6),
+                    Text(
+                      label,
+                      style: VyroTypography.label.copyWith(
+                        fontSize: 12.5,
+                        color: active ? tokens.onPrimary : tokens.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

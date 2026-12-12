@@ -8,6 +8,7 @@ import '../../../../core/theme/vyro_dimensions.dart';
 import '../../../../core/theme/vyro_typography.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../data/models/download_task.dart';
+import 'vyro_tv_focus_ring.dart';
 
 class CompletedTaskCard extends StatelessWidget {
   final DownloadTask task;
@@ -34,14 +35,16 @@ class CompletedTaskCard extends StatelessWidget {
       );
       if (result.type != ResultType.done && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo abrir el archivo: ${result.message}')),
+          SnackBar(
+            content: Text('No se pudo abrir el archivo: ${result.message}'),
+          ),
         );
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al abrir: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error al abrir: $e')));
       }
     }
   }
@@ -49,10 +52,7 @@ class CompletedTaskCard extends StatelessWidget {
   Future<void> _shareFile() async {
     if (task.savedPath == null) return;
     await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile(task.savedPath!)],
-        title: task.title,
-      ),
+      ShareParams(files: [XFile(task.savedPath!)], title: task.title),
     );
   }
 
@@ -68,8 +68,9 @@ class CompletedTaskCard extends StatelessWidget {
             return AlertDialog(
               title: Text(
                 'Eliminar elemento',
-                style: VyroTypography.headingSmall
-                    .copyWith(color: tokens.textPrimary),
+                style: VyroTypography.headingSmall.copyWith(
+                  color: tokens.textPrimary,
+                ),
               ),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -97,8 +98,9 @@ class CompletedTaskCard extends StatelessWidget {
                         Expanded(
                           child: Text(
                             'Borrar archivo físico del disco',
-                            style: VyroTypography.bodyMedium
-                                .copyWith(color: tokens.textPrimary),
+                            style: VyroTypography.bodyMedium.copyWith(
+                              color: tokens.textPrimary,
+                            ),
                           ),
                         ),
                       ],
@@ -111,8 +113,9 @@ class CompletedTaskCard extends StatelessWidget {
                   onPressed: () => Navigator.pop(ctx),
                   child: Text(
                     'Cancelar',
-                    style: VyroTypography.label
-                        .copyWith(color: tokens.textSecondary),
+                    style: VyroTypography.label.copyWith(
+                      color: tokens.textSecondary,
+                    ),
                   ),
                 ),
                 ElevatedButton(
@@ -130,8 +133,9 @@ class CompletedTaskCard extends StatelessWidget {
                   },
                   child: Text(
                     'Eliminar',
-                    style:
-                        VyroTypography.label.copyWith(color: VyroColors.white),
+                    style: VyroTypography.label.copyWith(
+                      color: VyroColors.white,
+                    ),
                   ),
                 ),
               ],
@@ -152,8 +156,7 @@ class CompletedTaskCard extends StatelessWidget {
         ? dateFormat.format(task.completedAt!)
         : 'Reciente';
 
-    final icon =
-        isAudio ? Icons.music_note_rounded : Icons.videocam_outlined;
+    final icon = isAudio ? Icons.music_note_rounded : Icons.videocam_outlined;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
@@ -219,72 +222,89 @@ class CompletedTaskCard extends StatelessWidget {
           const SizedBox(width: 4),
           Tooltip(
             message: 'Reproducir',
-            child: Material(
-              color: tokens.primary.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(16),
-              child: InkWell(
-                onTap: () => _openFile(context),
+            child: VyroTvFocusRing(
+              radius: 16,
+              child: Material(
+                color: tokens.primary.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(16),
-                child: SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: Icon(
-                    Icons.play_arrow_rounded,
-                    size: 24,
-                    color: tokens.primary,
+                child: InkWell(
+                  onTap: () => _openFile(context),
+                  borderRadius: BorderRadius.circular(16),
+                  child: SizedBox(
+                    width: vyroTvMinTarget(44),
+                    height: vyroTvMinTarget(44),
+                    child: Icon(
+                      Icons.play_arrow_rounded,
+                      size: 24,
+                      color: tokens.primary,
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-          PopupMenuButton<String>(
-            tooltip: 'Más opciones',
-            color: tokens.elevated,
-            icon: Icon(
-              Icons.more_vert_rounded,
-              size: 22,
-              color: tokens.textSecondary,
+          VyroTvFocusRing(
+            radius: 28,
+            child: PopupMenuButton<String>(
+              tooltip: 'Más opciones',
+              color: tokens.elevated,
+              icon: Icon(
+                Icons.more_vert_rounded,
+                size: 22,
+                color: tokens.textSecondary,
+              ),
+              constraints: BoxConstraints(
+                minWidth: vyroTvMinTarget(44),
+                minHeight: vyroTvMinTarget(44),
+              ),
+              onSelected: (value) {
+                if (value == 'share') {
+                  _shareFile();
+                } else if (value == 'delete') {
+                  _showDeleteDialog(context);
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem<String>(
+                  value: 'share',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.share_outlined,
+                        size: 18,
+                        color: tokens.textSecondary,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        'Compartir',
+                        style: VyroTypography.bodyMedium.copyWith(
+                          color: tokens.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.delete_outline_rounded,
+                        size: 18,
+                        color: tokens.error,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        'Eliminar',
+                        style: VyroTypography.bodyMedium.copyWith(
+                          color: tokens.error,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-            onSelected: (value) {
-              if (value == 'share') {
-                _shareFile();
-              } else if (value == 'delete') {
-                _showDeleteDialog(context);
-              }
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem<String>(
-                value: 'share',
-                child: Row(
-                  children: [
-                    Icon(Icons.share_outlined,
-                        size: 18, color: tokens.textSecondary),
-                    const SizedBox(width: 10),
-                    Text(
-                      'Compartir',
-                      style: VyroTypography.bodyMedium
-                          .copyWith(color: tokens.textPrimary),
-                    ),
-                  ],
-                ),
-              ),
-              PopupMenuItem<String>(
-                value: 'delete',
-                child: Row(
-                  children: [
-                    Icon(Icons.delete_outline_rounded,
-                        size: 18, color: tokens.error),
-                    const SizedBox(width: 10),
-                    Text(
-                      'Eliminar',
-                      style: VyroTypography.bodyMedium
-                          .copyWith(color: tokens.error),
-                    ),
-                  ],
-                ),
-              ),
-            ],
           ),
         ],
       ),

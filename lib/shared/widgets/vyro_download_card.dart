@@ -4,6 +4,7 @@ import '../../core/theme/vyro_motion.dart';
 import '../../core/theme/vyro_typography.dart';
 import '../../core/utils/formatters.dart';
 import '../../features/downloader/data/models/download_task.dart';
+import '../../features/downloader/presentation/widgets/vyro_tv_focus_ring.dart';
 import 'vyro_progress.dart';
 
 /// Borderless tonal queue row. State is carried by the squircle glyph at the
@@ -155,20 +156,23 @@ class VyroDownloadCard extends StatelessWidget {
         if (status == DownloadStatus.failed)
           Align(
             alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: onRetry,
-              style: TextButton.styleFrom(
-                foregroundColor: tokens.error,
-                minimumSize: const Size(44, 44),
-                padding: const EdgeInsets.only(right: 12),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                alignment: Alignment.centerLeft,
-              ),
-              child: Text(
-                'Reintentar',
-                style: VyroTypography.label.copyWith(
-                  fontSize: 13,
-                  color: tokens.error,
+            child: VyroTvFocusRing(
+              radius: 28,
+              child: TextButton(
+                onPressed: onRetry,
+                style: TextButton.styleFrom(
+                  foregroundColor: tokens.error,
+                  minimumSize: Size(44, vyroTvMinTarget(44)),
+                  padding: const EdgeInsets.only(right: 12),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  alignment: Alignment.centerLeft,
+                ),
+                child: Text(
+                  'Reintentar',
+                  style: VyroTypography.label.copyWith(
+                    fontSize: 13,
+                    color: tokens.error,
+                  ),
                 ),
               ),
             ),
@@ -363,13 +367,19 @@ class _QuietIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      onPressed: onPressed,
-      tooltip: tooltip,
-      icon: Icon(icon, size: 22, color: color),
-      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-      padding: EdgeInsets.zero,
-      splashRadius: 22,
+    return VyroTvFocusRing(
+      radius: 28,
+      child: IconButton(
+        onPressed: onPressed,
+        tooltip: tooltip,
+        icon: Icon(icon, size: 22, color: color),
+        constraints: BoxConstraints(
+          minWidth: vyroTvMinTarget(44),
+          minHeight: vyroTvMinTarget(44),
+        ),
+        padding: EdgeInsets.zero,
+        splashRadius: 22,
+      ),
     );
   }
 }

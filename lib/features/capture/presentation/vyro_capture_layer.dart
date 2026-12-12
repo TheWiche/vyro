@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/platform/vyro_device.dart';
 import '../../../core/theme/vyro_colors.dart';
 import '../../../core/theme/vyro_motion.dart';
 import '../../../core/theme/vyro_typography.dart';
@@ -18,6 +19,10 @@ class VyroCaptureLayer extends StatefulWidget {
   final bool side;
   final double sideWidth;
 
+  /// TV: remote-driven drawer. Traps focus while open, focuses the close
+  /// button on open and hands focus back to whatever had it on close.
+  final bool tv;
+
   const VyroCaptureLayer({
     super.key,
     required this.open,
@@ -27,6 +32,7 @@ class VyroCaptureLayer extends StatefulWidget {
     this.queueCount = 0,
     this.side = false,
     this.sideWidth = 520,
+    this.tv = false,
   });
 
   @override
@@ -38,6 +44,9 @@ class VyroCaptureLayerState extends State<VyroCaptureLayer>
   late final AnimationController _c;
   int _tab = 0;
   double _drag = 0;
+  final FocusScopeNode _scope = FocusScopeNode(debugLabel: 'VyroCaptureScope');
+  final FocusNode _closeNode = FocusNode(debugLabel: 'VyroCaptureClose');
+  FocusNode? _returnFocus;
 
   /// 0 = Guardar por enlace, 1 = Cola.
   void showTab(int tab) => setState(() => _tab = tab);
@@ -55,6 +64,7 @@ class VyroCaptureLayerState extends State<VyroCaptureLayer>
     if (widget.open != oldWidget.open) {
       final reduce = VyroThemeTokens.of(context).reduceAnimations;
       final target = widget.open ? 1.0 : 0.0;
+      if (widget.tv) _handleTvFocus();
       if (reduce) {
         _c.value = target;
       } else {
@@ -63,9 +73,32 @@ class VyroCaptureLayerState extends State<VyroCaptureLayer>
     }
   }
 
+  void _handleTvFocus() {
+    if (widget.open) {
+      final current = FocusManager.instance.primaryFocus;
+      if (current != null && !current.ancestors.contains(_scope)) {
+        _returnFocus = current;
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && widget.open) _closeNode.requestFocus();
+      });
+    } else {
+      final back = _returnFocus;
+      _returnFocus = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || widget.open) return;
+        if (back != null && back.context != null && back.canRequestFocus) {
+          back.requestFocus();
+        }
+      });
+    }
+  }
+
   @override
   void dispose() {
     _c.dispose();
+    _scope.dispose();
+    _closeNode.dispose();
     super.dispose();
   }
 
@@ -78,7 +111,10 @@ class VyroCaptureLayerState extends State<VyroCaptureLayer>
       animation: _c,
       builder: (context, _) {
         final t = _c.value;
-        return Offstage(
+        final tvInsets = widget.tv
+            ? VyroDevice.tvSafeInsets(context)
+            : EdgeInsets.zero;
+        Widget layer = Offstage(
           offstage: _c.isDismissed,
           child: Stack(
             children: [
@@ -105,9 +141,11 @@ class VyroCaptureLayerState extends State<VyroCaptureLayer>
                       color: tokens.background,
                       borderRadius: widget.side
                           ? const BorderRadius.horizontal(
-                              left: Radius.circular(32))
+                              left: Radius.circular(32),
+                            )
                           : const BorderRadius.vertical(
-                              top: Radius.circular(32)),
+                              top: Radius.circular(32),
+                            ),
                       border: Border(
                         top: widget.side
                             ? BorderSide.none
@@ -124,12 +162,18 @@ class VyroCaptureLayerState extends State<VyroCaptureLayer>
                       ),
                     ),
                     clipBehavior: Clip.antiAlias,
+                    padding: EdgeInsets.only(
+                      top: tvInsets.top,
+                      bottom: tvInsets.bottom,
+                      right: tvInsets.right,
+                    ),
                     child: Column(
                       children: [
                         GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onVerticalDragUpdate: (d) => setState(
-                              () => _drag = (_drag + d.delta.dy).clamp(0, 900)),
+                            () => _drag = (_drag + d.delta.dy).clamp(0, 900),
+                          ),
                           onVerticalDragEnd: (d) {
                             final close =
                                 _drag > 140 || (d.primaryVelocity ?? 0) > 700;
@@ -140,15 +184,16 @@ class VyroCaptureLayerState extends State<VyroCaptureLayer>
                             children: [
                               SizedBox(height: widget.side ? 18 : 10),
                               if (!widget.side)
-                              Container(
-                                width: 38,
-                                height: 4,
-                                decoration: BoxDecoration(
-                                  color: tokens.textSecondary
-                                      .withValues(alpha: 0.4),
-                                  borderRadius: BorderRadius.circular(2),
+                                Container(
+                                  width: 38,
+                                  height: 4,
+                                  decoration: BoxDecoration(
+                                    color: tokens.textSecondary.withValues(
+                                      alpha: 0.4,
+                                    ),
+                                    borderRadius: BorderRadius.circular(2),
+                                  ),
                                 ),
-                              ),
                               const SizedBox(height: 10),
                               VyroEditorialTabs(
                                 labels: [
@@ -161,6 +206,7 @@ class VyroCaptureLayerState extends State<VyroCaptureLayer>
                                 onChanged: (i) => setState(() => _tab = i),
                                 activeSize: 28,
                                 trailing: IconButton(
+                                  focusNode: widget.tv ? _closeNode : null,
                                   onPressed: widget.onClose,
                                   tooltip: 'Cerrar',
                                   icon: Icon(
@@ -170,8 +216,12 @@ class VyroCaptureLayerState extends State<VyroCaptureLayer>
                                 ),
                               ),
                               Padding(
-                                padding:
-                                    const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                                padding: const EdgeInsets.fromLTRB(
+                                  20,
+                                  0,
+                                  20,
+                                  8,
+                                ),
                                 child: Align(
                                   alignment: Alignment.centerLeft,
                                   child: Text(
@@ -190,7 +240,18 @@ class VyroCaptureLayerState extends State<VyroCaptureLayer>
                         Expanded(
                           child: IndexedStack(
                             index: _tab,
-                            children: [widget.capture, widget.queue],
+                            children: widget.tv
+                                ? [
+                                    ExcludeFocus(
+                                      excluding: _tab != 0,
+                                      child: widget.capture,
+                                    ),
+                                    ExcludeFocus(
+                                      excluding: _tab != 1,
+                                      child: widget.queue,
+                                    ),
+                                  ]
+                                : [widget.capture, widget.queue],
                           ),
                         ),
                       ],
@@ -201,6 +262,13 @@ class VyroCaptureLayerState extends State<VyroCaptureLayer>
             ],
           ),
         );
+        if (widget.tv) {
+          layer = ExcludeFocus(
+            excluding: !widget.open,
+            child: FocusScope(node: _scope, child: layer),
+          );
+        }
+        return layer;
       },
     );
   }

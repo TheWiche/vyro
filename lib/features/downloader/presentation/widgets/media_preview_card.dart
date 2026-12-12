@@ -5,6 +5,7 @@ import '../../../../core/theme/vyro_typography.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../shared/widgets/vyro_card.dart';
 import '../../data/models/media_metadata.dart';
+import 'vyro_tv_focus_ring.dart';
 
 class MediaPreviewCard extends StatelessWidget {
   final MediaMetadata metadata;
@@ -134,15 +135,21 @@ class MediaPreviewCard extends StatelessWidget {
               ],
             ),
           ),
-          IconButton(
-            onPressed: onClear,
-            tooltip: 'Quitar',
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-            padding: EdgeInsets.zero,
-            icon: Icon(
-              Icons.close_rounded,
-              size: 20,
-              color: tokens.textSecondary,
+          VyroTvFocusRing(
+            radius: 28,
+            child: IconButton(
+              onPressed: onClear,
+              tooltip: 'Quitar',
+              constraints: BoxConstraints(
+                minWidth: vyroTvMinTarget(44),
+                minHeight: vyroTvMinTarget(44),
+              ),
+              padding: EdgeInsets.zero,
+              icon: Icon(
+                Icons.close_rounded,
+                size: 20,
+                color: tokens.textSecondary,
+              ),
             ),
           ),
         ],

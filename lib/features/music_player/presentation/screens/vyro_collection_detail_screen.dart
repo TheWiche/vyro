@@ -2,12 +2,14 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/platform/vyro_device.dart';
 import '../../../../core/services/settings_service.dart';
 import '../../../../core/theme/vyro_colors.dart';
 import '../../../../core/theme/vyro_motion.dart';
 import '../../../../core/theme/vyro_typography.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../shared/widgets/vyro_art.dart';
+import '../../../../shared/widgets/vyro_focusable.dart';
 import '../../../../shared/widgets/vyro_pulse.dart';
 import '../../../downloader/data/models/download_task.dart';
 import '../../../downloader/data/models/media_metadata.dart';
@@ -302,6 +304,9 @@ class _VyroCollectionDetailScreenState
         : Color.lerp(tokens.background, tint, 0.06)!;
     final currentPath = playerState.currentTrack?.path;
     final playing = playerState.isPlaying;
+    final tv = VyroDevice.isTv;
+    final tvInsets = VyroDevice.tvSafeInsets(context);
+    final leftArt = tv ? 240.0 : 340.0;
 
     void trailing(BuildContext ctx, int index, VyroAudioTrack track) {
       if (_isLocal && localPl != null) {
@@ -372,9 +377,9 @@ class _VyroCollectionDetailScreenState
     }
 
     final left = Padding(
-      padding: const EdgeInsets.fromLTRB(40, 0, 32, 0),
+      padding: EdgeInsets.fromLTRB(tv ? 24 : 40, 0, 32, 0),
       child: SizedBox(
-        width: 340,
+        width: leftArt,
         child: SingleChildScrollView(
           physics: const ClampingScrollPhysics(),
           padding: const EdgeInsets.only(top: 12, bottom: 32),
@@ -384,6 +389,7 @@ class _VyroCollectionDetailScreenState
               Align(
                 alignment: Alignment.centerLeft,
                 child: IconButton(
+                  autofocus: tv && tracks.isEmpty,
                   onPressed: () => Navigator.of(context).maybePop(),
                   tooltip: 'Volver (Esc)',
                   constraints: const BoxConstraints(
@@ -400,7 +406,7 @@ class _VyroCollectionDetailScreenState
               const SizedBox(height: 12),
               DecoratedBox(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(isArtist ? 340 : 28),
+                  borderRadius: BorderRadius.circular(isArtist ? leftArt : 28),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.35),
@@ -412,7 +418,7 @@ class _VyroCollectionDetailScreenState
                 child: VyroArt(
                   artworkPath: localArtworkPath,
                   thumbnailUrl: thumbUrl,
-                  size: 340,
+                  size: leftArt,
                   radius: 28,
                   circle: isArtist,
                   cacheSize: 720,
@@ -488,7 +494,12 @@ class _VyroCollectionDetailScreenState
                 const SizedBox(height: 22),
                 Row(
                   children: [
-                    Semantics(
+                    _tvFocusable(
+                      autofocus: true,
+                      radius: 20,
+                      scale: 1.08,
+                      onTap: () => _playAll(tracks),
+                      child: Semantics(
                       button: true,
                       label: 'Reproducir',
                       child: Tooltip(
@@ -499,6 +510,7 @@ class _VyroCollectionDetailScreenState
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
                             onTap: () => _playAll(tracks),
+                            canRequestFocus: !tv,
                             mouseCursor: SystemMouseCursors.click,
                             child: SizedBox(
                               width: 56,
@@ -512,6 +524,7 @@ class _VyroCollectionDetailScreenState
                           ),
                         ),
                       ),
+                    ),
                     ),
                     const SizedBox(width: 6),
                     _ActionIcon(
@@ -632,7 +645,7 @@ class _VyroCollectionDetailScreenState
             Navigator.of(context).maybePop(),
       },
       child: Focus(
-        autofocus: true,
+        autofocus: !tv,
         child: Stack(
           children: [
             Positioned(
@@ -652,15 +665,69 @@ class _VyroCollectionDetailScreenState
                 ),
               ),
             ),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                left,
-                Expanded(child: right),
-              ],
+            Padding(
+              padding: tvInsets,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  left,
+                  Expanded(child: right),
+                ],
+              ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// TV only: D-pad focus + ring around a custom tappable.
+  Widget _tvFocusable({
+    required Widget child,
+    required VoidCallback onTap,
+    bool autofocus = false,
+    double radius = 14,
+    double scale = 1.03,
+  }) {
+    if (!VyroDevice.isTv) return child;
+    return VyroFocusable(
+      onTap: onTap,
+      autofocus: autofocus,
+      borderRadius: radius,
+      focusScale: scale,
+      child: child,
+    );
+  }
+
+  /// TV only: ten-foot text (+15%) and visible focus on buttons / inkwells.
+  Widget _tvScope(BuildContext context, VyroThemeTokens tokens, Widget child) {
+    if (!VyroDevice.isTv) return child;
+    final theme = Theme.of(context);
+    final media = MediaQuery.of(context);
+    return MediaQuery(
+      data: media.copyWith(
+        textScaler: TextScaler.linear(media.textScaler.scale(1.0) * 1.15),
+      ),
+      child: Theme(
+        data: theme.copyWith(
+          focusColor: tokens.primary.withValues(alpha: 0.22),
+          iconButtonTheme: IconButtonThemeData(
+            style: ButtonStyle(
+              shape: const WidgetStatePropertyAll(CircleBorder()),
+              side: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.focused)
+                    ? BorderSide(color: tokens.primary, width: 3)
+                    : null,
+              ),
+              backgroundColor: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.focused)
+                    ? tokens.primary.withValues(alpha: 0.16)
+                    : null,
+              ),
+            ),
+          ),
+        ),
+        child: child,
       ),
     );
   }
@@ -1079,8 +1146,11 @@ class _VyroCollectionDetailScreenState
 
               return LayoutBuilder(
                 builder: (context, constraints) {
-                  if (constraints.maxWidth >= 900) {
-                    return _buildDesktop(
+                  if (constraints.maxWidth >= 900 || VyroDevice.isTv) {
+                    return _tvScope(
+                      context,
+                      tokens,
+                      _buildDesktop(
                       context,
                       tokens: tokens,
                       tint: tint,
@@ -1094,6 +1164,7 @@ class _VyroCollectionDetailScreenState
                       localArtworkPath: localArtworkPath,
                       tracks: tracks,
                       isArtist: isArtist,
+                    ),
                     );
                   }
                   return phoneLayout();
@@ -1366,7 +1437,8 @@ class _DesktopTrackRowState extends State<_DesktopTrackRow> {
       );
     }
 
-    return MouseRegion(
+    final tv = VyroDevice.isTv;
+    Widget row = MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
@@ -1382,6 +1454,7 @@ class _DesktopTrackRowState extends State<_DesktopTrackRow> {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: widget.onTap,
+            canRequestFocus: !tv,
             mouseCursor: SystemMouseCursors.click,
             hoverColor: Colors.transparent,
             focusColor: tokens.primary.withValues(alpha: 0.10),
@@ -1460,7 +1533,7 @@ class _DesktopTrackRowState extends State<_DesktopTrackRow> {
                     width: 88,
                     child: AnimatedOpacity(
                       duration: dur,
-                      opacity: (_hover || active) ? 1 : 0,
+                      opacity: (_hover || active || tv) ? 1 : 0,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
@@ -1506,6 +1579,23 @@ class _DesktopTrackRowState extends State<_DesktopTrackRow> {
         ),
       ),
     );
+    if (tv) {
+      row = VyroFocusable(
+        onTap: widget.onTap,
+        onLongPress: () {
+          final box = context.findRenderObject() as RenderBox?;
+          if (box == null) return;
+          widget.onContext(
+            box.localToGlobal(Offset(box.size.width / 2, box.size.height / 2)),
+          );
+        },
+        borderRadius: 14,
+        focusScale: 1.01,
+        ringWidth: 2,
+        child: row,
+      );
+    }
+    return row;
   }
 }
 
@@ -1716,7 +1806,7 @@ class _CarouselCardState extends State<_CarouselCard> {
     final tokens = widget.tokens;
     final isArtist = widget.isArtist;
 
-    return MouseRegion(
+    Widget card = MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
@@ -1769,5 +1859,14 @@ class _CarouselCardState extends State<_CarouselCard> {
         ),
       ),
     );
+    if (VyroDevice.isTv) {
+      card = VyroFocusable(
+        onTap: () => VyroCollectionDetailScreen.openCollection(context, item),
+        borderRadius: 24,
+        focusScale: 1.04,
+        child: card,
+      );
+    }
+    return card;
   }
 }

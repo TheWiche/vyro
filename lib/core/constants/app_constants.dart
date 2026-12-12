@@ -8,6 +8,8 @@ class AppConstants {
   static const String githubRepo = 'vyro';
   static const String githubLatestReleaseApiUrl =
       'https://api.github.com/repos/$githubOwner/$githubRepo/releases/latest';
+  static const String githubReleasesListApiUrl =
+      'https://api.github.com/repos/$githubOwner/$githubRepo/releases?per_page=30';
   static const String githubReleasesUrl =
       'https://github.com/$githubOwner/$githubRepo/releases';
 

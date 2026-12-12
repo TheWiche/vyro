@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../core/platform/vyro_device.dart';
 import '../../core/theme/vyro_colors.dart';
+import 'vyro_focusable.dart';
 
 class VyroCard extends StatelessWidget {
   final Widget child;
@@ -30,6 +32,9 @@ class VyroCard extends StatelessWidget {
     final inner =
         padding != null ? Padding(padding: padding!, child: child) : child;
 
+    // TV: cards are D-pad focus targets (Select activates) with a visible ring.
+    final tvTappable = VyroDevice.isTv && onTap != null;
+
     return Material(
       color: bg,
       shape: RoundedRectangleBorder(
@@ -39,13 +44,19 @@ class VyroCard extends StatelessWidget {
             : BorderSide.none,
       ),
       clipBehavior: Clip.antiAlias,
-      child: onTap != null
-          ? InkWell(
+      child: tvTappable
+          ? VyroFocusable(
               onTap: onTap,
-              borderRadius: radius,
+              borderRadius: radius.topLeft.x,
               child: inner,
             )
-          : inner,
+          : onTap != null
+              ? InkWell(
+                  onTap: onTap,
+                  borderRadius: radius,
+                  child: inner,
+                )
+              : inner,
     );
   }
 }

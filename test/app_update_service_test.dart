@@ -184,7 +184,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Actualización disponible'), findsOneWidget);
-      expect(find.text('v3.1.1  ->  v3.2.0'), findsOneWidget);
+      expect(find.text('v3.1.1  →  v3.2.0'), findsOneWidget);
       expect(find.text('vyro_v3.2.0_arm64.apk'), findsOneWidget);
       expect(find.text('Descargar e instalar'), findsOneWidget);
       expect(find.text('Más tarde'), findsOneWidget);

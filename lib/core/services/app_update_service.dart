@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../constants/app_constants.dart';
+import '../platform/vyro_device.dart';
 import 'native_platform_service.dart';
 import 'settings_service.dart';
 
@@ -13,18 +15,57 @@ class VyroUpdateAsset {
   final String downloadUrl;
   final int sizeBytes;
 
+  /// Lower-case hex SHA-256 published by GitHub (`digest: sha256:...`), if any.
+  final String? sha256;
+
   const VyroUpdateAsset({
     required this.name,
     required this.downloadUrl,
     required this.sizeBytes,
+    this.sha256,
   });
 
   factory VyroUpdateAsset.fromJson(Map<String, dynamic> json) {
+    final digest = (json['digest'] ?? '').toString().trim().toLowerCase();
     return VyroUpdateAsset(
       name: (json['name'] ?? '').toString().trim(),
       downloadUrl: (json['browser_download_url'] ?? '').toString().trim(),
       sizeBytes: (json['size'] is num) ? (json['size'] as num).toInt() : 0,
+      sha256: digest.startsWith('sha256:') ? digest.substring(7) : null,
     );
+  }
+}
+
+/// Independent release stream per platform. Each one has its own GitHub
+/// release tag (`android-v3.6.1`, `tv-v3.6.1`, `windows-v3.6.1`), so shipping a
+/// fix for one platform never prompts users of the others.
+enum VyroUpdateChannel {
+  android('android', 'Android'),
+  tv('tv', 'Android TV'),
+  windows('windows', 'Windows');
+
+  final String tagPrefix;
+  final String label;
+  const VyroUpdateChannel(this.tagPrefix, this.label);
+
+  /// Channel of the running app.
+  static VyroUpdateChannel current() {
+    if (Platform.isWindows) return VyroUpdateChannel.windows;
+    if (VyroDevice.isTv) return VyroUpdateChannel.tv;
+    return VyroUpdateChannel.android;
+  }
+
+  /// Parses the channel out of a tag such as `windows-v3.6.1`.
+  /// Returns `null` for legacy combined tags (`v3.5.0`).
+  static VyroUpdateChannel? fromTag(String tag) {
+    final m = RegExp(r'^(android|tv|windows)[-_]', caseSensitive: false)
+        .firstMatch(tag.trim());
+    if (m == null) return null;
+    final prefix = m.group(1)!.toLowerCase();
+    for (final c in VyroUpdateChannel.values) {
+      if (c.tagPrefix == prefix) return c;
+    }
+    return null;
   }
 }
 
@@ -39,6 +80,12 @@ class VyroUpdateRelease {
   final List<VyroUpdateAsset> assets;
   final VyroUpdateAsset? recommendedAsset;
 
+  /// Platform this release targets, or `null` for a legacy combined release
+  /// (plain `vX.Y.Z` tag) that serves every platform it has an asset for.
+  final VyroUpdateChannel? channel;
+  final bool isDraft;
+  final bool isPrerelease;
+
   const VyroUpdateRelease({
     required this.tagName,
     required this.version,
@@ -48,6 +95,9 @@ class VyroUpdateRelease {
     required this.publishedAt,
     required this.assets,
     required this.recommendedAsset,
+    this.channel,
+    this.isDraft = false,
+    this.isPrerelease = false,
   });
 
   factory VyroUpdateRelease.fromGitHubJson(
@@ -84,6 +134,9 @@ class VyroUpdateRelease {
       publishedAt: publishedAt,
       assets: assets,
       recommendedAsset: recommended,
+      channel: VyroUpdateChannel.fromTag(tagName),
+      isDraft: json['draft'] == true,
+      isPrerelease: json['prerelease'] == true,
     );
   }
 }
@@ -102,6 +155,11 @@ class VyroUpdateCheckResult {
   final VyroUpdateRelease? release;
   final String? errorMessage;
   final DateTime checkedAt;
+  final VyroUpdateChannel channel;
+
+  /// Every release of this platform newer than the installed version, newest
+  /// first. Lets the dialog show what changed across skipped versions.
+  final List<VyroUpdateRelease> changelog;
 
   VyroUpdateCheckResult({
     required this.status,
@@ -109,6 +167,8 @@ class VyroUpdateCheckResult {
     required this.deviceAbi,
     this.release,
     this.errorMessage,
+    this.channel = VyroUpdateChannel.android,
+    this.changelog = const [],
     DateTime? checkedAt,
   }) : checkedAt = checkedAt ?? DateTime.now();
 
@@ -138,6 +198,10 @@ class AppUpdateService {
   /// Normalizes `"v3.2.0+34"`, `"V3.2.0"`, or `"3.2.0-beta.1"` to `"3.2.0"`.
   static String normalizeVersion(String raw) {
     var v = raw.trim();
+    v = v.replaceFirst(
+      RegExp(r'^(android|tv|windows)[-_]', caseSensitive: false),
+      '',
+    );
     if (v.startsWith('v') || v.startsWith('V')) {
       v = v.substring(1).trim();
     }
@@ -257,7 +321,47 @@ class AppUpdateService {
     return supportedAbis.first.trim();
   }
 
-  /// Queries GitHub Releases `/latest` and evaluates whether a newer release exists.
+  /// Releases that can update [channel], newest first.
+  ///
+  /// A release qualifies when it targets that channel (`android-v…`, `tv-v…`,
+  /// `windows-v…`), or is a legacy combined release (`v…`) that ships a package
+  /// for it. Drafts, pre-releases and releases without a compatible package
+  /// (for example one still uploading) are ignored.
+  static List<VyroUpdateRelease> candidatesForChannel(
+    Iterable<VyroUpdateRelease> releases,
+    VyroUpdateChannel channel,
+  ) {
+    final out = releases.where((r) {
+      if (r.isDraft || r.isPrerelease || r.version.isEmpty) return false;
+      if (r.recommendedAsset == null) return false;
+      return r.channel == null || r.channel == channel;
+    }).toList();
+    out.sort((a, b) {
+      final byVersion = compareVersions(b.version, a.version);
+      if (byVersion != 0) return byVersion;
+      // Same version: a channel-specific release wins over a legacy one.
+      if ((a.channel != null) != (b.channel != null)) {
+        return a.channel != null ? -1 : 1;
+      }
+      final ad = a.publishedAt, bd = b.publishedAt;
+      if (ad != null && bd != null) return bd.compareTo(ad);
+      return 0;
+    });
+    return out;
+  }
+
+  static String _httpErrorMessage(http.Response response) {
+    if (response.statusCode == 403 || response.statusCode == 429) {
+      return 'GitHub limitó las consultas. Inténtalo de nuevo en unos minutos.';
+    }
+    if (response.statusCode == 404) {
+      return 'No se encontró el repositorio de actualizaciones.';
+    }
+    return 'GitHub respondió ${response.statusCode}';
+  }
+
+  /// Queries GitHub Releases and evaluates whether a newer release exists for
+  /// this platform ([VyroUpdateChannel.current]).
   ///
   /// When [ignoreSkipped] is `false` (startup check), a previously skipped version
   /// returns [VyroUpdateCheckStatus.skippedByUser]. Manual checks set
@@ -266,6 +370,7 @@ class AppUpdateService {
     bool ignoreSkipped = false,
     String? currentVersionOverride,
     List<String>? supportedAbisOverride,
+    VyroUpdateChannel? channelOverride,
     http.Client? client,
   }) async {
     if (_isChecking && !ignoreSkipped && latestCheckNotifier.value != null) {
@@ -274,17 +379,36 @@ class AppUpdateService {
     _isChecking = true;
     final ownsClient = client == null;
     final httpClient = client ?? http.Client();
+    final channel = channelOverride ?? VyroUpdateChannel.current();
+
+    String currentVersion = '';
+    String abiLabel = 'universal';
+    List<String> supportedAbis = const [];
+
+    VyroUpdateCheckResult publish(VyroUpdateCheckResult r) {
+      latestCheckNotifier.value = r;
+      return r;
+    }
+
+    VyroUpdateCheckResult failure(String message) => publish(
+          VyroUpdateCheckResult(
+            status: VyroUpdateCheckStatus.error,
+            currentVersion: currentVersion,
+            deviceAbi: abiLabel,
+            channel: channel,
+            errorMessage: message,
+          ),
+        );
 
     try {
-      final currentVersion =
-          currentVersionOverride ?? await NativePlatformService.instance.getAppVersion();
-      final supportedAbis =
-          supportedAbisOverride ?? await NativePlatformService.instance.getSupportedAbis();
-      final abiLabel = primaryAbiLabel(supportedAbis);
+      currentVersion = currentVersionOverride ??
+          await NativePlatformService.instance.getAppVersion();
+      supportedAbis = supportedAbisOverride ??
+          await NativePlatformService.instance.getSupportedAbis();
+      abiLabel = primaryAbiLabel(supportedAbis);
 
-      final uri = Uri.parse(AppConstants.githubLatestReleaseApiUrl);
       final response = await httpClient.get(
-        uri,
+        Uri.parse(AppConstants.githubReleasesListApiUrl),
         headers: const {
           'Accept': 'application/vnd.github+json',
           'User-Agent': 'VYRO-Updater',
@@ -292,107 +416,78 @@ class AppUpdateService {
       ).timeout(const Duration(seconds: 12));
 
       if (response.statusCode != 200) {
-        final result = VyroUpdateCheckResult(
-          status: VyroUpdateCheckStatus.error,
-          currentVersion: currentVersion,
-          deviceAbi: abiLabel,
-          errorMessage: 'GitHub respondió ${response.statusCode}',
-        );
-        latestCheckNotifier.value = result;
-        return result;
+        return failure(_httpErrorMessage(response));
       }
 
       final decoded = jsonDecode(response.body);
-      if (decoded is! Map<String, dynamic>) {
-        final result = VyroUpdateCheckResult(
-          status: VyroUpdateCheckStatus.error,
-          currentVersion: currentVersion,
-          deviceAbi: abiLabel,
-          errorMessage: 'Respuesta inválida de GitHub Releases',
-        );
-        latestCheckNotifier.value = result;
-        return result;
+      final rawReleases = decoded is List
+          ? decoded
+          : (decoded is Map<String, dynamic> ? [decoded] : null);
+      if (rawReleases == null) {
+        return failure('Respuesta inválida de GitHub Releases');
       }
 
-      if (decoded['draft'] == true) {
-        final result = VyroUpdateCheckResult(
-          status: VyroUpdateCheckStatus.upToDate,
-          currentVersion: currentVersion,
-          deviceAbi: abiLabel,
+      final parsed = rawReleases
+          .whereType<Map>()
+          .map(
+            (m) => VyroUpdateRelease.fromGitHubJson(
+              Map<String, dynamic>.from(m),
+              supportedAbis: supportedAbis,
+            ),
+          )
+          .toList();
+      final candidates = candidatesForChannel(parsed, channel);
+
+      if (candidates.isEmpty) {
+        return publish(
+          VyroUpdateCheckResult(
+            status: VyroUpdateCheckStatus.upToDate,
+            currentVersion: currentVersion,
+            deviceAbi: abiLabel,
+            channel: channel,
+          ),
         );
-        latestCheckNotifier.value = result;
-        return result;
       }
 
-      final release = VyroUpdateRelease.fromGitHubJson(
-        decoded,
-        supportedAbis: supportedAbis,
-      );
-
-      if (release.version.isEmpty) {
-        final result = VyroUpdateCheckResult(
-          status: VyroUpdateCheckStatus.error,
-          currentVersion: currentVersion,
-          deviceAbi: abiLabel,
-          errorMessage: 'La release no tiene etiqueta de versión válida',
+      final release = candidates.first;
+      if (!isNewerVersion(release.version, currentVersion)) {
+        return publish(
+          VyroUpdateCheckResult(
+            status: VyroUpdateCheckStatus.upToDate,
+            currentVersion: currentVersion,
+            deviceAbi: abiLabel,
+            release: release,
+            channel: channel,
+            changelog: [release],
+          ),
         );
-        latestCheckNotifier.value = result;
-        return result;
       }
 
-      final isNewer = isNewerVersion(release.version, currentVersion);
-      if (!isNewer) {
-        final result = VyroUpdateCheckResult(
-          status: VyroUpdateCheckStatus.upToDate,
+      final changelog = candidates
+          .where((r) => isNewerVersion(r.version, currentVersion))
+          .take(8)
+          .toList();
+
+      final skippedVersion = SettingsService.instance.getSkippedUpdateVersion();
+      final isSkipped = skippedVersion.isNotEmpty &&
+          compareVersions(skippedVersion, release.version) == 0;
+
+      return publish(
+        VyroUpdateCheckResult(
+          status: (!ignoreSkipped && isSkipped)
+              ? VyroUpdateCheckStatus.skippedByUser
+              : VyroUpdateCheckStatus.updateAvailable,
           currentVersion: currentVersion,
           deviceAbi: abiLabel,
           release: release,
-        );
-        latestCheckNotifier.value = result;
-        return result;
-      }
-
-      final skippedVersion = SettingsService.instance.getSkippedUpdateVersion();
-      final isSkipped =
-          skippedVersion.isNotEmpty &&
-          compareVersions(skippedVersion, release.version) == 0;
-
-      final result = VyroUpdateCheckResult(
-        status: (!ignoreSkipped && isSkipped)
-            ? VyroUpdateCheckStatus.skippedByUser
-            : VyroUpdateCheckStatus.updateAvailable,
-        currentVersion: currentVersion,
-        deviceAbi: abiLabel,
-        release: release,
+          channel: channel,
+          changelog: changelog,
+        ),
       );
-      latestCheckNotifier.value = result;
-      return result;
     } on TimeoutException {
-      final currentVersion =
-          currentVersionOverride ?? await NativePlatformService.instance.getAppVersion();
-      final supportedAbis =
-          supportedAbisOverride ?? await NativePlatformService.instance.getSupportedAbis();
-      final result = VyroUpdateCheckResult(
-        status: VyroUpdateCheckStatus.error,
-        currentVersion: currentVersion,
-        deviceAbi: primaryAbiLabel(supportedAbis),
-        errorMessage: 'Tiempo de espera agotado al conectar con GitHub',
-      );
-      latestCheckNotifier.value = result;
-      return result;
-    } catch (e) {
-      final currentVersion =
-          currentVersionOverride ?? await NativePlatformService.instance.getAppVersion();
-      final supportedAbis =
-          supportedAbisOverride ?? await NativePlatformService.instance.getSupportedAbis();
-      final result = VyroUpdateCheckResult(
-        status: VyroUpdateCheckStatus.error,
-        currentVersion: currentVersion,
-        deviceAbi: primaryAbiLabel(supportedAbis),
-        errorMessage: 'Sin conexión o error al buscar actualizaciones',
-      );
-      latestCheckNotifier.value = result;
-      return result;
+      return failure('Tiempo de espera agotado al conectar con GitHub');
+    } catch (_) {
+      return failure('Sin conexión o error al buscar actualizaciones');
     } finally {
       _isChecking = false;
       if (ownsClient) {
@@ -411,7 +506,7 @@ class AppUpdateService {
   }) async {
     final targetAsset = asset ?? release.recommendedAsset;
     if (targetAsset == null || targetAsset.downloadUrl.isEmpty) {
-      throw StateError('No hay ningún archivo APK compatible en esta release.');
+      throw StateError('No hay ningún paquete compatible con este dispositivo en esta versión.');
     }
 
     final nativeCache = await NativePlatformService.instance.getCacheDirectory();
@@ -450,7 +545,7 @@ class AppUpdateService {
           .timeout(const Duration(seconds: 20));
       if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
         throw HttpException(
-          'Error al descargar APK (HTTP ${streamed.statusCode})',
+          'Error al descargar la actualización (HTTP ${streamed.statusCode})',
           uri: request.url,
         );
       }
@@ -473,7 +568,22 @@ class AppUpdateService {
       sink = null;
 
       if (receivedBytes <= 0 || !await partFile.exists()) {
-        throw StateError('El archivo APK descargado está vacío.');
+        throw StateError('El archivo descargado está vacío.');
+      }
+      if (targetAsset.sizeBytes > 0 && receivedBytes != targetAsset.sizeBytes) {
+        throw StateError(
+          'La descarga quedó incompleta. Comprueba tu conexión e inténtalo de nuevo.',
+        );
+      }
+      final expectedSha = targetAsset.sha256;
+      if (expectedSha != null && expectedSha.isNotEmpty) {
+        final actual =
+            (await crypto.sha256.bind(partFile.openRead()).first).toString();
+        if (actual != expectedSha) {
+          throw StateError(
+            'El archivo descargado no coincide con el publicado. Inténtalo de nuevo.',
+          );
+        }
       }
 
       if (await finalFile.exists()) {

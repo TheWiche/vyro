@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../../../core/platform/vyro_device.dart';
 import '../../../../core/services/settings_service.dart';
 import '../../../../core/theme/vyro_colors.dart';
 import '../../../../core/theme/vyro_motion.dart';
@@ -11,6 +12,7 @@ import '../../../../core/theme/vyro_typography.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../shared/widgets/vyro_art.dart';
 import '../../../../shared/widgets/vyro_editorial_tabs.dart';
+import '../../../../shared/widgets/vyro_focusable.dart';
 import '../../../../shared/widgets/vyro_pulse.dart';
 import '../../../downloader/data/models/download_task.dart';
 import '../../../downloader/data/models/media_metadata.dart';
@@ -25,6 +27,24 @@ import '../widgets/vyro_timeline_bar.dart';
 
 Duration _motion(VyroThemeTokens tokens, Duration d) =>
     tokens.reduceAnimations ? Duration.zero : d;
+
+/// Focus ring + tint for Material icon buttons on TV (D-pad navigation).
+ButtonStyle? _tvIconStyle(VyroThemeTokens tokens) {
+  if (!VyroDevice.isTv) return null;
+  return ButtonStyle(
+    shape: const WidgetStatePropertyAll(CircleBorder()),
+    side: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.focused)
+          ? BorderSide(color: tokens.primary, width: 3)
+          : null,
+    ),
+    backgroundColor: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.focused)
+          ? tokens.primary.withValues(alpha: 0.16)
+          : null,
+    ),
+  );
+}
 
 const _sheetShape = RoundedRectangleBorder(
   borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
@@ -220,6 +240,10 @@ class VyroNowPlayingScreen extends StatefulWidget {
                                       borderRadius: BorderRadius.circular(20),
                                       clipBehavior: Clip.antiAlias,
                                       child: ListTile(
+                                        autofocus:
+                                            VyroDevice.isTv && isCurrent,
+                                        focusColor: tokens.primary
+                                            .withValues(alpha: 0.22),
                                         contentPadding:
                                             const EdgeInsets.symmetric(
                                           horizontal: 8,
@@ -227,18 +251,21 @@ class VyroNowPlayingScreen extends StatefulWidget {
                                         ),
                                         leading: ReorderableDragStartListener(
                                           index: index,
+                                          enabled: !VyroDevice.isTv,
                                           child: Row(
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
-                                              Padding(
-                                                padding:
-                                                    const EdgeInsets.all(8),
-                                                child: Icon(
-                                                  Icons.drag_indicator_rounded,
-                                                  size: 20,
-                                                  color: tokens.textSecondary,
+                                              if (!VyroDevice.isTv)
+                                                Padding(
+                                                  padding:
+                                                      const EdgeInsets.all(8),
+                                                  child: Icon(
+                                                    Icons
+                                                        .drag_indicator_rounded,
+                                                    size: 20,
+                                                    color: tokens.textSecondary,
+                                                  ),
                                                 ),
-                                              ),
                                               VyroArt(
                                                 artworkPath: item.artworkPath,
                                                 thumbnailUrl: item.thumbnailUrl,
@@ -432,7 +459,7 @@ class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
 
               return LayoutBuilder(
                 builder: (context, outer) {
-                  final desktop = outer.maxWidth >= 820;
+                  final desktop = outer.maxWidth >= 820 || VyroDevice.isTv;
                   final wash = tint == null
                       ? tokens.background
                       : Color.lerp(tokens.background, tint, desktop ? 0.24 : 0.18)!;
@@ -502,10 +529,17 @@ class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
   ) {
     final cubit = context.read<MusicPlayerCubit>();
     final compact = constraints.maxHeight < 760;
-    final leftWidth = constraints.maxWidth * 0.55;
+    final tv = VyroDevice.isTv;
+    final tvInsets = VyroDevice.tvSafeInsets(context);
+    final usableHeight = constraints.maxHeight - tvInsets.vertical;
+    final leftWidth = (constraints.maxWidth - tvInsets.horizontal) *
+        (tv ? 0.42 : 0.55);
     final artSize = math
         .min(
-          math.min(leftWidth - 112, constraints.maxHeight - (compact ? 100 : 160)),
+          math.min(
+            leftWidth - (tv ? 48 : 112),
+            usableHeight - (compact ? 100 : 160),
+          ),
           560.0,
         )
         .clamp(220.0, 560.0);
@@ -522,7 +556,7 @@ class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
           maxLines: compact ? 1 : 2,
           overflow: TextOverflow.ellipsis,
           style: VyroTypography.headingLarge.copyWith(
-            fontSize: compact ? 34 : 40,
+            fontSize: (compact ? 34 : 40) * (tv ? 1.1 : 1.0),
             fontWeight: FontWeight.w800,
             letterSpacing: -1.2,
             height: 1.08,
@@ -535,7 +569,7 @@ class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: VyroTypography.bodyLarge.copyWith(
-            fontSize: 18,
+            fontSize: tv ? 21 : 18,
             color: tokens.textSecondary,
           ),
         ),
@@ -569,6 +603,7 @@ class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
                 isPlaying: state.isPlaying,
                 onTap: cubit.togglePlayPause,
                 size: compact ? 72 : 84,
+                autofocus: tv,
                 tooltip: state.isPlaying
                     ? 'Pausar (Espacio)'
                     : 'Reproducir (Espacio)',
@@ -702,10 +737,11 @@ class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
           ),
         ),
         child: SafeArea(
+          minimum: tvInsets,
           child: Row(
             children: [
               Expanded(
-                flex: 55,
+                flex: tv ? 42 : 55,
                 child: Center(
                   child: _buildArtwork(
                     context,
@@ -720,12 +756,12 @@ class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
                 ),
               ),
               Expanded(
-                flex: 45,
+                flex: tv ? 58 : 45,
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(
                     8,
                     compact ? 10 : 20,
-                    40,
+                    tv ? 8 : 40,
                     compact ? 14 : 28,
                   ),
                   child: Align(
@@ -734,7 +770,7 @@ class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
                       constraints: const BoxConstraints(maxWidth: 640),
                       child: LayoutBuilder(
                         builder: (context, rc) {
-                          const minH = 600.0;
+                          final minH = tv ? 720.0 : 600.0;
                           if (rc.maxHeight >= minH) return panel;
                           return SingleChildScrollView(
                             child: SizedBox(height: minH, child: panel),
@@ -1158,6 +1194,7 @@ class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
                       tokens: tokens,
                       label: '${s}x',
                       selected: active,
+                      autofocus: active,
                       onTap: () {
                         Navigator.of(ctx).pop();
                         context.read<MusicPlayerCubit>().setPlaybackSpeed(s);
@@ -1219,6 +1256,7 @@ class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
                         tokens: tokens,
                         label: entry.$1,
                         selected: false,
+                        autofocus: entry.$1 == '15 min',
                         onTap: () {
                           Navigator.of(ctx).pop();
                           context
@@ -1357,9 +1395,10 @@ class _DesktopTopRow extends StatelessWidget {
           onPressed: () => Navigator.of(context).pop(),
           tooltip: 'Cerrar (Esc)',
           constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-          style: IconButton.styleFrom(
-            backgroundColor: tokens.elevated.withValues(alpha: 0.6),
-          ),
+          style: _tvIconStyle(tokens) ??
+              IconButton.styleFrom(
+                backgroundColor: tokens.elevated.withValues(alpha: 0.6),
+              ),
           icon: Icon(
             Icons.close_rounded,
             color: tokens.textPrimary,
@@ -1430,6 +1469,9 @@ class _DesktopKeysState extends State<_DesktopKeys> {
       widget.onClose();
       return true;
     }
+    // On TV the D-pad drives focus navigation; arrows / Select must reach the
+    // focused control (the scrubber seeks on its own), so no global shortcuts.
+    if (VyroDevice.isTv) return false;
     if (key == LogicalKeyboardKey.space && isDown) {
       cubit.togglePlayPause();
       return true;
@@ -1639,9 +1681,8 @@ class _QueueRowState extends State<_QueueRow> {
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: MouseRegion(
+    final tv = VyroDevice.isTv;
+    Widget row = MouseRegion(
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hover = true),
         onExit: (_) => setState(() => _hover = false),
@@ -1705,7 +1746,7 @@ class _QueueRowState extends State<_QueueRow> {
                     ),
                   ),
                 Visibility(
-                  visible: _hover,
+                  visible: _hover || tv,
                   maintainSize: true,
                   maintainState: true,
                   maintainAnimation: true,
@@ -1715,6 +1756,7 @@ class _QueueRowState extends State<_QueueRow> {
                     constraints:
                         const BoxConstraints(minWidth: 40, minHeight: 40),
                     padding: EdgeInsets.zero,
+                    style: _tvIconStyle(tokens),
                     icon: Icon(
                       Icons.close_rounded,
                       size: 20,
@@ -1726,7 +1768,21 @@ class _QueueRowState extends State<_QueueRow> {
             ),
           ),
         ),
-      ),
+      );
+    if (tv) {
+      row = VyroFocusable(
+        onTap: widget.onPlay,
+        onLongPress: widget.onRemove,
+        borderRadius: 16,
+        focusScale: 1.0,
+        ringWidth: 2,
+        semanticLabel: item.title,
+        child: row,
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: row,
     );
   }
 }
@@ -1840,14 +1896,24 @@ class _QuietIcon extends StatelessWidget {
     final color = active
         ? tokens.primary
         : (plain ? tokens.textPrimary : tokens.textSecondary);
+    final tv = VyroDevice.isTv;
     final button = IconButton(
       onPressed: onTap,
       tooltip: tooltip,
-      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+      constraints: BoxConstraints(
+        minWidth: tv ? 56 : 44,
+        minHeight: tv ? 56 : 44,
+      ),
       padding: EdgeInsets.zero,
+      style: _tvIconStyle(tokens),
       icon: AnimatedSwitcher(
         duration: _motion(tokens, VyroMotion.fast),
-        child: Icon(icon, key: ValueKey('$icon$active'), size: size, color: color),
+        child: Icon(
+          icon,
+          key: ValueKey('$icon$active'),
+          size: tv ? size * 1.15 : size,
+          color: color,
+        ),
       ),
     );
     return expand ? Expanded(child: Center(child: button)) : button;
@@ -1861,6 +1927,7 @@ class _PlayMorphButton extends StatelessWidget {
   final VoidCallback onTap;
   final double size;
   final String? tooltip;
+  final bool autofocus;
 
   const _PlayMorphButton({
     required this.tokens,
@@ -1868,6 +1935,7 @@ class _PlayMorphButton extends StatelessWidget {
     required this.onTap,
     this.size = 76,
     this.tooltip,
+    this.autofocus = false,
   });
 
   @override
@@ -1905,6 +1973,16 @@ class _PlayMorphButton extends StatelessWidget {
         ),
       ),
     );
+    if (VyroDevice.isTv) {
+      return VyroFocusable(
+        autofocus: autofocus,
+        onTap: onTap,
+        borderRadius: isPlaying ? size * 0.34 : size / 2,
+        focusScale: 1.08,
+        ringWidth: 3,
+        child: button,
+      );
+    }
     if (tooltip != null) {
       button = Tooltip(message: tooltip!, child: button);
     }
@@ -1919,6 +1997,7 @@ class _ChoicePill extends StatelessWidget {
   final IconData? icon;
   final bool selected;
   final VoidCallback onTap;
+  final bool autofocus;
 
   const _ChoicePill({
     required this.tokens,
@@ -1926,18 +2005,20 @@ class _ChoicePill extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.icon,
+    this.autofocus = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final fg = selected ? tokens.onPrimary : tokens.textPrimary;
-    return GestureDetector(
+    final tv = VyroDevice.isTv;
+    final pill = GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: AnimatedContainer(
         duration: _motion(tokens, VyroMotion.base),
         curve: VyroMotion.snap,
-        constraints: const BoxConstraints(minHeight: 44),
+        constraints: BoxConstraints(minHeight: tv ? 56 : 44),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
         decoration: BoxDecoration(
           color: selected ? tokens.primary : tokens.elevated,
@@ -1952,11 +2033,22 @@ class _ChoicePill extends StatelessWidget {
             ],
             Text(
               label,
-              style: VyroTypography.label.copyWith(fontSize: 14, color: fg),
+              style: VyroTypography.label.copyWith(
+                fontSize: tv ? 16 : 14,
+                color: fg,
+              ),
             ),
           ],
         ),
       ),
+    );
+    if (!tv) return pill;
+    return VyroFocusable(
+      onTap: onTap,
+      autofocus: autofocus,
+      borderRadius: selected ? 22 : 16,
+      focusScale: 1.05,
+      child: pill,
     );
   }
 }

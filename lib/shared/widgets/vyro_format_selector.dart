@@ -6,6 +6,7 @@ import '../../core/theme/vyro_typography.dart';
 import '../../core/utils/formatters.dart';
 import '../../features/downloader/data/models/download_task.dart';
 import '../../features/downloader/data/models/media_metadata.dart';
+import '../../features/downloader/presentation/widgets/vyro_tv_focus_ring.dart';
 
 class VyroFormatSelector extends StatelessWidget {
   final MediaType selectedMediaType;
@@ -398,11 +399,21 @@ class _TonalSelectable extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      child: Material(
-        color: selected ? tokens.primary : tokens.elevated,
-        borderRadius: radius,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(onTap: onTap, borderRadius: radius, child: child),
+      child: VyroTvFocusRing(
+        radius: radius.topLeft.x,
+        child: Material(
+          color: selected ? tokens.primary : tokens.elevated,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: vyroTvMinTarget(0)),
+              child: child,
+            ),
+          ),
+        ),
       ),
     );
   }

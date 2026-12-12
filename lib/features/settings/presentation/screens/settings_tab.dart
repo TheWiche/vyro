@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/platform/vyro_device.dart';
 import '../../../../core/services/app_update_service.dart';
 import '../../../../core/services/background_service.dart';
 import '../../../../core/services/native_platform_service.dart';
@@ -34,6 +35,17 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = VyroThemeTokens.of(context);
+    final isTv = VyroDevice.isTv;
+    final body = Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 880),
+        child: SettingsTab(
+          currentThemeMode: currentThemeMode,
+          onThemeModeChanged: onThemeModeChanged,
+        ),
+      ),
+    );
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -44,16 +56,20 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
       body: SafeArea(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 880),
-            child: SettingsTab(
-              currentThemeMode: currentThemeMode,
-              onThemeModeChanged: onThemeModeChanged,
-            ),
-          ),
-        ),
+        // TV: overscan-safe margins and ten-foot text (+15%). No-op elsewhere.
+        child: isTv
+            ? Builder(
+                builder: (context) => Padding(
+                  padding: VyroDevice.tvSafeInsets(context),
+                  child: MediaQuery(
+                    data: MediaQuery.of(context).copyWith(
+                      textScaler: const TextScaler.linear(1.15),
+                    ),
+                    child: body,
+                  ),
+                ),
+              )
+            : body,
       ),
     );
   }
@@ -109,7 +125,7 @@ class _SettingsTabState extends State<SettingsTab> {
 
   bool _storagePermissionGranted = false;
   bool _batteryOptimizationIgnored = false;
-  String _appVersion = '3.5.0+37';
+  String _appVersion = '3.6.0+38';
   String _deviceAbi = 'universal';
   bool _autoCheckUpdates = true;
   bool _isCheckingUpdates = false;
@@ -195,6 +211,8 @@ class _SettingsTabState extends State<SettingsTab> {
         children: StreamingAudioQuality.values.map((q) {
           final isSelected = q == _streamingQuality;
           return ListTile(
+            autofocus: VyroDevice.isTv && isSelected,
+            minTileHeight: VyroDevice.isTv ? 56 : null,
             leading: Icon(
               isSelected
                   ? Icons.radio_button_checked_rounded
@@ -233,6 +251,8 @@ class _SettingsTabState extends State<SettingsTab> {
           final isSelected = mb == _musicCacheLimitMb;
           final label = mb >= 1024 ? '${mb ~/ 1024} GB' : '$mb MB';
           return ListTile(
+            autofocus: VyroDevice.isTv && isSelected,
+            minTileHeight: VyroDevice.isTv ? 56 : null,
             leading: Icon(
               isSelected
                   ? Icons.radio_button_checked_rounded
@@ -277,6 +297,7 @@ class _SettingsTabState extends State<SettingsTab> {
         ),
         actions: [
           TextButton(
+            autofocus: VyroDevice.isTv,
             onPressed: () => Navigator.of(ctx).pop(false),
             child: const Text('Cancelar'),
           ),
@@ -358,6 +379,8 @@ class _SettingsTabState extends State<SettingsTab> {
         currentVersion: result.currentVersion,
         deviceAbi: result.deviceAbi,
         allowSkipVersion: true,
+        changelog: result.changelog,
+        channel: result.channel,
       );
       return;
     }
@@ -365,8 +388,24 @@ class _SettingsTabState extends State<SettingsTab> {
     final msg = result.status == VyroUpdateCheckStatus.upToDate
         ? 'Ya tienes la última versión (v${AppUpdateService.normalizeVersion(result.currentVersion)}).'
         : (result.errorMessage ?? 'No se pudo comprobar en GitHub Releases.');
+    final notesReleases = result.changelog.isNotEmpty
+        ? result.changelog
+        : [?release];
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg)),
+      SnackBar(
+        content: Text(msg),
+        action: result.status == VyroUpdateCheckStatus.upToDate &&
+                notesReleases.isNotEmpty
+            ? SnackBarAction(
+                label: 'Novedades',
+                onPressed: () => showVyroChangelogDialog(
+                  context,
+                  releases: notesReleases.take(1).toList(),
+                  channel: result.channel,
+                ),
+              )
+            : null,
+      ),
     );
   }
 
@@ -382,6 +421,8 @@ class _SettingsTabState extends State<SettingsTab> {
       currentVersion: _appVersion,
       deviceAbi: _deviceAbi,
       allowSkipVersion: true,
+      changelog: _updateResult?.changelog ?? const [],
+      channel: _updateResult?.channel,
     );
   }
 
@@ -715,6 +756,7 @@ class _SettingsTabState extends State<SettingsTab> {
             child: const Text('Omitir'),
           ),
           ElevatedButton(
+            autofocus: VyroDevice.isTv,
             style: ElevatedButton.styleFrom(
               minimumSize: const Size(140, 44),
             ),

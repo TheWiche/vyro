@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/platform/vyro_device.dart';
 import '../../../../core/theme/vyro_colors.dart';
 import '../../../../core/theme/vyro_motion.dart';
 import '../../../../core/theme/vyro_typography.dart';
@@ -8,6 +9,7 @@ import '../../data/models/download_task.dart';
 import '../bloc/download_bloc.dart';
 import '../bloc/download_event.dart';
 import '../bloc/download_state.dart';
+import '../widgets/vyro_tv_focus_ring.dart';
 
 enum DownloadsFilter {
   inProgress,
@@ -78,6 +80,7 @@ class _DownloadsTabState extends State<DownloadsTab> {
                 children: [
                   _FilterToggle(
                     label: 'En curso',
+                    autofocus: VyroDevice.isTv,
                     count: inProgress.length,
                     active: _filter == DownloadsFilter.inProgress,
                     tokens: tokens,
@@ -94,32 +97,42 @@ class _DownloadsTabState extends State<DownloadsTab> {
                         setState(() => _filter = DownloadsFilter.failed),
                   ),
                   const Spacer(),
-                  IconButton(
-                    onPressed: () {
-                      setState(() {
-                        _showSearch = !_showSearch;
-                        if (!_showSearch) {
-                          _searchController.clear();
-                          _query = '';
-                        }
-                      });
-                    },
-                    tooltip: 'Buscar',
-                    constraints:
-                        const BoxConstraints(minWidth: 44, minHeight: 44),
-                    icon: Icon(
-                      _showSearch
-                          ? Icons.search_off_rounded
-                          : Icons.search_rounded,
-                      color:
-                          _showSearch ? tokens.primary : tokens.textSecondary,
-                      size: 22,
+                  VyroTvFocusRing(
+                    radius: 28,
+                    child: IconButton(
+                      onPressed: () {
+                        setState(() {
+                          _showSearch = !_showSearch;
+                          if (!_showSearch) {
+                            _searchController.clear();
+                            _query = '';
+                          }
+                        });
+                      },
+                      tooltip: 'Buscar',
+                      constraints: BoxConstraints(
+                        minWidth: vyroTvMinTarget(44),
+                        minHeight: vyroTvMinTarget(44),
+                      ),
+                      icon: Icon(
+                        _showSearch
+                            ? Icons.search_off_rounded
+                            : Icons.search_rounded,
+                        color: _showSearch
+                            ? tokens.primary
+                            : tokens.textSecondary,
+                        size: 22,
+                      ),
                     ),
                   ),
-                  PopupMenuButton<String>(
+                  VyroTvFocusRing(
+                    radius: 28,
+                    child: PopupMenuButton<String>(
                     tooltip: 'Más opciones',
-                    constraints:
-                        const BoxConstraints(minWidth: 44, minHeight: 44),
+                    constraints: BoxConstraints(
+                      minWidth: vyroTvMinTarget(44),
+                      minHeight: vyroTvMinTarget(44),
+                    ),
                     icon: Icon(
                       Icons.more_horiz_rounded,
                       color: tokens.textSecondary,
@@ -188,6 +201,7 @@ class _DownloadsTabState extends State<DownloadsTab> {
                         ),
                     ],
                   ),
+                  ),
                 ],
               ),
             ),
@@ -195,7 +209,9 @@ class _DownloadsTabState extends State<DownloadsTab> {
             if (_showSearch)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-                child: TextField(
+                child: VyroTvFocusRing(
+                  radius: 18,
+                  child: TextField(
                   controller: _searchController,
                   autofocus: true,
                   onChanged: (v) => setState(() => _query = v),
@@ -239,6 +255,7 @@ class _DownloadsTabState extends State<DownloadsTab> {
                           )
                         : null,
                   ),
+                  ),
                 ),
               ),
 
@@ -257,17 +274,20 @@ class _DownloadsTabState extends State<DownloadsTab> {
                         ),
                       ),
                     ),
-                    TextButton(
-                      onPressed: widget.onGoToLibrary,
-                      style: TextButton.styleFrom(
-                        foregroundColor: tokens.primary,
-                        minimumSize: const Size(44, 44),
-                      ),
-                      child: Text(
-                        'Abrir',
-                        style: VyroTypography.label.copyWith(
-                          color: tokens.primary,
-                          fontSize: 13,
+                    VyroTvFocusRing(
+                      radius: 28,
+                      child: TextButton(
+                        onPressed: widget.onGoToLibrary,
+                        style: TextButton.styleFrom(
+                          foregroundColor: tokens.primary,
+                          minimumSize: Size(44, vyroTvMinTarget(44)),
+                        ),
+                        child: Text(
+                          'Abrir',
+                          style: VyroTypography.label.copyWith(
+                            color: tokens.primary,
+                            fontSize: 13,
+                          ),
                         ),
                       ),
                     ),
@@ -387,8 +407,10 @@ class _FilterToggle extends StatelessWidget {
   final bool active;
   final VyroThemeTokens tokens;
   final VoidCallback onTap;
+  final bool autofocus;
 
   const _FilterToggle({
+    this.autofocus = false,
     required this.label,
     required this.count,
     required this.active,
@@ -404,11 +426,15 @@ class _FilterToggle extends StatelessWidget {
       button: true,
       selected: active,
       label: count > 0 ? '$label, $count' : label,
-      child: InkWell(
+      child: VyroTvFocusRing(
+        radius: 14,
+        child: InkWell(
+        autofocus: autofocus,
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+          constraints:
+              BoxConstraints(minHeight: vyroTvMinTarget(44), minWidth: 44),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Row(
@@ -454,6 +480,7 @@ class _FilterToggle extends StatelessWidget {
               ],
             ),
           ),
+        ),
         ),
       ),
     );

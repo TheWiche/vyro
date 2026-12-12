@@ -224,6 +224,13 @@ class NativeBridge(
 
     private fun handleNativeCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "isTelevision" -> {
+                val uiMode = context.getSystemService(Context.UI_MODE_SERVICE) as? android.app.UiModeManager
+                val byMode = uiMode?.currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
+                val byFeature = context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+                result.success(byMode || byFeature)
+            }
+
             "pickDirectory" -> {
                 val host = activity
                 if (host == null) {
