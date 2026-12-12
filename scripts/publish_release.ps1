@@ -79,6 +79,6 @@ if ($Platform -ne "all") { $ghArgs += "--latest=false" }
 if ($Draft) { $ghArgs += "--draft" }
 
 Write-Host "==> Publishing $Tag ($($Files.Count) assets)..."
-& gh @args
+& gh @ghArgs
 if ($LASTEXITCODE -ne 0) { throw "gh release create failed" }
 Write-Host "==> Done: https://github.com/$Repo/releases/tag/$Tag"
