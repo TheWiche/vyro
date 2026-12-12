@@ -13,6 +13,7 @@ import '../../../../core/theme/vyro_colors.dart';
 import '../../../../core/theme/vyro_dimensions.dart';
 import '../../../../core/theme/vyro_typography.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../shared/navigation/vyro_tv_focus_shell.dart';
 import '../../../../shared/widgets/vyro_update_dialog.dart';
 import '../../../downloader/data/models/download_task.dart';
 import '../../../music_player/presentation/bloc/music_player_cubit.dart';
@@ -71,7 +72,7 @@ class SettingsScreen extends StatelessWidget {
                     data: MediaQuery.of(
                       context,
                     ).copyWith(textScaler: const TextScaler.linear(1.15)),
-                    child: body,
+                    child: VyroTvInitialFocus(child: body),
                   ),
                 ),
               )
@@ -119,6 +120,7 @@ class _SettingsTabState extends State<SettingsTab> {
   String? _shazamProxyUrl;
 
   late StreamingAudioQuality _streamingQuality;
+  int _crossfadeSeconds = 0;
   late int _musicCacheLimitMb;
   late bool _cacheEnabled;
 
@@ -132,7 +134,7 @@ class _SettingsTabState extends State<SettingsTab> {
 
   bool _storagePermissionGranted = false;
   bool _batteryOptimizationIgnored = false;
-  String _appVersion = '3.7.0+40';
+  String _appVersion = '3.8.0+41';
   String _deviceAbi = 'universal';
   bool _autoCheckUpdates = true;
   bool _isCheckingUpdates = false;
@@ -210,6 +212,7 @@ class _SettingsTabState extends State<SettingsTab> {
     _shazamApiKey = s.getEffectiveShazamApiKey();
     _shazamProxyUrl = s.getShazamProxyUrl();
     _streamingQuality = s.getStreamingQuality();
+    _crossfadeSeconds = s.getCrossfadeSeconds();
     _musicCacheLimitMb = s.getMusicCacheLimitMb();
     _cacheEnabled = s.isCacheEnabled();
     _autoCheckUpdates = s.getAutoCheckUpdates();
@@ -230,6 +233,17 @@ class _SettingsTabState extends State<SettingsTab> {
     );
     if (selected != null) {
       await SettingsService.instance.setStreamingQuality(selected);
+    }
+  }
+
+  Future<void> _pickCrossfade() async {
+    final selected = await showCrossfadeDialog(context, _crossfadeSeconds);
+    if (selected == null) return;
+    final cubit = _tryReadPlayerCubit();
+    if (cubit != null) {
+      await cubit.setCrossfadeSeconds(selected);
+    } else {
+      await SettingsService.instance.setCrossfadeSeconds(selected);
     }
   }
 
@@ -664,6 +678,8 @@ class _SettingsTabState extends State<SettingsTab> {
           cacheEnabled: _cacheEnabled,
           onCacheEnabledChanged: _setCacheEnabled,
           streamingQuality: _streamingQuality,
+          crossfadeSeconds: _crossfadeSeconds,
+          onPickCrossfade: _pickCrossfade,
           musicCacheLimitMb: _musicCacheLimitMb,
           readPlayerCubit: _tryReadPlayerCubit,
           onPickStreamingQuality: _pickStreamingQuality,

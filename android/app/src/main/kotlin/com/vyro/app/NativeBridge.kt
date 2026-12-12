@@ -228,6 +228,24 @@ class NativeBridge(
 
     private fun handleNativeCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "setKeepScreenOn" -> {
+                // Android TV standby/screensaver kicks in after a while without
+                // remote input even while music plays; hold the screen on only
+                // while a track is actually playing.
+                val keepOn = call.argument<Boolean>("keepOn") == true
+                val host = activity
+                if (host != null) {
+                    host.runOnUiThread {
+                        if (keepOn) {
+                            host.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        } else {
+                            host.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        }
+                    }
+                }
+                result.success(host != null)
+            }
+
             "isTelevision" -> {
                 val uiMode = context.getSystemService(Context.UI_MODE_SERVICE) as? android.app.UiModeManager
                 val byMode = uiMode?.currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION

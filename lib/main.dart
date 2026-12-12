@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:media_kit/media_kit.dart';
+import 'shared/navigation/vyro_tv_keep_awake.dart';
 import 'core/services/background_service.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/settings_service.dart';
@@ -33,6 +34,11 @@ void main() async {
 
   await VyroDevice.initialize();
   if (VyroDevice.isTv) {
+    // TV boxes have little RAM: Flutter's default image cache (100 MiB of
+    // decoded bitmaps, 1000 images) is too generous there.
+    PaintingBinding.instance.imageCache
+      ..maximumSizeBytes = 40 << 20
+      ..maximumSize = 120;
     await SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
@@ -158,7 +164,7 @@ class _VyroAppState extends State<VyroApp> {
         ),
         themeMode: _themeMode,
         builder: (context, child) => VyroDevice.isTv && child != null
-            ? VyroMediaKeys(child: child)
+            ? VyroTvKeepAwake(child: VyroMediaKeys(child: child))
             : child ?? const SizedBox.shrink(),
         home: VyroOnboardingGate(
           show: widget.showOnboarding,

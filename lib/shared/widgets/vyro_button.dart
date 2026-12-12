@@ -27,6 +27,9 @@ class VyroButton extends StatelessWidget {
   final VyroButtonVariant variant;
   final double? height;
 
+  /// Requests initial focus (remote / keyboard users).
+  final bool autofocus;
+
   const VyroButton({
     super.key,
     required this.label,
@@ -35,6 +38,7 @@ class VyroButton extends StatelessWidget {
     this.isLoading = false,
     this.variant = VyroButtonVariant.primary,
     this.height,
+    this.autofocus = false,
   });
 
   static const _radius = BorderRadius.all(Radius.circular(16));
@@ -81,6 +85,7 @@ class VyroButton extends StatelessWidget {
           borderRadius: _radius,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
+            autofocus: autofocus && !isTv,
             onTap: isTv ? null : tap,
             borderRadius: _radius,
             child: Padding(
@@ -127,6 +132,7 @@ class VyroButton extends StatelessWidget {
     if (!isTv) return button;
     return VyroFocusable(
       onTap: tap,
+      autofocus: autofocus,
       borderRadius: 16,
       semanticLabel: label,
       child: button,

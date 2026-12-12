@@ -587,7 +587,8 @@ class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
                 thumbnailUrl: track.thumbnailUrl,
                 size: size,
                 radius: radius,
-                cacheSize: 900,
+                // Full-screen cover: the only TV cover allowed above 720 px.
+                cacheSize: VyroDevice.isTv ? 1080 : 900,
                 fallbackIcon: Icons.music_note_rounded,
               ),
             ),

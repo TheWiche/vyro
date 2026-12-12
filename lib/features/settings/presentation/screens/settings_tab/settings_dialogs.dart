@@ -57,6 +57,29 @@ Future<StreamingAudioQuality?> showStreamingQualityDialog(
   );
 }
 
+/// "Transición entre canciones": gapless (0) or a 3/6/9/12 s fade.
+Future<int?> showCrossfadeDialog(BuildContext context, int currentSeconds) {
+  final tokens = VyroThemeTokens.of(context);
+  return showDialog<int>(
+    context: context,
+    builder: (ctx) => SimpleDialog(
+      backgroundColor: tokens.surface,
+      title: Text(
+        'Transición entre canciones',
+        style: VyroTypography.headingSmall.copyWith(color: tokens.textPrimary),
+      ),
+      children: kCrossfadeOptionsSeconds.map((s) {
+        return _optionTile(
+          tokens: tokens,
+          isSelected: s == currentSeconds,
+          label: s == 0 ? 'Sin fundido' : '$s s',
+          onTap: () => Navigator.of(ctx).pop(s),
+        );
+      }).toList(),
+    ),
+  );
+}
+
 Future<int?> showMusicCacheLimitDialog(BuildContext context, int currentMb) {
   final tokens = VyroThemeTokens.of(context);
   const options = [250, 500, 1024, 2048];

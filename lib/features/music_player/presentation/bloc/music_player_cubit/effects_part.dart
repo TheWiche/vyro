@@ -58,6 +58,8 @@ mixin _EffectsMixin on _MusicPlayerCubitBase {
     emit(
       state.copyWith(clearSleepTimer: enabled, sleepAfterCurrentTrack: enabled),
     );
+    // "Stop after this track" must not roll into a preloaded next item.
+    _refreshPreload();
   }
 
   // ── Equalizer & Hardware AudioFX ────────────────────────────────────────────

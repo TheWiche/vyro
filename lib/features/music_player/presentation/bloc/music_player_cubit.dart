@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/services/settings_service.dart';
 import '../../../downloader/data/datasources/youtube_extractor.dart';
 import '../../../downloader/data/models/download_task.dart';
+import '../../data/datasources/gapless_player_support.dart';
 import '../../data/datasources/vyro_audio_player_service.dart';
 import '../../data/datasources/windows_audio_player_service.dart';
 import '../../data/datasources/yt_music_service.dart';
@@ -22,6 +23,7 @@ part 'music_player_cubit/radio_part.dart';
 part 'music_player_cubit/queue_part.dart';
 part 'music_player_cubit/stream_part.dart';
 part 'music_player_cubit/playback_part.dart';
+part 'music_player_cubit/preload_part.dart';
 part 'music_player_cubit/effects_part.dart';
 
 typedef PlaybackStreamResolver =
@@ -60,12 +62,26 @@ abstract class _MusicPlayerCubitBase extends Cubit<MusicPlayerState> {
   bool _discoveryInFlight = false;
   DateTime? _discoveryFetchedAt;
 
+  // Gapless preloading of the next track (see preload_part.dart).
+  final Duration _preloadDelay;
+  Timer? _preloadTimer;
+  int _preloadGeneration = 0;
+  bool _preloadEligible = false;
+  bool _enginePreloadMaybe = false;
+  _PreloadedNext? _preloaded;
+  int? _plannedShuffleNext;
+  String? _plannedShufflePath;
+  int _crossfadeSeconds = 0;
+  DateTime? _lastAutoAdvanceAt;
+  String? _preloadRecoveryPath;
+
   _MusicPlayerCubitBase(
     super.initialState,
     this._playerService,
     this._ytMusicService, {
     this.streamResolver,
     DiscoverFeedCache? discoverFeedCache,
+    this._preloadDelay = const Duration(seconds: 2),
   }) : _discoverFeedCache = discoverFeedCache ?? DiscoverFeedCache();
 
   /// Master "Usar caché de canciones" switch (read synchronously).
@@ -85,6 +101,13 @@ abstract class _MusicPlayerCubitBase extends Cubit<MusicPlayerState> {
   void _scheduleCacheStatsRefresh();
   Future<void> _appendUpNextRadio(String seedVideoId);
   void _maybeAppendAutoRadioForIndex(int idx);
+  void _refreshPreload();
+  void _schedulePreload({bool withDelay = false});
+  void _resetPreloadState();
+  int _pickShuffleNext();
+  Future<bool> _tryAdvanceToPreloaded(int nextIndex);
+  Future<void> _handleTrackCompleted();
+  void _onPlaybackReadyConfirmed(int generation);
 }
 
 class MusicPlayerCubit extends _MusicPlayerCubitBase
@@ -95,6 +118,7 @@ class MusicPlayerCubit extends _MusicPlayerCubitBase
         _RadioMixin,
         _QueueMixin,
         _StreamPrefetchMixin,
+        _PreloadMixin,
         _PlaybackMixin,
         _EffectsMixin {
   MusicPlayerCubit({
@@ -102,6 +126,7 @@ class MusicPlayerCubit extends _MusicPlayerCubitBase
     YtMusicService? ytMusicService,
     PlaybackStreamResolver? streamResolver,
     DiscoverFeedCache? discoverFeedCache,
+    Duration preloadDelay = const Duration(seconds: 2),
   }) : super(
          MusicPlayerState(
            localPlaylists: SettingsService.instance
@@ -131,12 +156,14 @@ class MusicPlayerCubit extends _MusicPlayerCubitBase
          ytMusicService ?? YtMusicService(),
          streamResolver: streamResolver,
          discoverFeedCache: discoverFeedCache,
+         preloadDelay: preloadDelay,
        ) {
     _stateSub = _playerService.stateStream.listen(_onNativeStateChanged);
     _remoteSub = _playerService.remoteCommandStream.listen(_onRemoteCommand);
     _errorSub = _playerService.errorStream.listen(_onNativePlayerError);
     unawaited(_syncPersistedAudioEffectsToEngine());
     unawaited(_syncCacheLimitOnStart());
+    unawaited(_syncCrossfadeOnStart());
   }
 
   Future<void> _syncCacheLimitOnStart() async {
@@ -150,6 +177,7 @@ class MusicPlayerCubit extends _MusicPlayerCubitBase
 
   void _onNativePlayerError(String message) {
     if (isClosed) return;
+    if (_recoverFromPreloadError()) return;
     emit(
       state.copyWith(
         isPlaying: false,
@@ -200,6 +228,10 @@ class MusicPlayerCubit extends _MusicPlayerCubitBase
 
   void _onNativeStateChanged(NativePlayerStateEvent event) {
     if (isClosed) return;
+    if (event.autoAdvanced) {
+      _onAutoAdvanced(event);
+      return;
+    }
     final activeTrack = state.currentTrack;
     if (activeTrack == null) return;
     if (event.path != null && event.path != activeTrack.path) return;
@@ -229,6 +261,7 @@ class MusicPlayerCubit extends _MusicPlayerCubitBase
     }
   }
 
+  @override
   Future<void> _handleTrackCompleted() async {
     if (isClosed) return;
     if (state.sleepAfterCurrentTrack) {
@@ -273,6 +306,7 @@ class MusicPlayerCubit extends _MusicPlayerCubitBase
     _eqPersistTimer?.cancel();
     _cacheRefreshTimer?.cancel();
     _nextPrefetchTimer?.cancel();
+    _preloadTimer?.cancel();
     _stateSub?.cancel();
     _remoteSub?.cancel();
     _errorSub?.cancel();

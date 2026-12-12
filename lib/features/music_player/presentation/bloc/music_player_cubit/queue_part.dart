@@ -61,6 +61,7 @@ mixin _QueueMixin on _MusicPlayerCubitBase {
         ? state.currentIndex - 1
         : state.currentIndex;
     emit(state.copyWith(queue: nextQueue, currentIndex: newCurrent));
+    _refreshPreload();
   }
 
   Future<void> reorderQueue(int oldIndex, int newIndex) async {

@@ -177,6 +177,7 @@ mixin _CacheMixin on _MusicPlayerCubitBase {
         cachedTrackCount: 0,
       ),
     );
+    _refreshPreload();
   }
 
   @override

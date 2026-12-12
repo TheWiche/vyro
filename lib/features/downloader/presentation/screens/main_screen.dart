@@ -11,7 +11,10 @@ import '../../../../core/theme/vyro_colors.dart';
 import '../../../../shared/navigation/vyro_dock.dart';
 import '../../../../shared/navigation/vyro_desktop_navigation.dart';
 import '../../../../shared/navigation/vyro_desktop_now_panel.dart';
+import '../../../../shared/navigation/vyro_tv_exit_dialog.dart';
+import '../../../../shared/navigation/vyro_tv_focus_shell.dart';
 import '../../../../shared/navigation/vyro_tv_navigation.dart';
+import '../../../../shared/navigation/vyro_tv_text_guard.dart';
 import '../../../../shared/widgets/vyro_logo.dart';
 import '../../../../shared/widgets/vyro_update_dialog.dart';
 import '../../../music_player/presentation/bloc/music_player_cubit.dart';
@@ -46,11 +49,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       GlobalKey<VyroCaptureLayerState>();
   bool _captureOpen = false;
   Timer? _startupUpdateTimer;
+  final GlobalKey<VyroTvFocusShellState> _tvShellKey =
+      GlobalKey<VyroTvFocusShellState>();
+  bool _exitDialogOpen = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    VyroTvTextGuard.install();
     _selectedThemeMode = SettingsService.instance.getThemeMode();
 
     ShareIntentService.instance.initialize(
@@ -169,6 +176,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   void dispose() {
     _startupUpdateTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
+    VyroTvTextGuard.uninstall();
     ShareIntentService.instance.dispose();
     super.dispose();
   }
@@ -184,6 +192,34 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     } else if (index == 2) {
       _refreshMusicLibrary();
     }
+  }
+
+  /// TV Back / Escape, in priority order (open routes - sheets, dialogs, the
+  /// queue lift, pushed screens - already consumed Back before this runs):
+  /// close Capture -> leave a focused text field -> return to Descubrir (focus
+  /// on the rail) -> ask for confirmation before exiting.
+  void _handleTvBack() {
+    if (!mounted) return;
+    if (_captureOpen) {
+      _closeCapture();
+    } else if (VyroTvTextGuard.leaveFocusedField()) {
+      return;
+    } else if (_currentIndex != 0) {
+      _onTabSelected(0);
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _tvShellKey.currentState?.focusRail(),
+      );
+    } else {
+      _confirmExit();
+    }
+  }
+
+  Future<void> _confirmExit() async {
+    if (_exitDialogOpen || !mounted) return;
+    _exitDialogOpen = true;
+    final exit = await showVyroExitDialog(context);
+    _exitDialogOpen = false;
+    if (exit) await SystemNavigator.pop();
   }
 
   void _handleThemeModeChanged(ThemeMode mode) {
@@ -312,52 +348,39 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               child: CallbackShortcuts(
                 bindings: {
                   const SingleActivator(LogicalKeyboardKey.escape):
-                      _closeCapture,
+                      _handleTvBack,
                 },
-                child: Stack(
-                  children: [
-                    Padding(
-                      padding: insets,
-                      child: Column(
-                        children: [
-                          Expanded(
-                            child: Row(
-                              children: [
-                                VyroTvRail(
-                                  currentIndex: _currentIndex,
-                                  onDestinationSelected: _onTabSelected,
-                                  onOpenSettings: _openSettingsScreen,
-                                ),
-                                const SizedBox(width: 24),
-                                Expanded(
-                                  child: IndexedStack(
-                                    index: _currentIndex,
-                                    children: [
-                                      for (var i = 0; i < screens.length; i++)
-                                        ExcludeFocus(
-                                          excluding: i != _currentIndex,
-                                          child: screens[i],
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
+                child: Padding(
+                  padding: insets,
+                  child: VyroTvFocusShell(
+                    key: _tvShellKey,
+                    currentIndex: _currentIndex,
+                    destinationCount: kVyroDockDestinations.length,
+                    railBuilder: (context, nodes) => VyroTvRail(
+                      currentIndex: _currentIndex,
+                      onDestinationSelected: _onTabSelected,
+                      onOpenSettings: _openSettingsScreen,
+                      focusNodes: nodes,
+                    ),
+                    content: IndexedStack(
+                      index: _currentIndex,
+                      children: [
+                        for (var i = 0; i < screens.length; i++)
+                          ExcludeFocus(
+                            excluding: i != _currentIndex,
+                            child: screens[i],
                           ),
-                          VyroTvNowBar(
-                            onOpenFullPlayer: () =>
-                                VyroNowPlayingScreen.open(context),
-                            onOpenQueue: () =>
-                                VyroNowPlayingScreen.openQueueSheet(
-                                  context,
-                                  tokens,
-                                  context.read<MusicPlayerCubit>().state,
-                                ),
-                          ),
-                        ],
+                      ],
+                    ),
+                    nowBar: VyroTvNowBar(
+                      onOpenFullPlayer: () => VyroNowPlayingScreen.open(context),
+                      onOpenQueue: () => VyroNowPlayingScreen.openQueueSheet(
+                        context,
+                        tokens,
+                        context.read<MusicPlayerCubit>().state,
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -541,17 +564,21 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           );
         }
 
-        // TV Back: close Capture first, else return to Descubrir, else exit.
-        final tvAtHome = !VyroDevice.isTv || _currentIndex == 0;
+        // TV Back is fully managed here (see _handleTvBack); other form
+        // factors keep the system behavior (close Capture, else exit).
+        if (VyroDevice.isTv) {
+          return PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _handleTvBack();
+            },
+            child: scaffold,
+          );
+        }
         return PopScope(
-          canPop: !_captureOpen && tvAtHome,
+          canPop: !_captureOpen,
           onPopInvokedWithResult: (didPop, _) {
-            if (didPop) return;
-            if (_captureOpen) {
-              _closeCapture();
-            } else if (!tvAtHome) {
-              _onTabSelected(0);
-            }
+            if (!didPop && _captureOpen) _closeCapture();
           },
           child: scaffold,
         );

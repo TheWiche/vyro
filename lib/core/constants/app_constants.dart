@@ -81,6 +81,8 @@ class AppConstants {
       'pref_vyro_music_cache_limit_mb_v1';
   // Master cache switch (absent = device default: off on TV, on elsewhere).
   static const String prefCacheEnabled = 'pref_vyro_cache_enabled_v1';
+  // Transition between songs: 0 = gapless only, else 3/6/9/12 s fade.
+  static const String prefCrossfadeSeconds = 'pref_vyro_crossfade_seconds_v1';
   static const String prefStreamingQuality = 'pref_vyro_streaming_quality_v1';
   static const String prefCachedYtMusicTracks =
       'pref_vyro_cached_yt_music_tracks_v1';

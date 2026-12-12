@@ -10,6 +10,7 @@ import '../../../../shared/widgets/vyro_art.dart';
 import '../../../../shared/widgets/vyro_editorial_tabs.dart';
 import '../../../../shared/widgets/vyro_focusable.dart';
 import '../../../../shared/widgets/vyro_pulse.dart';
+import '../../../../shared/widgets/vyro_tv_search_field.dart';
 import '../../../../shared/widgets/vyro_track_waveform.dart';
 import '../../../downloader/data/models/download_task.dart';
 import '../../../downloader/data/models/media_metadata.dart';
@@ -287,7 +288,15 @@ class _MusicTabState extends State<MusicTab> {
     IconData icon = Icons.search_rounded,
     EdgeInsetsGeometry padding = const EdgeInsets.fromLTRB(20, 4, 20, 12),
   }) {
-    Widget field = Container(
+    final input = _buildPillInput(
+      tokens: tokens,
+      hint: hint,
+      controller: controller,
+      onChanged: onChanged,
+      onSubmitted: onSubmitted,
+      onTap: onTap,
+    );
+    Widget pillBody(Widget editor) => Container(
       height: 56,
       decoration: BoxDecoration(
         color: tokens.surface,
@@ -298,34 +307,8 @@ class _MusicTabState extends State<MusicTab> {
           const SizedBox(width: 18),
           Icon(icon, size: 22, color: tokens.textSecondary),
           const SizedBox(width: 10),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              textInputAction: TextInputAction.search,
-              onTap: onTap,
-              onSubmitted: onSubmitted,
-              onChanged: onChanged,
-              cursorColor: tokens.primary,
-              style: VyroTypography.bodyMedium.copyWith(
-                color: tokens.textPrimary,
-                fontSize: 15,
-              ),
-              decoration: InputDecoration(
-                hintText: hint,
-                hintStyle: VyroTypography.bodyMedium.copyWith(
-                  color: tokens.textSecondary.withValues(alpha: 0.8),
-                  fontSize: 15,
-                ),
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                filled: false,
-                isCollapsed: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 16),
-              ),
-            ),
-          ),
-          if (showClear)
+          Expanded(child: editor),
+          if (showClear && !VyroDevice.isTv)
             IconButton(
               onPressed: onClear,
               tooltip: 'Borrar',
@@ -341,10 +324,89 @@ class _MusicTabState extends State<MusicTab> {
         ],
       ),
     );
+
+    Widget field;
     if (VyroDevice.isTv) {
-      field = MusicTvFocusRing(tokens: tokens, radius: 28, child: field);
+      // TV: a focusable button that opens the field on Select (see
+      // VyroTvSearchField); the clear action is its own D-pad target.
+      field = Row(
+        children: [
+          Expanded(
+            child: VyroTvSearchField(
+              semanticLabel: hint,
+              builder: (context, node, leave) => pillBody(
+                input(
+                  node,
+                  onSubmitted == null
+                      ? (_) => leave()
+                      : (v) {
+                          onSubmitted(v);
+                          leave();
+                        },
+                ),
+              ),
+            ),
+          ),
+          if (showClear) ...[
+            const SizedBox(width: 8),
+            VyroFocusable(
+              onTap: onClear,
+              borderRadius: 28,
+              semanticLabel: 'Borrar búsqueda',
+              child: SizedBox(
+                width: 56,
+                height: 56,
+                child: Icon(
+                  Icons.close_rounded,
+                  size: 24,
+                  color: tokens.textSecondary,
+                ),
+              ),
+            ),
+          ],
+        ],
+      );
+    } else {
+      field = pillBody(input(null, onSubmitted));
     }
     return Padding(padding: padding, child: field);
+  }
+
+  /// The text field of the search pill. [FocusNode] is only given on TV.
+  Widget Function(FocusNode?, ValueChanged<String>?) _buildPillInput({
+    required VyroThemeTokens tokens,
+    required String hint,
+    required TextEditingController controller,
+    required ValueChanged<String> onChanged,
+    ValueChanged<String>? onSubmitted,
+    VoidCallback? onTap,
+  }) {
+    return (focusNode, submit) => TextField(
+      controller: controller,
+      focusNode: focusNode,
+      textInputAction: TextInputAction.search,
+      onTap: onTap,
+      onSubmitted: submit,
+      onChanged: onChanged,
+      cursorColor: tokens.primary,
+      style: VyroTypography.bodyMedium.copyWith(
+        color: tokens.textPrimary,
+        fontSize: 15,
+      ),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: VyroTypography.bodyMedium.copyWith(
+          color: tokens.textSecondary.withValues(alpha: 0.8),
+          fontSize: 15,
+        ),
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+        filled: false,
+        isCollapsed: true,
+        contentPadding: const EdgeInsets.symmetric(vertical: 16),
+      ),
+    );
   }
 
   Widget _buildListenButton(VyroThemeTokens tokens) {

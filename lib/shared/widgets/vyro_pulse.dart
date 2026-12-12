@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import '../../core/platform/vyro_device.dart';
 import '../../core/theme/vyro_colors.dart';
 import '../../core/theme/vyro_motion.dart';
 
@@ -360,12 +361,21 @@ class _VyroPulseGlyphState extends State<VyroPulseGlyph>
       vsync: this,
       duration: const Duration(milliseconds: 900),
     );
-    if (widget.active) _c.repeat();
+    // TV boxes have weak GPUs and several glyphs can be on screen at once:
+    // keep them static there instead of looping forever.
+    if (widget.active) {
+      if (VyroDevice.isTv) {
+        _c.value = 0.35;
+      } else {
+        _c.repeat();
+      }
+    }
   }
 
   @override
   void didUpdateWidget(covariant VyroPulseGlyph old) {
     super.didUpdateWidget(old);
+    if (VyroDevice.isTv) return;
     if (widget.active && !_c.isAnimating) {
       _c.repeat();
     } else if (!widget.active && _c.isAnimating) {

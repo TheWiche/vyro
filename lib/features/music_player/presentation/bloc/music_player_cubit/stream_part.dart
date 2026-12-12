@@ -139,6 +139,9 @@ mixin _StreamPrefetchMixin on _MusicPlayerCubitBase {
 
   @override
   void _scheduleNextTrackPrefetch(int currentIndex) {
+    // Queue changed: keep the engine's preloaded next item in sync (independent
+    // of the disk cache switch below).
+    _refreshPreload();
     _nextPrefetchTimer?.cancel();
     if (!_cacheEnabled) return;
     final targets = _upcomingQueueTargets(currentIndex, count: 2);

@@ -84,14 +84,24 @@ class VyroTvRail extends StatelessWidget {
   final ValueChanged<int> onDestinationSelected;
   final VoidCallback onOpenSettings;
 
+  /// Optional focus nodes: one per destination, then one for "Ajustes". Lets
+  /// the shell hand focus to the current destination's item.
+  final List<FocusNode>? focusNodes;
+
   const VyroTvRail({
     super.key,
     required this.currentIndex,
     required this.onDestinationSelected,
     required this.onOpenSettings,
+    this.focusNodes,
   });
 
   static const double width = 220;
+
+  FocusNode? _nodeAt(int i) {
+    final nodes = focusNodes;
+    return nodes != null && i < nodes.length ? nodes[i] : null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -124,6 +134,7 @@ class VyroTvRail extends StatelessWidget {
                 children: [
                   for (var i = 0; i < count; i++)
                     _RailItem(
+                      focusNode: _nodeAt(i),
                       tokens: tokens,
                       label: kVyroDockDestinations[i].label,
                       selected: i == selectedIndex,
@@ -154,6 +165,7 @@ class VyroTvRail extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           _RailItem(
+            focusNode: _nodeAt(count),
             tokens: tokens,
             label: 'Ajustes',
             selected: false,
@@ -176,8 +188,10 @@ class _RailItem extends StatelessWidget {
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final FocusNode? focusNode;
 
   const _RailItem({
+    this.focusNode,
     required this.tokens,
     required this.leading,
     required this.label,
@@ -191,6 +205,7 @@ class _RailItem extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: VyroFocusable(
+        focusNode: focusNode,
         onTap: onTap,
         borderRadius: 18,
         focusScale: 1.04,

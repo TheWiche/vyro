@@ -5,12 +5,16 @@ import 'package:http/http.dart' as http;
 import 'package:media_kit/media_kit.dart';
 import 'package:path_provider/path_provider.dart';
 import '../models/vyro_audio_track.dart';
+import 'gapless_player_support.dart';
 import 'vyro_audio_player_service.dart';
+
+part 'windows_gapless_part.dart';
 
 /// Desktop Windows backend for [VyroAudioPlayerService] powered by `media_kit`
 /// (libmpv) with real-time FFmpeg `equalizer`/`bass`/`volume` DSP filters,
 /// speed control, local library scanning, and an LRU offline cache folder.
-class WindowsAudioPlayerService implements VyroAudioPlayerService {
+class WindowsAudioPlayerService
+    implements VyroAudioPlayerService, VyroGaplessPlayer {
   Player? _player;
   final List<StreamSubscription<dynamic>> _playerSubs = [];
 
@@ -28,6 +32,15 @@ class WindowsAudioPlayerService implements VyroAudioPlayerService {
   Duration _duration = Duration.zero;
   bool _completed = false;
   bool _disposed = false;
+
+  // Gapless hand-over + fade between songs (windows_gapless_part.dart).
+  _WindowsPendingNext? _pendingNext;
+  int _crossfadeSeconds = 0;
+  bool _fadeInFromStart = false;
+  bool _userPaused = false;
+  bool _manualSkipping = false;
+  double _lastVolume = 100;
+  DateTime? _advancedAt;
 
   int _cacheLimitMb = 500;
   bool _cacheEnabled = true;
@@ -74,6 +87,7 @@ class WindowsAudioPlayerService implements VyroAudioPlayerService {
       _player = player;
       _attachPlayerStreams(player);
       await _applyDspFiltersToPlayer();
+      await _configureGaplessProperties(player);
       return player;
     } catch (e) {
       debugPrint('[WindowsAudioPlayerService] Player init failed: $e');
@@ -84,6 +98,9 @@ class WindowsAudioPlayerService implements VyroAudioPlayerService {
   void _attachPlayerStreams(Player player) {
     _playerSubs.add(
       player.stream.playing.listen((playing) {
+        // mpv reports a transient stop at the end of a file that is handed
+        // over gaplessly to the preloaded one: not a real pause.
+        if (!playing && _pendingNext != null && !_userPaused) return;
         _isPlaying = playing;
         if (playing) _completed = false;
         _emitCurrentState();
@@ -98,6 +115,7 @@ class WindowsAudioPlayerService implements VyroAudioPlayerService {
     _playerSubs.add(
       player.stream.position.listen((pos) {
         _position = pos;
+        _applyCrossfadeVolume();
         _emitCurrentState();
       }),
     );
@@ -112,21 +130,33 @@ class WindowsAudioPlayerService implements VyroAudioPlayerService {
     _playerSubs.add(
       player.stream.completed.listen((done) {
         if (!done) return;
+        // End of a file with a preloaded successor: mpv advances by itself.
+        if (_pendingNext != null) return;
+        final advancedAt = _advancedAt;
+        if (advancedAt != null &&
+            DateTime.now().difference(advancedAt) <
+                const Duration(milliseconds: 1500)) {
+          return;
+        }
         _completed = true;
         _isPlaying = false;
         _emitCurrentState();
       }),
     );
+    _playerSubs.add(player.stream.playlist.listen(_onPlaylistChanged));
     _playerSubs.add(
       player.stream.error.listen((err) {
         if (err.trim().isEmpty || _errorController.isClosed) return;
+        // A failing preloaded item must not swallow the real end-of-track.
+        if (_pendingNext != null) unawaited(_clearPreloadedNextImpl());
         _errorController.add(err);
       }),
     );
   }
 
-  NativePlayerStateEvent _snapshotEvent() {
+  NativePlayerStateEvent _snapshotEvent({bool autoAdvanced = false}) {
     return NativePlayerStateEvent(
+      autoAdvanced: autoAdvanced,
       path: _activeLogicalPath,
       isPlaying: _isPlaying,
       isBuffering: _isBuffering,
@@ -290,6 +320,7 @@ class WindowsAudioPlayerService implements VyroAudioPlayerService {
       throw StateError('No se pudo inicializar el motor de audio en Windows.');
     }
 
+    await _resetGaplessStateForNewTrack();
     await player.open(Media(path), play: true);
     if (_playbackSpeed != 1.0) {
       await player.setRate(_playbackSpeed);
@@ -321,6 +352,7 @@ class WindowsAudioPlayerService implements VyroAudioPlayerService {
       throw StateError('No se pudo inicializar el motor de audio en Windows.');
     }
 
+    await _resetGaplessStateForNewTrack();
     final cachedFile = await _findCachedFile(videoId);
     if (cachedFile != null) {
       await player.open(Media(cachedFile.path), play: true);
@@ -446,6 +478,7 @@ class WindowsAudioPlayerService implements VyroAudioPlayerService {
 
   @override
   Future<NativePlayerStateEvent> pause() async {
+    _userPaused = true;
     await _player?.pause();
     _isPlaying = false;
     return _snapshotEvent();
@@ -453,6 +486,7 @@ class WindowsAudioPlayerService implements VyroAudioPlayerService {
 
   @override
   Future<NativePlayerStateEvent> resume() async {
+    _userPaused = false;
     await _player?.play();
     _isPlaying = true;
     return _snapshotEvent();
@@ -467,6 +501,8 @@ class WindowsAudioPlayerService implements VyroAudioPlayerService {
 
   @override
   Future<NativePlayerStateEvent> stop() async {
+    _pendingNext = null;
+    _userPaused = false;
     await _player?.stop();
     _isPlaying = false;
     _position = Duration.zero;
@@ -643,6 +679,44 @@ class WindowsAudioPlayerService implements VyroAudioPlayerService {
     _playbackSpeed = speed.clamp(0.5, 2.0);
     await _player?.setRate(_playbackSpeed);
   }
+
+  Future<void> _resetGaplessStateForNewTrack() async {
+    _pendingNext = null;
+    _fadeInFromStart = false;
+    _userPaused = false;
+    _advancedAt = null;
+    await _restoreFullVolume();
+  }
+
+  @override
+  Future<bool> preloadNext({
+    String? videoId,
+    String? filePath,
+    String? streamUrl,
+    String? userAgent,
+    String? title,
+    String? artist,
+    String? album,
+    String? thumbnailUrl,
+    String? artworkPath,
+    int durationMs = 0,
+  }) => _preloadNextImpl(
+    videoId: videoId,
+    filePath: filePath,
+    streamUrl: streamUrl,
+    userAgent: userAgent,
+    durationMs: durationMs,
+  );
+
+  @override
+  Future<void> clearPreloadedNext() => _clearPreloadedNextImpl();
+
+  @override
+  Future<void> setCrossfadeSeconds(int seconds) => _setCrossfadeImpl(seconds);
+
+  @override
+  Future<NativePlayerStateEvent?> skipToPreloaded({bool fade = false}) =>
+      _skipToPreloadedImpl(fade: fade);
 
   @override
   void dispose() {

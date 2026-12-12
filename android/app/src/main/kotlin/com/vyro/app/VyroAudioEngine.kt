@@ -2,6 +2,7 @@ package com.vyro.app
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -22,6 +23,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes as Media3AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata as Media3MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
@@ -109,6 +111,29 @@ object VyroAudioEngine {
     private var isPrepared = false
     private var isBuffering = false
 
+    // Gapless hand-over: at most ONE preloaded "next" item lives in the player's playlist.
+    private class PreloadedNext(
+        val path: String,
+        val mediaId: String,
+        val title: String,
+        val artist: String,
+        val album: String,
+        val artworkPath: String?,
+        val durationMs: Int,
+        val videoId: String?,
+        val thumbnailUrl: String?,
+        val isStream: Boolean,
+    )
+    private var preloadedNext: PreloadedNext? = null
+
+    // Optional fade between songs (0 = gapless only). Volume dip around the boundary on the
+    // single ExoPlayer: no second player/codec is ever created (keeps TV memory low).
+    @Volatile private var crossfadeMs: Long = 0L
+    private var fadeInPending = false
+    private var fadeInOverrideMs = 0L
+    @Volatile private var manualFadeActive = false
+    private var duckFactor = 1.0f
+
     // AudioFocus
     private var audioFocusRequest: AudioFocusRequest? = null
     private var pausedByTransientFocusLoss = false
@@ -156,6 +181,69 @@ object VyroAudioEngine {
         }
     }
 
+    private val fadeRunnable = object : Runnable {
+        override fun run() {
+            var again = false
+            synchronized(lock) {
+                val p = exoPlayer
+                if (p != null && isPrepared && crossfadeMs > 0L) {
+                    applyFadeVolumeLocked(p)
+                    again = p.isPlaying
+                }
+            }
+            if (again) {
+                mainHandler.postDelayed(this, 50L)
+            }
+        }
+    }
+
+    private fun equalPower(t: Float): Float {
+        val c = t.coerceIn(0f, 1f)
+        return Math.sin(c.toDouble() * Math.PI / 2.0).toFloat()
+    }
+
+    private fun applyFadeVolumeLocked(player: ExoPlayer) {
+        if (manualFadeActive) return
+        var gain = 1.0f
+        try {
+            val half = crossfadeMs / 2L
+            val pos = player.currentPosition
+            val dur = player.duration
+            if (preloadedNext != null && dur != C.TIME_UNSET && dur > 0L && half > 0L) {
+                val remaining = dur - pos
+                if (remaining < half) {
+                    gain = minOf(gain, equalPower(remaining.toFloat() / half.toFloat()))
+                }
+            }
+            if (fadeInPending) {
+                val inMs = if (fadeInOverrideMs > 0L) fadeInOverrideMs else half
+                if (inMs <= 0L || pos >= inMs) {
+                    fadeInPending = false
+                } else {
+                    gain = minOf(gain, equalPower(pos.toFloat() / inMs.toFloat()))
+                }
+            }
+            player.volume = gain * duckFactor
+        } catch (_: Exception) {}
+    }
+
+    private fun scheduleFadeTick() {
+        mainHandler.removeCallbacks(fadeRunnable)
+        if (crossfadeMs > 0L) {
+            mainHandler.post(fadeRunnable)
+        }
+    }
+
+    private fun isTvDevice(context: Context): Boolean {
+        return try {
+            val ui = context.getSystemService(Context.UI_MODE_SERVICE) as? android.app.UiModeManager
+            ui?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
+                context.packageManager.hasSystemFeature("android.software.leanback")
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun runOnMain(block: () -> Unit) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
             block()
@@ -181,6 +269,7 @@ object VyroAudioEngine {
                 }
                 AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
                     synchronized(lock) {
+                        duckFactor = 0.28f
                         try {
                             exoPlayer?.volume = 0.28f
                         } catch (_: Exception) {}
@@ -188,6 +277,7 @@ object VyroAudioEngine {
                 }
                 AudioManager.AUDIOFOCUS_GAIN -> {
                     synchronized(lock) {
+                        duckFactor = 1.0f
                         try {
                             exoPlayer?.volume = 1.0f
                         } catch (_: Exception) {}
@@ -419,6 +509,52 @@ object VyroAudioEngine {
                     result = result,
                 )
             }
+            "preloadNext" -> {
+                val ok = try {
+                    preloadNext(
+                        context.applicationContext,
+                        videoId = call.argument<String>("videoId")?.trim(),
+                        filePath = call.argument<String>("path")?.trim(),
+                        streamUrl = call.argument<String>("streamUrl")?.trim(),
+                        userAgent = call.argument<String>("userAgent")?.trim(),
+                        title = call.argument<String>("title")?.trim(),
+                        artist = call.argument<String>("artist")?.trim(),
+                        album = call.argument<String>("album")?.trim(),
+                        thumbnailUrl = call.argument<String>("thumbnailUrl")?.trim(),
+                        artworkPath = call.argument<String>("artworkPath")?.trim(),
+                        hintDurationMs = call.argument<Number>("durationMs")?.toInt() ?: 0,
+                    )
+                } catch (_: Exception) {
+                    false
+                }
+                result.success(ok)
+            }
+            "clearPreloadedNext" -> {
+                synchronized(lock) {
+                    val p = exoPlayer
+                    if (p != null) removeNextItemsLocked(p)
+                    preloadedNext = null
+                }
+                result.success(true)
+            }
+            "setCrossfadeSeconds" -> {
+                val seconds = (call.argument<Number>("seconds")?.toInt() ?: 0).coerceIn(0, 12)
+                synchronized(lock) {
+                    crossfadeMs = seconds * 1000L
+                    if (crossfadeMs == 0L) {
+                        fadeInPending = false
+                        try {
+                            exoPlayer?.volume = duckFactor
+                        } catch (_: Exception) {}
+                    }
+                }
+                scheduleFadeTick()
+                result.success(true)
+            }
+            "skipToPreloaded" -> {
+                val fade = call.argument<Boolean>("fade") ?: false
+                skipToPreloaded(context.applicationContext, fade, result)
+            }
             "getCachedVideoIds" -> {
                 executor.execute {
                     val ids = getCachedVideoIds(context.applicationContext)
@@ -604,7 +740,8 @@ object VyroAudioEngine {
             .apply()
         synchronized(lock) {
             activeCacheLimitMb = limitMb
-            val isStreamingNow = currentPath?.startsWith("ytm://") == true && exoPlayer != null
+            val isStreamingNow = (currentPath?.startsWith("ytm://") == true ||
+                preloadedNext?.isStream == true) && exoPlayer != null
             if (!isStreamingNow && musicCache != null) {
                 try { musicCache?.release() } catch (_: Exception) {}
                 musicCache = null
@@ -615,7 +752,7 @@ object VyroAudioEngine {
     private fun clearMusicCache(context: Context) {
         mainHandler.removeCallbacks(progressRunnable)
         synchronized(lock) {
-            if (currentPath?.startsWith("ytm://") == true) {
+            if (currentPath?.startsWith("ytm://") == true || preloadedNext?.isStream == true) {
                 releasePlayerLocked(context)
                 currentPath = null
             }
@@ -637,10 +774,13 @@ object VyroAudioEngine {
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
+        val isTv = isTvDevice(appCtx)
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                15_000, // minBufferMs
-                45_000, // maxBufferMs
+                // TV boxes have little RAM: ~10 s ahead in total, which also bounds how much
+                // of the preloaded next track is buffered (8-10 s).
+                if (isTv) 8_000 else 15_000, // minBufferMs
+                if (isTv) 10_000 else 45_000, // maxBufferMs
                 900,    // bufferForPlaybackMs — fast start with safe AudioTrack/A2DP headroom
                 1_800,  // bufferForPlaybackAfterRebufferMs
             )
@@ -654,6 +794,8 @@ object VyroAudioEngine {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .setLoadControl(loadControl)
             .build()
+        // Gapless: never pause between playlist items (the preloaded next one).
+        player.setPauseAtEndOfMediaItems(false)
         player.addAnalyticsListener(object : AnalyticsListener {
             override fun onAudioSinkError(
                 eventTime: AnalyticsListener.EventTime,
@@ -770,11 +912,26 @@ object VyroAudioEngine {
                 }
             }
 
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (mediaItem == null || exoPlayer !== player) return
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
+                    reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK
+                ) {
+                    val ctx = appContext ?: context.applicationContext
+                    promotePreloadedNext(
+                        ctx,
+                        mediaItem.mediaId,
+                        reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO,
+                    )
+                }
+            }
+
             override fun onIsPlayingChanged(playing: Boolean) {
                 val ctx = appContext ?: context.applicationContext
                 if (playing) {
                     mainHandler.removeCallbacks(progressRunnable)
                     mainHandler.postDelayed(progressRunnable, 250L)
+                    scheduleFadeTick()
                 } else {
                     mainHandler.removeCallbacks(progressRunnable)
                 }
@@ -1040,6 +1197,306 @@ object VyroAudioEngine {
         syncNotificationLocked(context)
         emitState(completed = false)
         mainHandler.postDelayed(progressRunnable, 250L)
+        result.success(buildStateMap(completed = false))
+    }
+
+    // ─── Gapless next-item preloading ───────────────────────────────────────────
+
+    private fun removeNextItemsLocked(player: ExoPlayer) {
+        try {
+            val cur = player.currentMediaItemIndex
+            val count = player.mediaItemCount
+            if (cur >= 0 && count > cur + 1) {
+                player.removeMediaItems(cur + 1, count)
+            }
+        } catch (_: Exception) {}
+        preloadedNext = null
+    }
+
+    private fun trimPlayedItemsLocked() {
+        val p = exoPlayer ?: return
+        try {
+            val cur = p.currentMediaItemIndex
+            if (cur > 0) {
+                p.removeMediaItems(0, cur)
+            }
+        } catch (_: Exception) {}
+    }
+
+    /**
+     * Appends the next track to the player's playlist (replacing any earlier one) so ExoPlayer
+     * buffers it in memory (bounded by the load control) and switches gaplessly.
+     * Returns false when it cannot be queued; Dart then plays it from scratch.
+     */
+    private fun preloadNext(
+        context: Context,
+        videoId: String?,
+        filePath: String?,
+        streamUrl: String?,
+        userAgent: String?,
+        title: String?,
+        artist: String?,
+        album: String?,
+        thumbnailUrl: String?,
+        artworkPath: String?,
+        hintDurationMs: Int,
+    ): Boolean {
+        synchronized(lock) {
+            val player = exoPlayer ?: return false
+            val st = player.playbackState
+            if (!isPrepared || currentPath == null ||
+                st == Player.STATE_IDLE || st == Player.STATE_ENDED
+            ) {
+                return false
+            }
+        }
+
+        val mediaSource: androidx.media3.exoplayer.source.MediaSource?
+        val mediaItem: MediaItem
+        val next: PreloadedNext
+        if (!filePath.isNullOrEmpty()) {
+            val file = File(filePath)
+            if (!file.exists()) return false
+            val metadata = Media3MediaMetadata.Builder()
+                .setTitle(title?.takeIf { it.isNotEmpty() } ?: file.nameWithoutExtension)
+                .setArtist(artist?.takeIf { it.isNotEmpty() } ?: "Artista desconocido")
+                .setAlbumTitle(album ?: "")
+                .build()
+            mediaItem = MediaItem.Builder()
+                .setUri(Uri.fromFile(file))
+                .setMediaId(file.absolutePath)
+                .setMediaMetadata(metadata)
+                .build()
+            mediaSource = null
+            next = PreloadedNext(
+                path = file.absolutePath,
+                mediaId = file.absolutePath,
+                title = title?.takeIf { it.isNotEmpty() } ?: file.nameWithoutExtension,
+                artist = artist?.takeIf { it.isNotEmpty() } ?: "Artista desconocido",
+                album = album ?: "",
+                artworkPath = artworkPath,
+                durationMs = maxOf(0, hintDurationMs),
+                videoId = null,
+                thumbnailUrl = null,
+                isStream = false,
+            )
+        } else if (!videoId.isNullOrEmpty()) {
+            val cache = getOrCreateCache(context)
+            val cacheKey = "$STREAM_CACHE_PREFIX$videoId"
+            if (!streamUrl.isNullOrBlank()) {
+                validateAndPrepareStreamCache(cache, cacheKey, streamUrl)
+            }
+            if (streamUrl.isNullOrBlank() && !isKeyPlayableOffline(cache, cacheKey)) return false
+            val effectiveUri = streamUrl?.takeIf { it.isNotBlank() }
+                ?: "https://vyro.cache/$cacheKey"
+            val safeTitle = title?.takeIf { it.isNotEmpty() } ?: "YouTube Music"
+            val safeArtist = artist?.takeIf { it.isNotEmpty() } ?: "Artista desconocido"
+            val metadata = Media3MediaMetadata.Builder()
+                .setTitle(safeTitle)
+                .setArtist(safeArtist)
+                .setAlbumTitle(album ?: "")
+                .build()
+            mediaItem = MediaItem.Builder()
+                .setUri(effectiveUri)
+                .setMediaId(videoId)
+                .setCustomCacheKey(cacheKey)
+                .setMediaMetadata(metadata)
+                .build()
+            mediaSource = ProgressiveMediaSource.Factory(
+                buildCacheDataSourceFactory(cache, userAgent),
+                DefaultExtractorsFactory(),
+            ).createMediaSource(mediaItem)
+            next = PreloadedNext(
+                path = "ytm://$videoId",
+                mediaId = videoId,
+                title = safeTitle,
+                artist = safeArtist,
+                album = album ?: "",
+                artworkPath = null,
+                durationMs = maxOf(0, hintDurationMs),
+                videoId = videoId,
+                thumbnailUrl = thumbnailUrl,
+                isStream = true,
+            )
+            // Fetch the cover now so the notification is complete at hand-over.
+            val artFile = File(context.cacheDir, "thumb_ytm_${md5(videoId)}.jpg")
+            if (!thumbnailUrl.isNullOrBlank() && (!artFile.exists() || artFile.length() == 0L)) {
+                cacheRemoteArtwork(context, next.path, thumbnailUrl, artFile)
+            }
+        } else {
+            return false
+        }
+
+        synchronized(lock) {
+            val player = exoPlayer ?: return false
+            val st = player.playbackState
+            if (!isPrepared || st == Player.STATE_IDLE || st == Player.STATE_ENDED) return false
+            removeNextItemsLocked(player)
+            try {
+                if (mediaSource != null) {
+                    player.addMediaSource(mediaSource)
+                } else {
+                    player.addMediaItem(mediaItem)
+                }
+            } catch (_: Exception) {
+                return false
+            }
+            preloadedNext = next
+        }
+        return true
+    }
+
+    /** The player moved (or was moved) onto the preloaded item: sync our state + notification. */
+    private fun promotePreloadedNext(context: Context, mediaId: String, autoAdvanced: Boolean) {
+        var artUrl: String? = null
+        var artFile: File? = null
+        var artPath: String? = null
+        var enrichFile: File? = null
+        synchronized(lock) {
+            val next = preloadedNext ?: return
+            if (next.mediaId != mediaId) return
+            preloadedNext = null
+            currentPath = next.path
+            currentTitle = next.title
+            currentArtist = next.artist
+            currentAlbum = next.album
+            currentFallbackDurationMs = maxOf(0, next.durationMs)
+            isBuffering = false
+            isPrimaryPlaybackBuffering = false
+            prefetchGeneration++
+            activePlaybackVideoId = next.videoId
+            pendingRemoteArtworkPath = null
+            pendingRemoteArtworkUrl = null
+            pendingRemoteArtworkFile = null
+            val vid = next.videoId
+            if (next.isStream && vid != null) {
+                val f = File(context.cacheDir, "thumb_ytm_${md5(vid)}.jpg")
+                if (f.exists() && f.length() > 0L) {
+                    currentArtworkPath = f.absolutePath
+                } else {
+                    currentArtworkPath = null
+                    if (!next.thumbnailUrl.isNullOrBlank()) {
+                        artUrl = next.thumbnailUrl
+                        artFile = f
+                        artPath = next.path
+                    }
+                }
+            } else {
+                currentArtworkPath = next.artworkPath
+                if (currentArtworkPath.isNullOrEmpty() || currentFallbackDurationMs <= 0) {
+                    enrichFile = File(next.path)
+                }
+            }
+            fadeInPending = autoAdvanced && crossfadeMs > 0L
+            fadeInOverrideMs = 0L
+        }
+
+        val u = artUrl
+        val f = artFile
+        val p = artPath
+        if (u != null && f != null && p != null) {
+            cacheRemoteArtwork(context, p, u, f)
+        }
+        val ef = enrichFile
+        if (ef != null) {
+            executor.execute {
+                val meta = extractMetadata(context, ef)
+                val art = meta["artworkPath"] as? String
+                val metaDur = (meta["durationMs"] as? Number)?.toInt() ?: 0
+                var updated = false
+                synchronized(lock) {
+                    if (currentPath == ef.absolutePath) {
+                        if (currentArtworkPath.isNullOrEmpty() && !art.isNullOrEmpty()) {
+                            currentArtworkPath = art
+                            updated = true
+                        }
+                        if (currentFallbackDurationMs <= 0 && metaDur > 0) {
+                            currentFallbackDurationMs = metaDur
+                            updated = true
+                        }
+                    }
+                }
+                if (updated) {
+                    mainHandler.post {
+                        syncNotificationLocked(context)
+                        emitState(completed = false)
+                    }
+                }
+            }
+        }
+
+        // Drop the finished item(s) so the playlist never holds more than current + next.
+        mainHandler.post { synchronized(lock) { trimPlayedItemsLocked() } }
+        syncNotificationLocked(context)
+        emitState(completed = false, autoAdvanced = autoAdvanced)
+        mainHandler.removeCallbacks(progressRunnable)
+        mainHandler.postDelayed(progressRunnable, 250L)
+        scheduleFadeTick()
+    }
+
+    /** Manual "next" onto the preloaded item: instant, with a short fade when a fade is enabled. */
+    private fun skipToPreloaded(context: Context, fade: Boolean, result: MethodChannel.Result) {
+        val canSkip = synchronized(lock) {
+            val p = exoPlayer
+            p != null && isPrepared && preloadedNext != null && p.hasNextMediaItem()
+        }
+        if (!canSkip) {
+            result.success(null)
+            return
+        }
+        val playing = synchronized(lock) { exoPlayer?.isPlaying == true }
+        if (fade && crossfadeMs > 0L && playing) {
+            manualFadeActive = true
+            val steps = floatArrayOf(0.66f, 0.33f, 0.0f)
+            for (i in steps.indices) {
+                mainHandler.postDelayed({
+                    synchronized(lock) {
+                        try {
+                            exoPlayer?.volume = steps[i] * duckFactor
+                        } catch (_: Exception) {}
+                    }
+                }, 50L * i)
+            }
+            mainHandler.postDelayed({ performSkipToPreloaded(context, true, result) }, 150L)
+        } else {
+            performSkipToPreloaded(context, false, result)
+        }
+    }
+
+    private fun performSkipToPreloaded(context: Context, fadeIn: Boolean, result: MethodChannel.Result) {
+        var nextId: String? = null
+        synchronized(lock) {
+            val p = exoPlayer
+            val next = preloadedNext
+            if (p != null && next != null && p.hasNextMediaItem()) {
+                nextId = next.mediaId
+                try {
+                    p.seekToNextMediaItem()
+                } catch (_: Exception) {
+                    nextId = null
+                }
+            }
+        }
+        val id = nextId
+        manualFadeActive = false
+        if (id == null) {
+            synchronized(lock) {
+                try {
+                    exoPlayer?.volume = duckFactor
+                } catch (_: Exception) {}
+            }
+            result.success(null)
+            return
+        }
+        // Normally already promoted by onMediaItemTransition; promote is idempotent.
+        promotePreloadedNext(context, id, autoAdvanced = false)
+        if (fadeIn) {
+            synchronized(lock) {
+                fadeInPending = true
+                fadeInOverrideMs = 150L
+            }
+            scheduleFadeTick()
+        }
         result.success(buildStateMap(completed = false))
     }
 
@@ -1464,9 +1921,14 @@ object VyroAudioEngine {
         exoPlayer = null
         isPrepared = false
         isBuffering = false
+        preloadedNext = null
+        fadeInPending = false
+        fadeInOverrideMs = 0L
+        manualFadeActive = false
+        mainHandler.removeCallbacks(fadeRunnable)
     }
 
-    private fun buildStateMap(completed: Boolean): Map<String, Any?> {
+    private fun buildStateMap(completed: Boolean, autoAdvanced: Boolean = false): Map<String, Any?> {
         synchronized(lock) {
             val player = exoPlayer
             val playing = try {
@@ -1504,13 +1966,14 @@ object VyroAudioEngine {
                 "positionMs" to positionMs,
                 "durationMs" to durationMs,
                 "completed" to completed,
+                "autoAdvanced" to autoAdvanced,
                 "playbackSpeed" to playbackSpeed.toDouble(),
             )
         }
     }
 
-    private fun emitState(completed: Boolean) {
-        val state = buildStateMap(completed = completed)
+    private fun emitState(completed: Boolean, autoAdvanced: Boolean = false) {
+        val state = buildStateMap(completed = completed, autoAdvanced = autoAdvanced)
         mainHandler.post {
             for (ch in channels) {
                 try {

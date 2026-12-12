@@ -19,6 +19,8 @@ class SettingsCacheSection extends SettingsSectionWidget {
   final bool cacheEnabled;
   final ValueChanged<bool> onCacheEnabledChanged;
   final StreamingAudioQuality streamingQuality;
+  final int crossfadeSeconds;
+  final VoidCallback onPickCrossfade;
   final int musicCacheLimitMb;
   final MusicPlayerCubit? Function() readPlayerCubit;
   final VoidCallback onPickStreamingQuality;
@@ -30,6 +32,8 @@ class SettingsCacheSection extends SettingsSectionWidget {
     required this.cacheEnabled,
     required this.onCacheEnabledChanged,
     required this.streamingQuality,
+    required this.crossfadeSeconds,
+    required this.onPickCrossfade,
     required this.musicCacheLimitMb,
     required this.readPlayerCubit,
     required this.onPickStreamingQuality,
@@ -83,6 +87,10 @@ class SettingsCacheSection extends SettingsSectionWidget {
 
     const qualityTitle = 'Calidad de streaming';
     final qualitySubtitle = streamingQuality.label;
+    const transitionTitle = 'Transición entre canciones';
+    final transitionSubtitle = crossfadeSeconds <= 0
+        ? 'Sin fundido (continua sin pausas)'
+        : 'Fundido de $crossfadeSeconds s';
     const limitTitle = 'Límite de caché automática';
     final limitSubtitle = playerCubit != null
         ? '$cacheCount canciones · ${Formatters.formatBytes(cacheBytes)} de $limitLabel'
@@ -127,6 +135,41 @@ class SettingsCacheSection extends SettingsSectionWidget {
             title: qualityTitle,
             subtitle: qualitySubtitle,
             onTap: onPickStreamingQuality,
+          ),
+        ),
+        SettingsEntry(
+          id: 'music.transition',
+          title: transitionTitle,
+          subtitle: transitionSubtitle,
+          keywords:
+              'transicion fundido crossfade gapless sin pausas cortes '
+              'entre canciones siguiente mezcla fade musica reproduccion',
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: VyroDimensions.space4,
+              vertical: 4,
+            ),
+            minTileHeight: 56,
+            leading: SettingsIconBadge(
+              icon: Icons.graphic_eq_rounded,
+              color: tokens.primary,
+            ),
+            title: Text(
+              transitionTitle,
+              style: VyroTypography.label.copyWith(color: tokens.textPrimary),
+            ),
+            subtitle: Text(
+              transitionSubtitle,
+              style: VyroTypography.bodySmall.copyWith(
+                color: tokens.textSecondary,
+              ),
+            ),
+            trailing: Icon(
+              Icons.chevron_right_rounded,
+              size: VyroDimensions.smallIconSize,
+              color: tokens.textSecondary,
+            ),
+            onTap: onPickCrossfade,
           ),
         ),
         if (cacheEnabled)

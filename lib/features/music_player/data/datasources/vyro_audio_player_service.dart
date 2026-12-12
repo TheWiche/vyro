@@ -6,6 +6,7 @@ import '../../../../core/services/settings_service.dart';
 import '../../../../core/services/storage_service.dart';
 import '../../../downloader/data/models/download_task.dart';
 import '../models/vyro_audio_track.dart';
+import 'gapless_player_support.dart';
 
 class NativePlayerStateEvent {
   final String? path;
@@ -15,6 +16,10 @@ class NativePlayerStateEvent {
   final Duration duration;
   final bool completed;
 
+  /// True when the engine moved on by itself to the preloaded next item (the
+  /// event's [path] is the new track). Dart must not call play again.
+  final bool autoAdvanced;
+
   const NativePlayerStateEvent({
     this.path,
     this.isPlaying = false,
@@ -22,6 +27,7 @@ class NativePlayerStateEvent {
     this.position = Duration.zero,
     this.duration = Duration.zero,
     this.completed = false,
+    this.autoAdvanced = false,
   });
 
   factory NativePlayerStateEvent.fromMap(Map<dynamic, dynamic> map) {
@@ -34,6 +40,7 @@ class NativePlayerStateEvent {
       position: Duration(milliseconds: posMs < 0 ? 0 : posMs),
       duration: Duration(milliseconds: durMs < 0 ? 0 : durMs),
       completed: map['completed'] as bool? ?? false,
+      autoAdvanced: map['autoAdvanced'] as bool? ?? false,
     );
   }
 }
@@ -177,13 +184,18 @@ abstract class VyroAudioPlayerService {
   void dispose();
 }
 
-class NativeAndroidAudioPlayerService implements VyroAudioPlayerService {
+class NativeAndroidAudioPlayerService
+    with NativeGaplessChannelMixin
+    implements VyroAudioPlayerService {
   NativeAndroidAudioPlayerService() {
     _channel.setMethodCallHandler(_handleCallback);
   }
 
   static const MethodChannel _channel =
       MethodChannel('com.vyro.app/audio_player');
+
+  @override
+  MethodChannel get gaplessChannel => _channel;
 
   final StreamController<NativePlayerStateEvent> _stateController =
       StreamController<NativePlayerStateEvent>.broadcast();

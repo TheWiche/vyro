@@ -41,6 +41,19 @@ class NativePlatformService {
     }
   }
 
+  /// Holds the screen on (Android only) so a TV does not enter standby or the
+  /// screensaver while music is playing. Safe no-op elsewhere.
+  Future<void> setKeepScreenOn(bool keepOn) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod<bool>('setKeepScreenOn', {'keepOn': keepOn});
+    } on PlatformException {
+      // Best effort.
+    } on MissingPluginException {
+      // Best effort.
+    }
+  }
+
   void _ensureMethodCallHandler() {
     if (_handlerRegistered) return;
     _handlerRegistered = true;
@@ -223,12 +236,12 @@ class NativePlatformService {
 
   /// Reads versionName+versionCode from Android PackageInfo or Windows Runner.
   Future<String> getAppVersion() async {
-    if (!Platform.isAndroid && !Platform.isWindows) return '3.7.0+40';
+    if (!Platform.isAndroid && !Platform.isWindows) return '3.8.0+41';
     try {
       final version = await _channel.invokeMethod<String>('getAppVersion');
-      return (version != null && version.isNotEmpty) ? version : '3.7.0+40';
+      return (version != null && version.isNotEmpty) ? version : '3.8.0+41';
     } catch (_) {
-      return '3.7.0+40';
+      return '3.8.0+41';
     }
   }
 

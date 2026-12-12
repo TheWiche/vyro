@@ -44,6 +44,7 @@ mixin _PlaybackMixin on _MusicPlayerCubitBase {
     final generation = ++_playGeneration;
     _exploreWarmupGeneration++;
     _nextPrefetchTimer?.cancel();
+    _resetPreloadState();
     _pendingPostReadyGeneration = generation;
 
     try {
@@ -156,6 +157,7 @@ mixin _PlaybackMixin on _MusicPlayerCubitBase {
     }
   }
 
+  @override
   void _onPlaybackReadyConfirmed(int generation) {
     if (isClosed ||
         generation != _playGeneration ||
@@ -190,6 +192,14 @@ mixin _PlaybackMixin on _MusicPlayerCubitBase {
 
       _scheduleNextTrackPrefetch(idx);
     }
+
+    // Playing stably: prepare the next track for a gapless hand-over (works
+    // with the song cache off; the engine only buffers a bounded amount).
+    if (_preloadRecoveryPath != null && _preloadRecoveryPath != track.path) {
+      _preloadRecoveryPath = null;
+    }
+    _preloadEligible = true;
+    _schedulePreload(withDelay: true);
 
     unawaited(_recordPlaybackMetadata(track, generation));
   }
@@ -258,9 +268,7 @@ mixin _PlaybackMixin on _MusicPlayerCubitBase {
     if (state.queue.isEmpty) return;
     int nextIndex;
     if (state.shuffleEnabled && state.queue.length > 1) {
-      do {
-        nextIndex = _random.nextInt(state.queue.length);
-      } while (nextIndex == state.currentIndex);
+      nextIndex = _pickShuffleNext();
     } else if (state.currentIndex + 1 < state.queue.length) {
       nextIndex = state.currentIndex + 1;
     } else if (state.repeatMode == VyroRepeatMode.all || !fromAutoComplete) {
@@ -268,6 +276,7 @@ mixin _PlaybackMixin on _MusicPlayerCubitBase {
     } else {
       return;
     }
+    if (!fromAutoComplete && await _tryAdvanceToPreloaded(nextIndex)) return;
     await _startTrackAt(nextIndex);
   }
 
@@ -285,6 +294,8 @@ mixin _PlaybackMixin on _MusicPlayerCubitBase {
 
   void toggleShuffle() {
     emit(state.copyWith(shuffleEnabled: !state.shuffleEnabled));
+    _plannedShuffleNext = null;
+    _refreshPreload();
   }
 
   void cycleRepeatMode() {
@@ -294,6 +305,7 @@ mixin _PlaybackMixin on _MusicPlayerCubitBase {
       VyroRepeatMode.one => VyroRepeatMode.off,
     };
     emit(state.copyWith(repeatMode: nextMode));
+    _refreshPreload();
   }
 
   Future<void> toggleFavorite(String path) async {
@@ -310,6 +322,7 @@ mixin _PlaybackMixin on _MusicPlayerCubitBase {
   Future<void> stop() async {
     _sleepTimer?.cancel();
     _sleepTimer = null;
+    _resetPreloadState();
     await _playerService.stop();
     if (!isClosed) {
       emit(
