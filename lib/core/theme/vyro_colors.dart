@@ -37,7 +37,7 @@ class VyroColors {
   static const lightBackground = Color(0xFFF4F7F9);
   static const lightSurface = Color(0xFFFFFFFF);
   static const lightElevated = Color(0xFFEAF0F4);
-  static const lightMint = Color(0xFF129A78);
+  static const lightMint = Color(0xFF0B7D61);
   static const lightOnMint = Color(0xFFFFFFFF);
   static const lightTextPrimary = Color(0xFF0C1117);
   static const lightTextSecondary = Color(0xFF5B6978);

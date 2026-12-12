@@ -109,6 +109,10 @@ extension VideoQualityExtension on VideoQuality {
 }
 
 class DownloadTask extends Equatable {
+  /// Automatic retries granted to a transient failure (matches the retry
+  /// policy's default backoff table; shown as "n/3" in the UI).
+  static const int maxAutoRetries = 3;
+
   final String id;
   final int notificationId;
   final String url;
@@ -130,6 +134,12 @@ class DownloadTask extends Equatable {
   final String? errorMessage;
   final DateTime createdAt;
   final DateTime? completedAt;
+
+  /// Automatic retries already scheduled for this task (0 = first attempt).
+  final int retryAttempt;
+
+  /// When set (with `status == queued`) the task is waiting out a retry backoff.
+  final DateTime? retryAt;
 
   const DownloadTask({
     required this.id,
@@ -153,6 +163,8 @@ class DownloadTask extends Equatable {
     this.errorMessage,
     required this.createdAt,
     this.completedAt,
+    this.retryAttempt = 0,
+    this.retryAt,
   });
 
   double get progress {
@@ -173,6 +185,9 @@ class DownloadTask extends Equatable {
       status == DownloadStatus.canceled;
 
   bool get isCompleted => status == DownloadStatus.completed;
+
+  /// True while the task waits for an automatic retry (backoff) to fire.
+  bool get isWaitingRetry => status == DownloadStatus.queued && retryAt != null;
 
   Map<String, dynamic> toJson() {
     return {
@@ -197,6 +212,8 @@ class DownloadTask extends Equatable {
       'errorMessage': errorMessage,
       'createdAt': createdAt.toIso8601String(),
       'completedAt': completedAt?.toIso8601String(),
+      'retryAttempt': retryAttempt,
+      'retryAt': retryAt?.toIso8601String(),
     };
   }
 
@@ -235,6 +252,10 @@ class DownloadTask extends Equatable {
       completedAt: json['completedAt'] != null
           ? DateTime.tryParse(json['completedAt'] as String)
           : null,
+      retryAttempt: (json['retryAttempt'] as num?)?.toInt() ?? 0,
+      retryAt: json['retryAt'] is String
+          ? DateTime.tryParse(json['retryAt'] as String)
+          : null,
     );
   }
 
@@ -261,6 +282,9 @@ class DownloadTask extends Equatable {
     bool clearErrorMessage = false,
     DateTime? createdAt,
     DateTime? completedAt,
+    int? retryAttempt,
+    DateTime? retryAt,
+    bool clearRetryAt = false,
   }) {
     return DownloadTask(
       id: id ?? this.id,
@@ -285,6 +309,8 @@ class DownloadTask extends Equatable {
           clearErrorMessage ? null : (errorMessage ?? this.errorMessage),
       createdAt: createdAt ?? this.createdAt,
       completedAt: completedAt ?? this.completedAt,
+      retryAttempt: retryAttempt ?? this.retryAttempt,
+      retryAt: clearRetryAt ? null : (retryAt ?? this.retryAt),
     );
   }
 
@@ -311,5 +337,7 @@ class DownloadTask extends Equatable {
         errorMessage,
         createdAt,
         completedAt,
+        retryAttempt,
+        retryAt,
       ];
 }

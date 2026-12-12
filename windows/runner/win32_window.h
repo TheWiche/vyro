@@ -36,6 +36,15 @@ class Win32Window {
   // |Show| is called. Returns true if the window was created successfully.
   bool Create(const std::wstring& title, const Point& origin, const Size& size);
 
+  // Like |Create|, but |bounds| is the outer window rectangle in physical
+  // pixels of the virtual screen (may be negative on multi-monitor setups), so
+  // no DPI scaling is applied. Used to restore the saved window placement.
+  bool CreateAtBounds(const std::wstring& title, const RECT& bounds);
+
+  // If true, |Show| maximizes the window. The rectangle given at creation is
+  // kept by the OS as the restored (un-maximized) rectangle.
+  void SetShowMaximized(bool maximized);
+
   // Show the current window. Returns true if the window was successfully shown.
   bool Show();
 
@@ -89,6 +98,24 @@ class Win32Window {
 
   // Update the window frame's theme to match the system theme.
   static void UpdateTheme(HWND const window);
+
+  // Creates the OS window at a physical-pixel rectangle.
+  bool CreateWithPhysicalBounds(const std::wstring& title, int x, int y,
+                                int width, int height);
+
+  // Observes messages (without consuming them) to remember the window
+  // placement and persist it (debounced) via vyro_window_state.h.
+  void TrackPlacement(HWND window, UINT const message, WPARAM const wparam);
+  void CaptureNormalBounds(HWND window);
+  void SavePlacementNow(HWND window);
+
+  bool show_maximized_ = false;
+
+  // Placement tracking starts once the window is first shown.
+  bool placement_tracking_ = false;
+  bool has_normal_bounds_ = false;
+  RECT normal_bounds_ = {0, 0, 0, 0};
+  UINT normal_dpi_ = 96;
 
   bool quit_on_close_ = false;
 

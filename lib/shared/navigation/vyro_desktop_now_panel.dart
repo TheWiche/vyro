@@ -8,6 +8,7 @@ import '../../features/music_player/presentation/bloc/music_player_cubit.dart';
 import '../../features/music_player/presentation/bloc/music_player_state.dart';
 import '../widgets/vyro_art.dart';
 import '../widgets/vyro_pulse.dart';
+import '../widgets/vyro_track_waveform.dart';
 
 /// Right-hand "now playing" column for wide desktop windows. Width comes from
 /// the parent (380 by design); it fills the height it is given.
@@ -276,8 +277,8 @@ class _Scrubber extends StatelessWidget {
 
         return Column(
           children: [
-            VyroWaveform(
-              seed: track.path,
+            VyroTrackWaveform(
+              track: track,
               progress: state.progress,
               height: 44,
               barWidth: 3,

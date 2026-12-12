@@ -6,7 +6,7 @@ import '../../../../core/platform/vyro_device.dart';
 import '../../../../core/theme/vyro_colors.dart';
 import '../../../../core/theme/vyro_typography.dart';
 import '../../../../core/utils/formatters.dart';
-import '../../../../shared/widgets/vyro_pulse.dart';
+import '../../../../shared/widgets/vyro_track_waveform.dart';
 import '../bloc/music_player_cubit.dart';
 import '../bloc/music_player_state.dart';
 
@@ -60,11 +60,11 @@ class _VyroTimelineBarState extends State<VyroTimelineBar> {
   }
 
   TextStyle _timeStyle({double size = 12}) => VyroTypography.label.copyWith(
-        fontSize: size,
-        fontWeight: FontWeight.w600,
-        color: widget.tokens.textSecondary,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      );
+    fontSize: size,
+    fontWeight: FontWeight.w600,
+    color: widget.tokens.textSecondary,
+    fontFeatures: const [FontFeature.tabularFigures()],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -76,16 +76,21 @@ class _VyroTimelineBarState extends State<VyroTimelineBar> {
           prev.currentTrack?.path != curr.currentTrack?.path,
       builder: (context, state) {
         final trackDurationMs = state.currentTrack?.durationMs ?? 0;
-        final totalMs = math.max(state.duration.inMilliseconds, trackDurationMs);
+        final totalMs = math.max(
+          state.duration.inMilliseconds,
+          trackDurationMs,
+        );
         final canSeek = totalMs > 0;
 
         final livePosMs = state.position.inMilliseconds.clamp(0, totalMs);
-        final fraction = _scrubFraction ??
+        final fraction =
+            _scrubFraction ??
             (canSeek ? (livePosMs / totalMs).clamp(0.0, 1.0) : 0.0);
         final shownMs = (fraction * totalMs).round();
         final remainingMs = math.max(0, totalMs - shownMs);
 
-        final waveform = VyroWaveform(
+        final waveform = VyroTrackWaveform(
+          track: state.currentTrack,
           seed: state.currentTrack?.path ?? 'vyro',
           progress: fraction,
           height: widget.compact ? 28 : (widget.waveHeight ?? 56),
@@ -93,17 +98,15 @@ class _VyroTimelineBarState extends State<VyroTimelineBar> {
           gap: widget.compact ? 2 : 3,
           playedColor: widget.tokens.primary,
           loading: state.isBuffering,
-          onChanged: canSeek
-              ? (f) => setState(() => _scrubFraction = f)
-              : null,
+          onChanged: canSeek ? (f) => setState(() => _scrubFraction = f) : null,
           onChangeEnd: canSeek
               ? (f) async {
                   if (_isCommittingSeek) return;
                   _isCommittingSeek = true;
                   setState(() => _scrubFraction = f);
                   await context.read<MusicPlayerCubit>().seekTo(
-                        Duration(milliseconds: (f * totalMs).round()),
-                      );
+                    Duration(milliseconds: (f * totalMs).round()),
+                  );
                   if (mounted) {
                     setState(() {
                       _scrubFraction = null;

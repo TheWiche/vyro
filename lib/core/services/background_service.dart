@@ -224,6 +224,8 @@ class DownloadForegroundTaskHandler extends TaskHandler {
         tasks.where((t) => t.status == DownloadStatus.downloading).length;
     final queued =
         tasks.where((t) => t.status == DownloadStatus.queued).length;
+    // Queued tasks waiting out an automatic-retry backoff keep the service alive.
+    final retrying = tasks.where((t) => t.isWaitingRetry).length;
 
     if (downloading == 0 && queued == 0) {
       if (_isStopping) return;
@@ -260,7 +262,8 @@ class DownloadForegroundTaskHandler extends TaskHandler {
     await FlutterForegroundTask.updateService(
       notificationTitle: AppConstants.foregroundNotificationTitle,
       notificationText:
-          'Descargas activas: $downloading · En espera: $queued',
+          'Descargas activas: $downloading · En espera: ${queued - retrying}'
+          '${retrying > 0 ? ' · Reintentando: $retrying' : ''}',
     );
   }
 }
@@ -483,6 +486,8 @@ class BackgroundService {
                   downloadedBytes: 0,
                   speedBytesPerSec: 0,
                   clearErrorMessage: true,
+                  retryAttempt: 0,
+                  clearRetryAt: true,
                 )
               : t)
           .toList();

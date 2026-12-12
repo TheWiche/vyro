@@ -30,6 +30,7 @@ class WindowsAudioPlayerService implements VyroAudioPlayerService {
   bool _disposed = false;
 
   int _cacheLimitMb = 500;
+  bool _cacheEnabled = true;
   final Set<String> _inflightCacheDownloads = <String>{};
   final Set<String> _inflightPrefetches = <String>{};
 
@@ -208,6 +209,7 @@ class WindowsAudioPlayerService implements VyroAudioPlayerService {
     String? userAgent,
     int? maxBytes,
   }) async {
+    if (!_cacheEnabled) return;
     final safe = _safeCacheKey(videoId);
     if (safe.isEmpty || _inflightCacheDownloads.contains(safe)) return;
     final existing = await _findCachedFile(videoId);
@@ -399,6 +401,9 @@ class WindowsAudioPlayerService implements VyroAudioPlayerService {
 
   @override
   Future<void> setMusicCacheLimitMb(int limitMb) async {
+    // 0 (or less) turns streaming cache writes off; existing files still play.
+    _cacheEnabled = limitMb > 0;
+    if (!_cacheEnabled) return;
     _cacheLimitMb = limitMb.clamp(50, 8192);
     final dir = await _getAudioCacheDir();
     await _pruneCacheIfNeeded(dir);

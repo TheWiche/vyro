@@ -79,6 +79,11 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
         windows_bridge_->OnAmplitudeMessage(static_cast<int>(wparam));
       }
       return 0;
+    case WM_VYRO_WAVEFORM_DONE:
+      if (windows_bridge_) {
+        windows_bridge_->OnWaveformMessage();
+      }
+      return 0;
     case WM_GETMINMAXINFO: {
       auto* mmi = reinterpret_cast<MINMAXINFO*>(lparam);
       const UINT dpi = ::GetDpiForWindow(hwnd);

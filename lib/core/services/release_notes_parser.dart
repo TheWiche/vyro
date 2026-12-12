@@ -134,8 +134,10 @@ class VyroReleaseNotesParser {
       if (skipping) continue;
 
       if (bulletMatch != null) {
-        final text =
-            _clean(bulletMatch.group(1)!, stripPrefix: curKind != null);
+        final text = _clean(
+          bulletMatch.group(1)!,
+          stripPrefix: curKind != null,
+        );
         if (text.isEmpty) continue;
         if (curKind == null) {
           introBullets.add(text);
@@ -156,8 +158,7 @@ class VyroReleaseNotesParser {
       } else if (curKind != null) {
         curItems.add(text);
       } else if (introBullets.isNotEmpty) {
-        introBullets[introBullets.length - 1] =
-            '${introBullets.last} $text';
+        introBullets[introBullets.length - 1] = '${introBullets.last} $text';
       }
     }
     flush();
@@ -211,8 +212,9 @@ class VyroReleaseNotesParser {
     if (RegExp(r'nuev|new|a[ñn]ad|agreg|feature|novedad|added').hasMatch(t)) {
       return VyroNoteKind.added;
     }
-    if (RegExp(r'mejor|improv|cambio|change|optimiz|rendimiento|perf')
-        .hasMatch(t)) {
+    if (RegExp(
+      r'mejor|improv|cambio|change|optimiz|rendimiento|perf',
+    ).hasMatch(t)) {
       return VyroNoteKind.improved;
     }
     if (RegExp(r'correc|fix|error|bug|arregl|soluc').hasMatch(t)) {

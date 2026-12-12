@@ -64,6 +64,7 @@ object VyroAudioEngine {
     const val CHANNEL = "com.vyro.app/audio_player"
     private const val CACHE_PREFS = "vyro_audio_cache_prefs"
     private const val PREF_CACHE_LIMIT_MB = "cache_limit_mb"
+    private const val PREF_CACHE_WRITES_ENABLED = "cache_writes_enabled"
     private const val DEFAULT_CACHE_LIMIT_MB = 500
     private const val STREAM_CACHE_PREFIX = "ytm_"
     private const val CACHE_DIR_NAME = "vyro_music_cache_v2"
@@ -95,6 +96,9 @@ object VyroAudioEngine {
     private var musicCache: SimpleCache? = null
     private var cacheDatabaseProvider: StandaloneDatabaseProvider? = null
     private var activeCacheLimitMb: Int = DEFAULT_CACHE_LIMIT_MB
+
+    // False = "Usar caché" is off: the cache is read-only (nothing new is written).
+    @Volatile private var cacheWritesEnabled: Boolean = true
 
     private var currentPath: String? = null
     private var currentTitle: String = "VYRO"
@@ -428,9 +432,17 @@ object VyroAudioEngine {
                 }
             }
             "setMusicCacheLimitMb" -> {
-                val limitMb = (call.argument<Number>("limitMb")?.toInt() ?: DEFAULT_CACHE_LIMIT_MB)
-                    .coerceIn(100, 4096)
-                setMusicCacheLimitMb(context.applicationContext, limitMb)
+                val rawLimitMb = call.argument<Number>("limitMb")?.toInt() ?: DEFAULT_CACHE_LIMIT_MB
+                // limitMb <= 0 means the Dart "Usar caché" switch is off.
+                val writesEnabled = rawLimitMb > 0
+                cacheWritesEnabled = writesEnabled
+                context.applicationContext.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
+                    .edit()
+                    .putBoolean(PREF_CACHE_WRITES_ENABLED, writesEnabled)
+                    .apply()
+                if (writesEnabled) {
+                    setMusicCacheLimitMb(context.applicationContext, rawLimitMb.coerceIn(100, 4096))
+                }
                 result.success(true)
             }
             "clearMusicCache" -> {
@@ -471,6 +483,8 @@ object VyroAudioEngine {
             if (existing != null) return existing
             val limitMb = readConfiguredCacheLimitMb(context)
             activeCacheLimitMb = limitMb
+            cacheWritesEnabled = context.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
+                .getBoolean(PREF_CACHE_WRITES_ENABLED, true)
             val cacheDir = File(context.filesDir, CACHE_DIR_NAME).apply {
                 if (!exists()) mkdirs()
             }
@@ -825,9 +839,14 @@ object VyroAudioEngine {
             .setUpstreamDataSourceFactory(chunkedYoutubeFactory)
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
             .setCacheWriteDataSinkFactory(
-                CacheDataSink.Factory()
-                    .setCache(cache)
-                    .setFragmentSize(512L * 1024L)
+                // null = read-only cache (cache switch off): still serves saved songs.
+                if (cacheWritesEnabled) {
+                    CacheDataSink.Factory()
+                        .setCache(cache)
+                        .setFragmentSize(512L * 1024L)
+                } else {
+                    null
+                }
             )
     }
 

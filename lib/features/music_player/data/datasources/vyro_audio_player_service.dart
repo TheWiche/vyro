@@ -147,6 +147,8 @@ abstract class VyroAudioPlayerService {
 
   Future<List<String>> getCachedVideoIds();
   Future<MusicCacheStats> getMusicCacheStats();
+  /// Sets the audio cache limit. `0` disables caching of streamed songs
+  /// (already cached songs keep playing; nothing new is written).
   Future<void> setMusicCacheLimitMb(int limitMb);
   Future<void> clearMusicCache();
   Future<void> prefetchStream({

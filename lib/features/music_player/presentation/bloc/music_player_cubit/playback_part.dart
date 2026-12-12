@@ -1,0 +1,326 @@
+part of '../music_player_cubit.dart';
+
+/// Track start, transport controls and favorites.
+mixin _PlaybackMixin on _MusicPlayerCubitBase {
+  @override
+  Future<void> playTrack(
+    VyroAudioTrack track, {
+    List<VyroAudioTrack>? queue,
+  }) async {
+    final baseQueue = (queue != null && queue.isNotEmpty)
+        ? queue
+        : (track.isStreamTrack &&
+              state.exploreTracks.any((t) => t.path == track.path))
+        ? state.exploreTracks
+        : state.libraryTracks;
+    final workingQueue = baseQueue.any((t) => t.path == track.path)
+        ? List<VyroAudioTrack>.from(baseQueue)
+        : <VyroAudioTrack>[track, ...baseQueue];
+    final idx = workingQueue.indexWhere((t) => t.path == track.path);
+    if (idx < 0) return;
+
+    _radioContinuationToken = null;
+    _lastAutoRadioCheckedPath = null;
+    _radioSeedVideoId = (track.isStreamTrack && workingQueue.length <= 2)
+        ? track.effectiveVideoId
+        : null;
+
+    emit(
+      state.copyWith(queue: workingQueue, currentIndex: idx, clearError: true),
+    );
+    _pendingUpNextSeedVideoId =
+        (state.autoRadioEnabled &&
+            track.isStreamTrack &&
+            workingQueue.length <= 2)
+        ? track.effectiveVideoId
+        : null;
+    await _startTrackAt(idx);
+  }
+
+  @override
+  Future<void> _startTrackAt(int index) async {
+    if (index < 0 || index >= state.queue.length) return;
+    final track = state.queue[index];
+    final generation = ++_playGeneration;
+    _exploreWarmupGeneration++;
+    _nextPrefetchTimer?.cancel();
+    _pendingPostReadyGeneration = generation;
+
+    try {
+      final vid = track.effectiveVideoId;
+      final bool isCachedInMemory =
+          track.isStreamTrack &&
+          vid != null &&
+          (_cachedVideoIdsSet.contains(vid) || track.isCachedOffline);
+
+      emit(
+        state.copyWith(
+          currentIndex: index,
+          position: Duration.zero,
+          duration: track.duration,
+          isPlaying: true,
+          isBuffering: track.isStreamTrack && !isCachedInMemory,
+          clearError: true,
+        ),
+      );
+
+      late final NativePlayerStateEvent nativeState;
+      if (track.isStreamTrack) {
+        if (vid == null || vid.isEmpty) {
+          throw Exception('ID de canción no válido');
+        }
+
+        if (isCachedInMemory) {
+          try {
+            nativeState = await _playerService.playStream(
+              videoId: vid,
+              streamUrl: null,
+              title: track.title,
+              artist: track.displayArtist,
+              album: track.album,
+              thumbnailUrl: track.thumbnailUrl,
+              durationMs: track.durationMs,
+            );
+          } catch (_) {
+            _cachedVideoIdsSet.remove(vid);
+            final info = await _resolveStreamInfo(vid);
+            if (isClosed || generation != _playGeneration) return;
+            nativeState = await _playerService.playStream(
+              videoId: vid,
+              streamUrl: info.streamUrl,
+              userAgent: info.userAgent,
+              title: track.title,
+              artist: track.displayArtist,
+              album: track.album,
+              thumbnailUrl: track.thumbnailUrl,
+              durationMs: track.durationMs,
+            );
+          }
+        } else {
+          final info = await _resolveStreamInfo(vid);
+          if (isClosed || generation != _playGeneration) return;
+          nativeState = await _playerService.playStream(
+            videoId: vid,
+            streamUrl: info.streamUrl,
+            userAgent: info.userAgent,
+            title: track.title,
+            artist: track.displayArtist,
+            album: track.album,
+            thumbnailUrl: track.thumbnailUrl,
+            durationMs: track.durationMs,
+          );
+        }
+
+        _cachedVideoIdsSet.add(vid);
+      } else {
+        nativeState = await _playerService.playFile(
+          track.path,
+          title: track.title,
+          artist: track.displayArtist,
+          album: track.album,
+          artworkPath: track.artworkPath,
+          durationMs: track.durationMs,
+        );
+      }
+
+      if (isClosed || generation != _playGeneration) return;
+
+      emit(
+        state.copyWith(
+          currentIndex: index,
+          isPlaying: nativeState.isPlaying,
+          isBuffering: nativeState.isBuffering,
+          position: nativeState.position,
+          duration: nativeState.duration > Duration.zero
+              ? nativeState.duration
+              : track.duration,
+        ),
+      );
+
+      if (!nativeState.isBuffering && nativeState.isPlaying) {
+        _onPlaybackReadyConfirmed(generation);
+      }
+    } catch (e) {
+      if (isClosed || generation != _playGeneration) return;
+      if (_pendingPostReadyGeneration == generation) {
+        _pendingPostReadyGeneration = null;
+      }
+      _pendingUpNextSeedVideoId = null;
+      emit(
+        state.copyWith(
+          isPlaying: false,
+          isBuffering: false,
+          errorMessage: 'Error al reproducir "${track.title}": $e',
+        ),
+      );
+    }
+  }
+
+  void _onPlaybackReadyConfirmed(int generation) {
+    if (isClosed ||
+        generation != _playGeneration ||
+        _pendingPostReadyGeneration != generation) {
+      return;
+    }
+    _pendingPostReadyGeneration = null;
+
+    final idx = state.currentIndex;
+    final track = state.currentTrack;
+    if (track == null || idx < 0) return;
+
+    if (track.isStreamTrack) {
+      final vid = track.effectiveVideoId;
+      if (vid != null && vid.isNotEmpty) {
+        unawaited(
+          SettingsService.instance.saveCachedYtMusicTrack(
+            vid,
+            track.toJsonMap(),
+          ),
+        );
+      }
+      _scheduleCacheStatsRefresh();
+
+      final seedVid = _pendingUpNextSeedVideoId;
+      _pendingUpNextSeedVideoId = null;
+      if (seedVid != null && seedVid == vid && state.queue.length <= 2) {
+        unawaited(_appendUpNextRadio(seedVid));
+      } else {
+        _maybeAppendAutoRadioForIndex(idx);
+      }
+
+      _scheduleNextTrackPrefetch(idx);
+    }
+
+    unawaited(_recordPlaybackMetadata(track, generation));
+  }
+
+  Future<void> _recordPlaybackMetadata(
+    VyroAudioTrack track,
+    int generation,
+  ) async {
+    try {
+      final results = await Future.wait<dynamic>([
+        _playerService.getEqualizerInfo(),
+        SettingsService.instance.recordRecentTrackPath(track.path),
+      ]);
+      if (isClosed || generation != _playGeneration) return;
+      final eqInfo = results[0] as EqualizerHardwareInfo;
+      emit(
+        state.copyWith(
+          recentPaths: SettingsService.instance.getRecentTrackPaths(),
+          eqMinLevelMb: eqInfo.minLevelMb,
+          eqMaxLevelMb: eqInfo.maxLevelMb,
+          eqCenterFreqsHz: eqInfo.centerFreqsHz,
+        ),
+      );
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> togglePlayPause() async {
+    if (state.currentTrack == null) {
+      if (state.libraryTracks.isNotEmpty) {
+        await playTrack(state.libraryTracks.first, queue: state.libraryTracks);
+      }
+      return;
+    }
+
+    if (state.isPlaying) {
+      await _playerService.pause();
+      if (!isClosed) emit(state.copyWith(isPlaying: false));
+    } else {
+      await _playerService.resume();
+      if (!isClosed) emit(state.copyWith(isPlaying: true));
+    }
+  }
+
+  Future<void> seekTo(Duration position) async {
+    final maxDurMs = max(
+      state.duration.inMilliseconds,
+      state.currentTrack?.durationMs ?? 0,
+    );
+    final safePos = Duration(
+      milliseconds: maxDurMs > 0
+          ? position.inMilliseconds.clamp(0, maxDurMs)
+          : max(0, position.inMilliseconds),
+    );
+    _isSeeking = true;
+    emit(state.copyWith(position: safePos));
+    try {
+      await _playerService.seekTo(safePos);
+    } finally {
+      _isSeeking = false;
+    }
+  }
+
+  @override
+  Future<void> nextTrack({bool fromAutoComplete = false}) async {
+    if (state.queue.isEmpty) return;
+    int nextIndex;
+    if (state.shuffleEnabled && state.queue.length > 1) {
+      do {
+        nextIndex = _random.nextInt(state.queue.length);
+      } while (nextIndex == state.currentIndex);
+    } else if (state.currentIndex + 1 < state.queue.length) {
+      nextIndex = state.currentIndex + 1;
+    } else if (state.repeatMode == VyroRepeatMode.all || !fromAutoComplete) {
+      nextIndex = 0;
+    } else {
+      return;
+    }
+    await _startTrackAt(nextIndex);
+  }
+
+  Future<void> previousTrack() async {
+    if (state.queue.isEmpty) return;
+    if (state.position.inSeconds > 3) {
+      await seekTo(Duration.zero);
+      return;
+    }
+    final prevIndex = state.currentIndex > 0
+        ? state.currentIndex - 1
+        : state.queue.length - 1;
+    await _startTrackAt(prevIndex);
+  }
+
+  void toggleShuffle() {
+    emit(state.copyWith(shuffleEnabled: !state.shuffleEnabled));
+  }
+
+  void cycleRepeatMode() {
+    final nextMode = switch (state.repeatMode) {
+      VyroRepeatMode.off => VyroRepeatMode.all,
+      VyroRepeatMode.all => VyroRepeatMode.one,
+      VyroRepeatMode.one => VyroRepeatMode.off,
+    };
+    emit(state.copyWith(repeatMode: nextMode));
+  }
+
+  Future<void> toggleFavorite(String path) async {
+    await SettingsService.instance.toggleFavoriteTrackPath(path);
+    if (isClosed) return;
+    emit(
+      state.copyWith(
+        favoritePaths: SettingsService.instance.getFavoriteTrackPaths().toSet(),
+      ),
+    );
+  }
+
+  @override
+  Future<void> stop() async {
+    _sleepTimer?.cancel();
+    _sleepTimer = null;
+    await _playerService.stop();
+    if (!isClosed) {
+      emit(
+        state.copyWith(
+          isPlaying: false,
+          position: Duration.zero,
+          currentIndex: -1,
+          clearSleepTimer: true,
+          sleepAfterCurrentTrack: false,
+        ),
+      );
+    }
+  }
+}

@@ -54,6 +54,10 @@ class NativeBridge(
         const val ACTION_LISTEN_MUSIC = "com.vyro.app.ACTION_LISTEN_MUSIC"
 
         private val backgroundExecutor = Executors.newSingleThreadExecutor()
+
+        // Waveform decoding can take seconds; keep it off the shared executor so
+        // saves/captures are never queued behind it.
+        private val waveformExecutor = Executors.newSingleThreadExecutor()
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -255,6 +259,23 @@ class NativeBridge(
                 } catch (e: Exception) {
                     pendingDirectoryResult = null
                     result.error("PICKER_ERROR", e.message, null)
+                }
+            }
+
+            "computeWaveform" -> {
+                val path = call.argument<String>("path")
+                val buckets = call.argument<Int>("buckets") ?: 200
+                if (path.isNullOrBlank()) {
+                    result.success(null)
+                    return
+                }
+                waveformExecutor.execute {
+                    val peaks = try {
+                        VyroWaveformDecoder.compute(context, path, buckets)
+                    } catch (_: Throwable) {
+                        null
+                    }
+                    mainHandler.post { result.success(peaks) }
                 }
             }
 

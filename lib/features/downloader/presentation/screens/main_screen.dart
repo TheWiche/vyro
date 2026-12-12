@@ -17,6 +17,8 @@ import '../../../../shared/widgets/vyro_update_dialog.dart';
 import '../../../music_player/presentation/bloc/music_player_cubit.dart';
 import '../../../music_player/presentation/screens/music_tab.dart';
 import '../../../music_player/presentation/screens/vyro_now_playing_screen.dart';
+import '../../../capture/presentation/clipboard_link_chip.dart';
+import '../../../capture/presentation/link_drop_target.dart';
 import '../../../capture/presentation/vyro_capture_layer.dart';
 import '../../../settings/presentation/screens/settings_tab.dart';
 import '../../data/models/download_task.dart';
@@ -130,7 +132,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   void _openCapture({int tab = 0}) {
-    if (!mounted) return;
+    // TV is a music player: saving by link needs typing, so it is not offered.
+    if (!mounted || VyroDevice.isTv) return;
     setState(() => _captureOpen = true);
     _captureKey.currentState?.showTab(tab);
   }
@@ -303,17 +306,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         Widget scaffold;
         if (VyroDevice.isTv) {
           final insets = VyroDevice.tvSafeInsets(context);
-          final tvCapture = VyroCaptureLayer(
-            key: _captureKey,
-            open: _captureOpen,
-            onClose: _closeCapture,
-            queueCount: activeCount,
-            side: true,
-            sideWidth: 600,
-            tv: true,
-            capture: captureChild,
-            queue: queueChild,
-          );
           scaffold = Scaffold(
             body: VyroMediaKeys(
               autofocus: true,
@@ -333,13 +325,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                               children: [
                                 VyroTvRail(
                                   currentIndex: _currentIndex,
-                                  activeDownloadsCount: activeCount,
-                                  downloadProgress: progress,
                                   onDestinationSelected: _onTabSelected,
                                   onOpenSettings: _openSettingsScreen,
-                                  onOpenCapture: () => _openCapture(
-                                    tab: activeCount > 0 ? 1 : 0,
-                                  ),
                                 ),
                                 const SizedBox(width: 24),
                                 Expanded(
@@ -370,7 +357,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                         ],
                       ),
                     ),
-                    Positioned.fill(child: tvCapture),
                   ],
                 ),
               ),
@@ -468,6 +454,19 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                         ],
                       ),
                       Positioned.fill(child: desktopCapture),
+                      Positioned.fill(
+                        child: ClipboardLinkChipHost(
+                          onSave: _openIncomingUrlInHome,
+                          recheck: _captureOpen,
+                          alignment: Alignment.topCenter,
+                          padding: EdgeInsets.fromLTRB(
+                            16,
+                            16,
+                            16 + (_captureOpen ? 520 : 0),
+                            0,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -516,8 +515,29 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                     ),
                   ),
                 Positioned.fill(child: capture),
+                // "Enlace copiado" chip (phone only; never on TV).
+                Positioned.fill(
+                  child: ClipboardLinkChipHost(
+                    onSave: _openIncomingUrlInHome,
+                    recheck: _captureOpen,
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      0,
+                      16,
+                      MediaQuery.paddingOf(context).bottom + 108,
+                    ),
+                  ),
+                ),
               ],
             ),
+          );
+        }
+
+        // Windows: drop a link / .url shortcut anywhere on the window.
+        if (!VyroDevice.isTv) {
+          scaffold = VyroLinkDropTarget(
+            onLink: _openIncomingUrlInHome,
+            child: scaffold,
           );
         }
 

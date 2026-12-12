@@ -13,21 +13,16 @@ import 'package:vyro/features/downloader/data/datasources/generic_extractor.dart
 import 'package:vyro/features/downloader/data/datasources/spotify_extractor.dart';
 import 'package:vyro/features/downloader/data/datasources/youtube_extractor.dart';
 import 'package:vyro/features/downloader/data/models/download_task.dart';
+import 'package:vyro/features/downloader/domain/queue/download_retry_policy.dart';
 
-class _ActiveTaskExecution {
-  StreamSubscription? subscription;
-  IOSink? sink;
-  http.Client? httpClient;
-  String? tempPath;
-  String? secondaryTempPath;
-  String? muxedTempPath;
-  bool isCanceled = false;
-  bool isPaused = false;
-}
+part 'download_queue_manager/active_task_execution.dart';
+part 'download_queue_manager/download_executor.dart';
+part 'download_queue_manager/file_helpers.dart';
 
 class DownloadQueueManager {
   static DownloadQueueManager? _instance;
-  static DownloadQueueManager get instance => _instance ??= DownloadQueueManager._();
+  static DownloadQueueManager get instance =>
+      _instance ??= DownloadQueueManager._();
 
   /// Dedicated instance constructor for isolated background execution (`TaskHandler`).
   factory DownloadQueueManager.isolated({
@@ -38,6 +33,10 @@ class DownloadQueueManager {
     NotificationService? notificationService,
     BackgroundService? backgroundService,
     bool manageForegroundService = false,
+    DownloadRetryPolicy? retryPolicy,
+    DateTime Function()? clock,
+    Timer Function(Duration, void Function())? timerFactory,
+    http.Client Function()? httpClientFactory,
   }) {
     return DownloadQueueManager._(
       youtubeExtractor: youtubeExtractor,
@@ -47,6 +46,10 @@ class DownloadQueueManager {
       notificationService: notificationService,
       backgroundService: backgroundService,
       manageForegroundService: manageForegroundService,
+      retryPolicy: retryPolicy,
+      clock: clock,
+      timerFactory: timerFactory,
+      httpClientFactory: httpClientFactory,
     );
   }
 
@@ -57,6 +60,16 @@ class DownloadQueueManager {
   final NotificationService _notificationService;
   final BackgroundService _backgroundService;
   final bool manageForegroundService;
+  final DownloadRetryPolicy _retryPolicy;
+  final DateTime Function() _clock;
+  final Timer Function(Duration, void Function()) _timerFactory;
+  final http.Client Function() _httpClientFactory;
+
+  /// Pending automatic-retry timers keyed by task id (one per waiting task).
+  final Map<String, Timer> _retryTimers = {};
+
+  /// Tasks whose single "403 -> re-resolve URL" retry was already used.
+  final Set<String> _expiredUrlRefreshed = {};
 
   int _maxConcurrentDownloads = AppConstants.defaultMaxConcurrentDownloads;
   final List<DownloadTask> _tasks = [];
@@ -73,12 +86,21 @@ class DownloadQueueManager {
     NotificationService? notificationService,
     BackgroundService? backgroundService,
     this.manageForegroundService = true,
-  })  : _youtubeExtractor = youtubeExtractor ?? YoutubeExtractor(),
-        _spotifyExtractor = spotifyExtractor ?? SpotifyExtractor(),
-        _genericExtractor = genericExtractor ?? GenericExtractor(),
-        _storageService = storageService ?? StorageService.instance,
-        _notificationService = notificationService ?? NotificationService.instance,
-        _backgroundService = backgroundService ?? BackgroundService.instance;
+    DownloadRetryPolicy? retryPolicy,
+    DateTime Function()? clock,
+    Timer Function(Duration, void Function())? timerFactory,
+    http.Client Function()? httpClientFactory,
+  }) : _retryPolicy = retryPolicy ?? DownloadRetryPolicy(),
+       _clock = clock ?? DateTime.now,
+       _timerFactory = timerFactory ?? Timer.new,
+       _httpClientFactory = httpClientFactory ?? http.Client.new,
+       _youtubeExtractor = youtubeExtractor ?? YoutubeExtractor(),
+       _spotifyExtractor = spotifyExtractor ?? SpotifyExtractor(),
+       _genericExtractor = genericExtractor ?? GenericExtractor(),
+       _storageService = storageService ?? StorageService.instance,
+       _notificationService =
+           notificationService ?? NotificationService.instance,
+       _backgroundService = backgroundService ?? BackgroundService.instance;
 
   Stream<List<DownloadTask>> get tasksStream => _tasksController.stream;
   List<DownloadTask> get currentTasks => List.unmodifiable(_tasks);
@@ -118,8 +140,7 @@ class DownloadQueueManager {
       final existingIndex = _tasks.indexWhere((t) => t.id == task.id);
       if (existingIndex >= 0) {
         final existing = _tasks[existingIndex];
-        if (!existing.isActive &&
-            existing.status != DownloadStatus.completed) {
+        if (!existing.isActive && existing.status != DownloadStatus.completed) {
           _tasks[existingIndex] = task;
           changed = true;
         }
@@ -140,7 +161,12 @@ class DownloadQueueManager {
 
     final task = _tasks[index];
     if (task.status == DownloadStatus.queued) {
-      _tasks[index] = task.copyWith(status: DownloadStatus.paused);
+      _cancelRetryTimer(taskId);
+      _tasks[index] = task.copyWith(
+        status: DownloadStatus.paused,
+        retryAttempt: 0,
+        clearRetryAt: true,
+      );
       _notifyListeners();
       _processQueue();
       return;
@@ -177,6 +203,8 @@ class DownloadQueueManager {
       _tasks[index] = task.copyWith(
         status: DownloadStatus.queued,
         clearErrorMessage: true,
+        retryAttempt: 0,
+        clearRetryAt: true,
       );
       _notifyListeners();
       _processQueue();
@@ -189,6 +217,8 @@ class DownloadQueueManager {
     if (index == -1) return;
 
     final task = _tasks[index];
+    _cancelRetryTimer(taskId);
+    _expiredUrlRefreshed.remove(taskId);
     final execution = _runningTasks[taskId];
     if (execution != null) {
       execution.isCanceled = true;
@@ -217,6 +247,8 @@ class DownloadQueueManager {
     _tasks[index] = task.copyWith(
       status: DownloadStatus.canceled,
       speedBytesPerSec: 0,
+      retryAttempt: 0,
+      clearRetryAt: true,
     );
     _notifyListeners();
     _processQueue();
@@ -228,22 +260,31 @@ class DownloadQueueManager {
     if (index == -1) return;
 
     final task = _tasks[index];
+    _cancelRetryTimer(taskId);
+    _expiredUrlRefreshed.remove(taskId);
     _tasks[index] = task.copyWith(
       status: DownloadStatus.queued,
       downloadedBytes: 0,
       speedBytesPerSec: 0,
       clearErrorMessage: true,
+      retryAttempt: 0,
+      clearRetryAt: true,
     );
     _notifyListeners();
     _processQueue();
   }
 
   /// Remove task from list, with option to delete the downloaded file from disk
-  Future<void> removeTask(String taskId, {bool deletePhysicalFile = false}) async {
+  Future<void> removeTask(
+    String taskId, {
+    bool deletePhysicalFile = false,
+  }) async {
     final index = _tasks.indexWhere((t) => t.id == taskId);
     if (index == -1) return;
 
     final task = _tasks[index];
+    _cancelRetryTimer(taskId);
+    _expiredUrlRefreshed.remove(taskId);
     if (task.isActive) {
       await cancelTask(taskId);
     }
@@ -254,30 +295,55 @@ class DownloadQueueManager {
     }
 
     _tasks.removeWhere((t) => t.id == taskId);
+    _cancelRetryTimer(taskId);
     _notifyListeners();
     _processQueue();
   }
 
   /// Clear all completed or canceled tasks from the list
   void clearCompleted() {
-    _tasks.removeWhere((t) => t.isTerminal && t.status != DownloadStatus.failed);
+    _tasks.removeWhere(
+      (t) => t.isTerminal && t.status != DownloadStatus.failed,
+    );
     _notifyListeners();
   }
 
   /// Main queue processor with concurrency throttling
   void _processQueue() {
-    final activeCount =
-        _tasks.where((t) => t.status == DownloadStatus.downloading).length;
+    final now = _clock();
+    final activeCount = _tasks
+        .where((t) => t.status == DownloadStatus.downloading)
+        .length;
+
+    // Tasks still waiting out a retry backoff are queued but not eligible yet;
+    // make sure each one has a timer that will wake the queue.
+    var waitingRetry = 0;
+    for (final t in _tasks) {
+      final at = t.retryAt;
+      if (t.status == DownloadStatus.queued &&
+          at != null &&
+          at.isAfter(now)) {
+        waitingRetry++;
+        if (!_retryTimers.containsKey(t.id)) {
+          _armRetryTimer(t.id, at.difference(now));
+        }
+      }
+    }
+
     if (activeCount >= _maxConcurrentDownloads) return;
 
     final slotsAvailable = _maxConcurrentDownloads - activeCount;
     final queuedTasks = _tasks
-        .where((t) => t.status == DownloadStatus.queued)
+        .where(
+          (t) =>
+              t.status == DownloadStatus.queued &&
+              (t.retryAt == null || !t.retryAt!.isAfter(now)),
+        )
         .take(slotsAvailable)
         .toList();
 
     if (queuedTasks.isEmpty && activeCount == 0) {
-      if (manageForegroundService) {
+      if (manageForegroundService && waitingRetry == 0) {
         _backgroundService.stopService();
       }
       return;
@@ -285,9 +351,13 @@ class DownloadQueueManager {
 
     if (manageForegroundService &&
         (activeCount > 0 || queuedTasks.isNotEmpty)) {
+      final queuedCount = _tasks
+          .where((t) => t.status == DownloadStatus.queued && !t.isWaitingRetry)
+          .length;
       _backgroundService.startService(
         statusText:
-            'Descargas activas: $activeCount | En espera: ${_tasks.where((t) => t.status == DownloadStatus.queued).length}',
+            'Descargas activas: $activeCount | En espera: $queuedCount'
+            '${waitingRetry > 0 ? ' | Reintentando: $waitingRetry' : ''}',
       );
     }
 
@@ -296,713 +366,42 @@ class DownloadQueueManager {
     }
   }
 
-  /// Executes download stream with progress tracking, notification and error handling
-  Future<void> _startDownload(DownloadTask task) async {
-    final taskIndex = _tasks.indexWhere((t) => t.id == task.id);
-    if (taskIndex == -1) return;
+  void _armRetryTimer(String taskId, Duration delay) {
+    _retryTimers[taskId]?.cancel();
+    _retryTimers[taskId] = _timerFactory(delay, () => _onRetryTimer(taskId));
+  }
 
-    _tasks[taskIndex] = task.copyWith(
-      status: DownloadStatus.downloading,
-      clearErrorMessage: true,
-    );
+  void _cancelRetryTimer(String taskId) {
+    _retryTimers.remove(taskId)?.cancel();
+  }
+
+  void _onRetryTimer(String taskId) {
+    _retryTimers.remove(taskId);
+    final idx = _tasks.indexWhere((t) => t.id == taskId);
+    if (idx == -1) return;
+    final task = _tasks[idx];
+    if (task.status != DownloadStatus.queued || task.retryAt == null) return;
+    _tasks[idx] = task.copyWith(clearRetryAt: true);
     _notifyListeners();
-
-    final execution = _ActiveTaskExecution();
-    _runningTasks[task.id] = execution;
-
-    IOSink? sink;
-    File? tempFile;
-    File? secondaryAudioTempFile;
-    File? muxedTempFile;
-
-    try {
-      // Safe settings load (no-op if SettingsService not initialized in pure Dart unit tests)
-      final settingsReady = await _ensureSettingsSafe();
-      final wifiOnly =
-          settingsReady ? SettingsService.instance.getWifiOnly() : false;
-      final audioExtPref = settingsReady
-          ? SettingsService.instance.getAudioFormat().name
-          : 'mp3';
-      final videoFormatPref = settingsReady
-          ? SettingsService.instance.getDefaultVideoFormat()
-          : VideoFormatPreference.auto;
-      final includeAuthor = settingsReady
-          ? SettingsService.instance.getIncludeAuthorInFilename()
-          : false;
-      final duplicatePolicy = settingsReady
-          ? SettingsService.instance.getDuplicatePolicy()
-          : DuplicateFilePolicy.rename;
-      final scanMedia = settingsReady
-          ? SettingsService.instance.getScanMediaLibrary()
-          : true;
-
-      // Enforce Wi-Fi only preference on Android
-      if (wifiOnly && Platform.isAndroid) {
-        final onWifi = await NativePlatformService.instance.isWifiConnected();
-        if (!onWifi) {
-          _runningTasks.remove(task.id);
-          final idx = _tasks.indexWhere((t) => t.id == task.id);
-          if (idx >= 0) {
-            _tasks[idx] = _tasks[idx].copyWith(
-              status: DownloadStatus.paused,
-              speedBytesPerSec: 0.0,
-              errorMessage: 'En pausa: esperando conexión Wi-Fi',
-            );
-            _notifyListeners();
-          }
-          _processQueue();
-          return;
-        }
-      }
-
-      // 1. Resolve Stream(s) — including lazy Spotify / Vyro-Search targets
-      var resolvedUrl = task.url.trim();
-      var resolvedTitle = task.title;
-      var resolvedAuthor = task.author;
-      var resolvedThumb = task.thumbnailUrl;
-
-      Future<YoutubeSearchMatch?> searchWithRetry(
-        String artist,
-        String title,
-      ) async {
-        for (int attempt = 0; attempt < 2; attempt++) {
-          final found =
-              await _youtubeExtractor.searchTrackOnYoutube(artist, title);
-          if (found != null && found.url.isNotEmpty) return found;
-          if (attempt == 0 && !execution.isCanceled && !execution.isPaused) {
-            await Future<void>.delayed(const Duration(milliseconds: 250));
-          }
-        }
-        return null;
-      }
-
-      final uri = Uri.tryParse(resolvedUrl);
-      if (uri != null &&
-          uri.host.toLowerCase() == 'vyro.search' &&
-          uri.path.contains('youtube')) {
-        final qArtist = (uri.queryParameters['artist'] ?? '').trim();
-        final qTitle = (uri.queryParameters['title'] ?? '').trim();
-        final match = await searchWithRetry(
-          qArtist.isNotEmpty ? qArtist : (resolvedAuthor ?? ''),
-          qTitle.isNotEmpty ? qTitle : resolvedTitle,
-        );
-        if (execution.isCanceled || execution.isPaused) return;
-        if (match == null) {
-          throw Exception(
-            'No se encontró "$resolvedTitle" en YouTube para descargar.',
-          );
-        }
-        resolvedUrl = match.url;
-        final idx = _tasks.indexWhere((t) => t.id == task.id);
-        if (idx >= 0) {
-          _tasks[idx] = _tasks[idx].copyWith(url: resolvedUrl);
-          _notifyListeners();
-        }
-      } else if (SpotifyExtractor.isSpotifyUrl(resolvedUrl)) {
-        final sp = await _spotifyExtractor.fetchTrackInfo(resolvedUrl);
-        if (execution.isCanceled || execution.isPaused) return;
-        final match = await searchWithRetry(sp.artist, sp.title);
-        if (execution.isCanceled || execution.isPaused) return;
-        if (match == null) {
-          final label = sp.artist.isNotEmpty
-              ? '${sp.artist} - ${sp.title}'
-              : sp.title;
-          throw Exception(
-            'No se encontró "$label" en YouTube para descargar.',
-          );
-        }
-        resolvedUrl = match.url;
-        resolvedTitle = sp.artist.isNotEmpty
-            ? '${sp.artist} - ${sp.title}'
-            : sp.title;
-        if (sp.artist.isNotEmpty) resolvedAuthor = sp.artist;
-        resolvedThumb ??= sp.thumbnailUrl;
-        final idx = _tasks.indexWhere((t) => t.id == task.id);
-        if (idx >= 0) {
-          _tasks[idx] = _tasks[idx].copyWith(
-            url: resolvedUrl,
-            title: resolvedTitle,
-            author: resolvedAuthor,
-            thumbnailUrl: resolvedThumb,
-          );
-          _notifyListeners();
-        }
-      }
-
-      late Stream<List<int>> primaryStream;
-      Stream<List<int>>? secondaryAudioStream;
-      int totalBytes = task.totalBytes;
-      int containerTotalBytes = task.totalBytes;
-      String effectiveExtension = task.fileExtension.isNotEmpty
-          ? task.fileExtension
-          : (task.mediaType == MediaType.audio ? audioExtPref : 'mp4');
-      bool requiresAudioExtraction = false;
-      bool requiresVideoAudioMux = false;
-
-      Future<void> bindYoutubeResolution({
-        required bool forceMuxedFallback,
-      }) async {
-        final targetAudioExt = task.mediaType == MediaType.audio
-            ? (task.fileExtension.isNotEmpty ? task.fileExtension : audioExtPref)
-            : audioExtPref;
-        final resolved = await _youtubeExtractor.resolveStream(
-          url: resolvedUrl,
-          mediaType: task.mediaType,
-          quality: task.quality,
-          audioExtension: targetAudioExt,
-          preferredVideoFormat: videoFormatPref,
-          videoItag: task.videoItag,
-          audioItag: task.audioItag,
-          audioLanguage: task.audioLanguage,
-          forceMuxedFallback: forceMuxedFallback,
-        );
-        primaryStream = resolved.stream;
-        secondaryAudioStream = resolved.secondaryAudioStream;
-        totalBytes = resolved.totalBytes;
-        containerTotalBytes = resolved.containerTotalBytes;
-        requiresAudioExtraction = resolved.requiresAudioExtraction;
-        requiresVideoAudioMux = resolved.isDualAdaptive;
-        if (resolved.extension.isNotEmpty) {
-          effectiveExtension = resolved.extension;
-        }
-      }
-
-      if (YoutubeExtractor.isYoutubeUrl(resolvedUrl)) {
-        await bindYoutubeResolution(forceMuxedFallback: false);
-      } else {
-        final genericResult = await _genericExtractor.resolveStream(
-          url: resolvedUrl,
-          mediaType: task.mediaType,
-        );
-        totalBytes = genericResult.totalBytes;
-        containerTotalBytes = genericResult.totalBytes;
-        if (genericResult.extension.isNotEmpty) {
-          effectiveExtension = genericResult.extension;
-        }
-
-        final httpClient = http.Client();
-        execution.httpClient = httpClient;
-        final request = http.Request('GET', Uri.parse(genericResult.streamUrl));
-        final response = await httpClient.send(request);
-        primaryStream = response.stream;
-      }
-
-      // 2. Prepare target file paths (separate Audio/Video directories & temp in cache)
-      final baseTitle = _buildFileBaseName(
-        title: resolvedTitle,
-        author: resolvedAuthor,
-        includeAuthor: includeAuthor,
-      );
-      final sanitizedTitle = Formatters.sanitizeFileName(baseTitle);
-      late String finalPath;
-
-      Future<void> prepareTargetFiles() async {
-        final finalFileName = '$sanitizedTitle.$effectiveExtension';
-        finalPath = await _storageService.getTargetPath(
-          finalFileName,
-          mediaType: task.mediaType,
-          duplicatePolicy: duplicatePolicy,
-        );
-        final tempPath = await _storageService.getTempDownloadPath(
-          task.id,
-          suffix: requiresVideoAudioMux ? 'video' : null,
-        );
-        execution.tempPath = tempPath;
-
-        final localTemp = File(tempPath);
-        tempFile = localTemp;
-        await _safeDeleteFile(localTemp);
-
-        if (requiresVideoAudioMux) {
-          final audioTmpPath = await _storageService.getTempDownloadPath(
-            task.id,
-            suffix: 'audio',
-          );
-          execution.secondaryTempPath = audioTmpPath;
-          final localAudioTemp = File(audioTmpPath);
-          secondaryAudioTempFile = localAudioTemp;
-          await _safeDeleteFile(localAudioTemp);
-        }
-
-        // Update total bytes and resolved path
-        final currentIndex = _tasks.indexWhere((t) => t.id == task.id);
-        if (currentIndex >= 0) {
-          _tasks[currentIndex] = _tasks[currentIndex].copyWith(
-            totalBytes: totalBytes,
-            fileExtension: effectiveExtension,
-            savedPath: finalPath,
-          );
-          _notifyListeners();
-        }
-      }
-
-      await prepareTargetFiles();
-
-      // 3. Pipe stream(s) into temp file(s) with unified progress & speed calculation
-      int cumulativeDownloaded = 0;
-
-      Future<int> pipeToFile(
-        Stream<List<int>> source,
-        File target, {
-        required int virtualTotal,
-        required int physicalDenominator,
-        required int baseOffset,
-      }) async {
-        final fileSink = target.openWrite(mode: FileMode.writeOnly);
-        sink = fileSink;
-        execution.sink = fileSink;
-
-        int downloadedBytes = 0;
-        int lastBytes = 0;
-        DateTime lastSpeedCheck = DateTime.now();
-        DateTime lastNotificationUpdate = DateTime.now();
-        bool firstChunkEmitted = false;
-        double currentSpeed = 0.0;
-
-        try {
-          await for (final chunk in source.timeout(const Duration(seconds: 35))) {
-            if (execution.isCanceled || execution.isPaused) break;
-
-            fileSink.add(chunk);
-            downloadedBytes += chunk.length;
-
-            final now = DateTime.now();
-            final speedInterval = now.difference(lastSpeedCheck).inMilliseconds;
-            if (speedInterval >= 1000) {
-              final bytesDiff = downloadedBytes - lastBytes;
-              final physicalSpeed = bytesDiff / (speedInterval / 1000);
-              currentSpeed = (physicalDenominator > 0 &&
-                      virtualTotal != physicalDenominator &&
-                      !requiresVideoAudioMux)
-                  ? physicalSpeed * (virtualTotal / physicalDenominator)
-                  : physicalSpeed;
-              lastBytes = downloadedBytes;
-              lastSpeedCheck = now;
-            }
-
-            final int reportedDownloaded;
-            if (requiresVideoAudioMux) {
-              reportedDownloaded = baseOffset + downloadedBytes;
-            } else if (physicalDenominator > 0 && virtualTotal > 0) {
-              final ratio = (downloadedBytes / physicalDenominator).clamp(0.0, 1.0);
-              reportedDownloaded = (ratio * virtualTotal).round();
-            } else {
-              reportedDownloaded = downloadedBytes;
-            }
-            cumulativeDownloaded = reportedDownloaded;
-
-            if (!firstChunkEmitted ||
-                now.difference(lastNotificationUpdate).inMilliseconds >= 350) {
-              firstChunkEmitted = true;
-              lastNotificationUpdate = now;
-              final idx = _tasks.indexWhere((t) => t.id == task.id);
-              if (idx >= 0) {
-                _tasks[idx] = _tasks[idx].copyWith(
-                  downloadedBytes: reportedDownloaded,
-                  speedBytesPerSec: currentSpeed,
-                );
-                _notifyListeners();
-
-                final percent = _tasks[idx].progressPercent;
-                final speedLabel = Formatters.formatSpeed(currentSpeed);
-                final dlLabel = Formatters.formatBytes(reportedDownloaded);
-                final totLabel =
-                    totalBytes > 0 ? Formatters.formatBytes(totalBytes) : '...';
-
-                _notificationService.showProgressNotification(
-                  id: task.notificationId,
-                  title: task.title,
-                  progress: percent,
-                  subText: '$percent% ($dlLabel / $totLabel) • $speedLabel',
-                );
-              }
-            }
-          }
-        } finally {
-          try {
-            await fileSink.flush();
-          } catch (_) {}
-          try {
-            await fileSink.close();
-          } catch (_) {}
-          if (identical(sink, fileSink)) sink = null;
-          if (identical(execution.sink, fileSink)) execution.sink = null;
-        }
-
-        if (!execution.isCanceled && !execution.isPaused && downloadedBytes <= 0) {
-          throw Exception('Stream finalizado sin recibir datos (0 bytes)');
-        }
-        return downloadedBytes;
-      }
-
-      if (requiresVideoAudioMux &&
-          secondaryAudioStream != null &&
-          secondaryAudioTempFile != null) {
-        final downloadedVideoBytes = await pipeToFile(
-          primaryStream,
-          tempFile!,
-          virtualTotal: totalBytes,
-          physicalDenominator: containerTotalBytes,
-          baseOffset: 0,
-        );
-        if (execution.isCanceled || execution.isPaused) return;
-
-        await pipeToFile(
-          secondaryAudioStream!,
-          secondaryAudioTempFile!,
-          virtualTotal: totalBytes,
-          physicalDenominator: totalBytes,
-          baseOffset: downloadedVideoBytes,
-        );
-        if (execution.isCanceled || execution.isPaused) return;
-      } else {
-        try {
-          await pipeToFile(
-            primaryStream,
-            tempFile!,
-            virtualTotal: totalBytes,
-            physicalDenominator: containerTotalBytes,
-            baseOffset: 0,
-          );
-        } catch (e) {
-          if (execution.isCanceled || execution.isPaused) return;
-          final canRetryAudioWithMuxed =
-              YoutubeExtractor.isYoutubeUrl(resolvedUrl) &&
-                  task.mediaType == MediaType.audio &&
-                  !requiresAudioExtraction;
-          if (!canRetryAudioWithMuxed) rethrow;
-
-          await _safeDeleteFile(tempFile!);
-          await bindYoutubeResolution(forceMuxedFallback: true);
-          await prepareTargetFiles();
-          await pipeToFile(
-            primaryStream,
-            tempFile!,
-            virtualTotal: totalBytes,
-            physicalDenominator: containerTotalBytes,
-            baseOffset: 0,
-          );
-        }
-        if (execution.isCanceled || execution.isPaused) return;
-      }
-
-      // 4. Finalize: cache-first mux/extraction, then move or save via MediaStore
-      final mimeType = switch (effectiveExtension.toLowerCase()) {
-        'mp3' => 'audio/mpeg',
-        'm4a' => 'audio/mp4',
-        'webm' =>
-          task.mediaType == MediaType.audio ? 'audio/webm' : 'video/webm',
-        'mp4' => 'video/mp4',
-        _ => 'application/octet-stream',
-      };
-
-      late String resolvedSavedPath;
-      late int actualFinalBytes;
-      bool savedViaMediaStore = false;
-
-      if (requiresVideoAudioMux &&
-          secondaryAudioTempFile != null &&
-          await tempFile!.exists() &&
-          await secondaryAudioTempFile!.exists()) {
-        if (Platform.isAndroid) {
-          _notificationService.showProgressNotification(
-            id: task.notificationId,
-            title: task.title,
-            progress: 99,
-            subText: 'Combinando video y audio...',
-          );
-          final muxedPath = await _storageService.getTempDownloadPath(
-            task.id,
-            suffix: 'muxed.$effectiveExtension',
-          );
-          execution.muxedTempPath = muxedPath;
-          final muxedOut = File(muxedPath);
-          muxedTempFile = muxedOut;
-          await _safeDeleteFile(muxedOut);
-
-          final muxed = await AudioExtractorService.muxVideoAndAudio(
-            videoPath: tempFile!.path,
-            audioPath: secondaryAudioTempFile!.path,
-            outputPath: muxedPath,
-            containerFormat: effectiveExtension,
-          );
-          if (!muxed ||
-              !await muxedOut.exists() ||
-              await muxedOut.length() <= 0) {
-            throw Exception(
-              'No se pudo combinar video y audio en ${effectiveExtension.toUpperCase()}',
-            );
-          }
-
-          final saved = await _saveFinalFile(
-            muxedOut,
-            finalPath: finalPath,
-            mediaType: task.mediaType,
-            mimeType: mimeType,
-          );
-          resolvedSavedPath = saved.savedPath;
-          actualFinalBytes = saved.fileSize;
-          savedViaMediaStore = saved.savedViaMediaStore;
-
-          await _safeDeleteFile(tempFile!);
-          await _safeDeleteFile(secondaryAudioTempFile!);
-        } else {
-          final saved = await _saveFinalFile(
-            tempFile!,
-            finalPath: finalPath,
-            mediaType: task.mediaType,
-            mimeType: mimeType,
-          );
-          resolvedSavedPath = saved.savedPath;
-          actualFinalBytes = saved.fileSize;
-          savedViaMediaStore = saved.savedViaMediaStore;
-          await _safeDeleteFile(secondaryAudioTempFile!);
-        }
-      } else if (await tempFile!.exists()) {
-        if (requiresAudioExtraction &&
-            (Platform.isAndroid || Platform.isWindows)) {
-          _notificationService.showProgressNotification(
-            id: task.notificationId,
-            title: task.title,
-            progress: 99,
-            subText: 'Extrayendo pista de audio...',
-          );
-          final extractedPath = await _storageService.getTempDownloadPath(
-            task.id,
-            suffix: 'extracted.$effectiveExtension',
-          );
-          execution.muxedTempPath = extractedPath;
-          final extractedOut = File(extractedPath);
-          muxedTempFile = extractedOut;
-          await _safeDeleteFile(extractedOut);
-
-          final extracted = await AudioExtractorService.extractAudio(
-            inputPath: tempFile!.path,
-            outputPath: extractedPath,
-          );
-          final File sourceToSave;
-          if (extracted &&
-              await extractedOut.exists() &&
-              await extractedOut.length() > 0) {
-            sourceToSave = extractedOut;
-          } else {
-            sourceToSave = tempFile!;
-          }
-
-          final saved = await _saveFinalFile(
-            sourceToSave,
-            finalPath: finalPath,
-            mediaType: task.mediaType,
-            mimeType: mimeType,
-          );
-          resolvedSavedPath = saved.savedPath;
-          actualFinalBytes = saved.fileSize;
-          savedViaMediaStore = saved.savedViaMediaStore;
-          await _safeDeleteFile(tempFile!);
-          await _safeDeleteFile(extractedOut);
-        } else {
-          final saved = await _saveFinalFile(
-            tempFile!,
-            finalPath: finalPath,
-            mediaType: task.mediaType,
-            mimeType: mimeType,
-          );
-          resolvedSavedPath = saved.savedPath;
-          actualFinalBytes = saved.fileSize;
-          savedViaMediaStore = saved.savedViaMediaStore;
-        }
-      } else {
-        throw Exception('No se encontró el archivo descargado temporal');
-      }
-
-      // 5. Notify Android MediaScanner when saved directly via filesystem
-      if (scanMedia && Platform.isAndroid && !savedViaMediaStore) {
-        await NativePlatformService.instance.scanMediaFile(
-          resolvedSavedPath,
-          mimeType: mimeType,
-        );
-      }
-
-      // 6. Mark as completed
-      if (actualFinalBytes <= 0) {
-        actualFinalBytes = cumulativeDownloaded;
-      }
-
-      final completedIndex = _tasks.indexWhere((t) => t.id == task.id);
-      if (completedIndex >= 0) {
-        _tasks[completedIndex] = _tasks[completedIndex].copyWith(
-          status: DownloadStatus.completed,
-          downloadedBytes: actualFinalBytes,
-          totalBytes: actualFinalBytes,
-          speedBytesPerSec: 0.0,
-          completedAt: DateTime.now(),
-          savedPath: resolvedSavedPath,
-        );
-        _notifyListeners();
-      }
-
-      _runningTasks.remove(task.id);
-
-      await _notificationService.showCompletedNotification(
-        id: task.notificationId,
-        title: task.title,
-        filePath: resolvedSavedPath,
-      );
-
-      _processQueue();
-    } catch (e) {
-      if (execution.isCanceled || execution.isPaused) return;
-
-      try {
-        await sink?.flush();
-        await sink?.close();
-      } catch (_) {}
-
-      if (tempFile != null) {
-        await _safeDeleteFile(tempFile!);
-      }
-      if (secondaryAudioTempFile != null) {
-        await _safeDeleteFile(secondaryAudioTempFile!);
-      }
-      if (muxedTempFile != null) {
-        await _safeDeleteFile(muxedTempFile);
-      }
-
-      final errIndex = _tasks.indexWhere((t) => t.id == task.id);
-      if (errIndex >= 0) {
-        _tasks[errIndex] = _tasks[errIndex].copyWith(
-          status: DownloadStatus.failed,
-          errorMessage: e.toString().replaceFirst('Exception: ', ''),
-          speedBytesPerSec: 0.0,
-        );
-        _notifyListeners();
-      }
-
-      _runningTasks.remove(task.id);
-
-      await _notificationService.showErrorNotification(
-        id: task.notificationId,
-        title: task.title,
-        error: e.toString().replaceFirst('Exception: ', ''),
-      );
-
-      _processQueue();
-    }
+    _processQueue();
   }
 
-  Future<bool> _ensureSettingsSafe() async {
-    try {
-      await SettingsService.instance.reload();
-      return true;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  String _buildFileBaseName({
-    required String title,
-    required String? author,
-    required bool includeAuthor,
-  }) {
-    if (!includeAuthor || author == null) return title;
-    final cleanAuthor = author.trim();
-    if (cleanAuthor.isEmpty ||
-        cleanAuthor == 'YouTube' ||
-        cleanAuthor == 'Web Directo') {
-      return title;
-    }
-    if (title.toLowerCase().contains(cleanAuthor.toLowerCase())) {
-      return title;
-    }
-    return '$cleanAuthor - $title';
-  }
-
-  /// Saves a finished temporary file to its destination, falling back to Android MediaStore
-  /// if direct Scoped Storage filesystem writes fail.
-  Future<({String savedPath, int fileSize, bool savedViaMediaStore})>
-      _saveFinalFile(
-    File source, {
-    required String finalPath,
-    required MediaType mediaType,
-    required String mimeType,
-  }) async {
-    final sourceBytes = await source.length();
-    if (sourceBytes <= 0) {
-      throw Exception('El archivo final está vacío (0 bytes)');
-    }
-
-    final destFile = File(finalPath);
-    try {
-      if (await destFile.exists()) {
-        await _safeDeleteFile(destFile);
-      }
-      await _moveFileSafely(source, finalPath);
-      final movedSize =
-          await destFile.exists() ? await destFile.length() : sourceBytes;
-      return (
-        savedPath: finalPath,
-        fileSize: movedSize,
-        savedViaMediaStore: false,
-      );
-    } on FileSystemException {
-      if (!Platform.isAndroid) rethrow;
-      final fileName = destFile.uri.pathSegments.isNotEmpty
-          ? destFile.uri.pathSegments.last
-          : finalPath.split(RegExp(r'[/\\]')).last;
-      final relSubdir = _extractAndroidRelativeSubdir(destFile.parent.path);
-      final mediaStorePath =
-          await NativePlatformService.instance.saveToMediaStore(
-        sourcePath: source.path,
-        fileName: fileName,
-        mediaType: mediaType == MediaType.audio ? 'audio' : 'video',
-        relativeSubdir: relSubdir,
-        mimeType: mimeType,
-      );
-      if (mediaStorePath == null || mediaStorePath.isEmpty) {
-        rethrow;
-      }
-      await _safeDeleteFile(source);
-      return (
-        savedPath: mediaStorePath,
-        fileSize: sourceBytes,
-        savedViaMediaStore: true,
-      );
-    }
-  }
-
-  String? _extractAndroidRelativeSubdir(String parentPath) {
-    final normalized = parentPath.replaceAll('\\', '/');
-    const markers = ['/storage/emulated/0/', '/sdcard/'];
-    for (final marker in markers) {
-      final idx = normalized.indexOf(marker);
-      if (idx >= 0) {
-        final sub = normalized.substring(idx + marker.length).trim();
-        return sub.isEmpty ? null : sub;
-      }
-    }
-    return null;
-  }
-
-  /// Moves a file safely across mount points (falls back to copy+delete on EXDEV).
-  Future<void> _moveFileSafely(File source, String destinationPath) async {
-    final destFile = File(destinationPath);
-    if (destFile.parent != source.parent && !await destFile.parent.exists()) {
-      await destFile.parent.create(recursive: true);
-    }
-    try {
-      await source.rename(destinationPath);
-    } on FileSystemException {
-      await source.copy(destinationPath);
-      await _safeDeleteFile(source);
-    }
-  }
-
-  Future<void> _safeDeleteFile(File file) async {
-    try {
-      if (await file.exists()) {
-        await file.delete();
-      }
-    } catch (_) {}
+  /// Moves a just-failed task back to `queued` with a backoff deadline.
+  void _scheduleRetry(String taskId, RetryDecision decision, String message) {
+    final idx = _tasks.indexWhere((t) => t.id == taskId);
+    if (idx == -1) return;
+    final task = _tasks[idx];
+    if (decision.usesExpiredUrlRefresh) _expiredUrlRefreshed.add(taskId);
+    _tasks[idx] = task.copyWith(
+      status: DownloadStatus.queued,
+      retryAttempt: decision.retryNumber,
+      retryAt: _clock().add(decision.delay),
+      errorMessage: message,
+      downloadedBytes: 0,
+      speedBytesPerSec: 0,
+    );
+    _armRetryTimer(taskId, decision.delay);
+    _notifyListeners();
   }
 
   void _notifyListeners() {
@@ -1012,6 +411,10 @@ class DownloadQueueManager {
   }
 
   void dispose() {
+    for (final timer in _retryTimers.values) {
+      timer.cancel();
+    }
+    _retryTimers.clear();
     for (final exec in _runningTasks.values) {
       exec.subscription?.cancel();
       exec.sink?.close();

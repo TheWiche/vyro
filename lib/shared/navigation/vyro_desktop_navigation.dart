@@ -9,6 +9,7 @@ import '../../features/music_player/presentation/bloc/music_player_state.dart';
 import '../widgets/vyro_art.dart';
 import '../widgets/vyro_logo.dart';
 import '../widgets/vyro_pulse.dart';
+import '../widgets/vyro_track_waveform.dart';
 import 'vyro_dock.dart';
 
 /// Shared responsive breakpoint where VYRO transitions from mobile bottom-nav
@@ -526,8 +527,8 @@ class VyroDesktopPlayerBar extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 4),
-                      VyroWaveform(
-                        seed: track.path,
+                      VyroTrackWaveform(
+                        track: track,
                         progress: state.progress,
                         height: 28,
                         barWidth: 2.5,

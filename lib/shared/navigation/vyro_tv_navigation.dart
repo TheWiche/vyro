@@ -11,6 +11,7 @@ import '../widgets/vyro_art.dart';
 import '../widgets/vyro_focusable.dart';
 import '../widgets/vyro_logo.dart';
 import '../widgets/vyro_pulse.dart';
+import '../widgets/vyro_track_waveform.dart';
 import 'vyro_dock.dart';
 
 /// Seconds a Left/Right press moves the playhead on the TV scrubber.
@@ -74,26 +75,20 @@ class VyroMediaKeys extends StatelessWidget {
   }
 }
 
-/// Left rail of the TV shell: logo, destinations, "Guardar" and "Ajustes".
+/// Left rail of the TV shell: logo, destinations and "Ajustes".
+/// Saving by link is intentionally not offered on TV (typing with a remote
+/// is impractical); the TV is a music player.
 /// Labels are always visible; every row is a D-pad focus target.
 class VyroTvRail extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onDestinationSelected;
   final VoidCallback onOpenSettings;
-  final VoidCallback onOpenCapture;
-  final int activeDownloadsCount;
-
-  /// 0..1 aggregate progress of active downloads, null when none.
-  final double? downloadProgress;
 
   const VyroTvRail({
     super.key,
     required this.currentIndex,
     required this.onDestinationSelected,
     required this.onOpenSettings,
-    required this.onOpenCapture,
-    required this.activeDownloadsCount,
-    this.downloadProgress,
   });
 
   static const double width = 220;
@@ -160,25 +155,6 @@ class VyroTvRail extends StatelessWidget {
           const SizedBox(height: 6),
           _RailItem(
             tokens: tokens,
-            label: 'Guardar',
-            selected: false,
-            leading: Icon(
-              Icons.add_link_rounded,
-              size: 26,
-              color: activeDownloadsCount > 0
-                  ? tokens.primary
-                  : tokens.textSecondary,
-            ),
-            trailing: activeDownloadsCount > 0
-                ? _Badge(tokens: tokens, count: activeDownloadsCount)
-                : null,
-            footer: downloadProgress == null
-                ? null
-                : _DownloadThread(progress: downloadProgress!, tokens: tokens),
-            onTap: onOpenCapture,
-          ),
-          _RailItem(
-            tokens: tokens,
             label: 'Ajustes',
             selected: false,
             leading: Icon(
@@ -199,8 +175,6 @@ class _RailItem extends StatelessWidget {
   final Widget leading;
   final String label;
   final bool selected;
-  final Widget? trailing;
-  final Widget? footer;
   final VoidCallback onTap;
 
   const _RailItem({
@@ -209,8 +183,6 @@ class _RailItem extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
-    this.trailing,
-    this.footer,
   });
 
   @override
@@ -234,100 +206,24 @@ class _RailItem extends StatelessWidget {
                 ? tokens.primary.withValues(alpha: 0.10)
                 : Colors.transparent,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: Row(
             children: [
-              Row(
-                children: [
-                  SizedBox(width: 28, height: 28, child: leading),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: VyroTypography.label.copyWith(
-                        fontSize: 17,
-                        color: selected ? tokens.primary : tokens.textPrimary,
-                        fontWeight: selected
-                            ? FontWeight.w800
-                            : FontWeight.w600,
-                      ),
-                    ),
+              SizedBox(width: 28, height: 28, child: leading),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: VyroTypography.label.copyWith(
+                    fontSize: 17,
+                    color: selected ? tokens.primary : tokens.textPrimary,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                   ),
-                  ?trailing,
-                ],
+                ),
               ),
-              if (footer != null) ...[const SizedBox(height: 8), footer!],
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Badge extends StatelessWidget {
-  final VyroThemeTokens tokens;
-  final int count;
-
-  const _Badge({required this.tokens, required this.count});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: tokens.primary,
-        borderRadius: BorderRadius.circular(13),
-      ),
-      child: Text(
-        '$count',
-        style: VyroTypography.metricSmall.copyWith(
-          fontSize: 13,
-          color: tokens.onPrimary,
-        ),
-      ),
-    );
-  }
-}
-
-/// Thin mint thread showing aggregate download progress under "Guardar".
-class _DownloadThread extends StatelessWidget {
-  final double progress;
-  final VyroThemeTokens tokens;
-
-  const _DownloadThread({required this.progress, required this.tokens});
-
-  @override
-  Widget build(BuildContext context) {
-    final fraction = progress.clamp(0.04, 1.0);
-    return SizedBox(
-      height: 3,
-      child: LayoutBuilder(
-        builder: (_, c) => Stack(
-          children: [
-            Container(
-              height: 3,
-              width: c.maxWidth,
-              color: tokens.primary.withValues(alpha: 0.14),
-            ),
-            AnimatedContainer(
-              duration: tokens.reduceAnimations
-                  ? Duration.zero
-                  : VyroMotion.slow,
-              curve: VyroMotion.settle,
-              height: 3,
-              width: c.maxWidth * fraction,
-              decoration: BoxDecoration(
-                color: tokens.primary,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ],
         ),
       ),
     );
@@ -506,8 +402,8 @@ class VyroTvNowBar extends StatelessWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          VyroWaveform(
-                            seed: track.path,
+                          VyroTrackWaveform(
+                            track: track,
                             progress: state.progress,
                             height: 30,
                             barWidth: 3,

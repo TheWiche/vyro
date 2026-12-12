@@ -58,8 +58,10 @@ enum VyroUpdateChannel {
   /// Parses the channel out of a tag such as `windows-v3.6.1`.
   /// Returns `null` for legacy combined tags (`v3.5.0`).
   static VyroUpdateChannel? fromTag(String tag) {
-    final m = RegExp(r'^(android|tv|windows)[-_]', caseSensitive: false)
-        .firstMatch(tag.trim());
+    final m = RegExp(
+      r'^(android|tv|windows)[-_]',
+      caseSensitive: false,
+    ).firstMatch(tag.trim());
     if (m == null) return null;
     final prefix = m.group(1)!.toLowerCase();
     for (final c in VyroUpdateChannel.values) {
@@ -112,18 +114,23 @@ class VyroUpdateRelease {
         .toString()
         .trim();
     final publishedRaw = (json['published_at'] ?? '').toString().trim();
-    final publishedAt =
-        publishedRaw.isEmpty ? null : DateTime.tryParse(publishedRaw);
+    final publishedAt = publishedRaw.isEmpty
+        ? null
+        : DateTime.tryParse(publishedRaw);
 
-    final rawAssets = (json['assets'] is List) ? json['assets'] as List : const [];
+    final rawAssets = (json['assets'] is List)
+        ? json['assets'] as List
+        : const [];
     final assets = rawAssets
         .whereType<Map>()
         .map((e) => VyroUpdateAsset.fromJson(Map<String, dynamic>.from(e)))
         .where((a) => a.name.isNotEmpty && a.downloadUrl.isNotEmpty)
         .toList();
 
-    final recommended =
-        AppUpdateService.selectBestPackageAsset(assets, supportedAbis);
+    final recommended = AppUpdateService.selectBestPackageAsset(
+      assets,
+      supportedAbis,
+    );
 
     return VyroUpdateRelease(
       tagName: tagName,
@@ -141,12 +148,7 @@ class VyroUpdateRelease {
   }
 }
 
-enum VyroUpdateCheckStatus {
-  upToDate,
-  updateAvailable,
-  skippedByUser,
-  error,
-}
+enum VyroUpdateCheckStatus { upToDate, updateAvailable, skippedByUser, error }
 
 class VyroUpdateCheckResult {
   final VyroUpdateCheckStatus status;
@@ -255,7 +257,8 @@ class AppUpdateService {
     List<String> supportedAbis, {
     bool? isWindows,
   }) {
-    final targetWindows = isWindows ??
+    final targetWindows =
+        isWindows ??
         supportedAbis.any((a) => a.toLowerCase().contains('windows'));
     if (targetWindows) {
       VyroUpdateAsset? findWin(bool Function(String lowerName) test) {
@@ -391,29 +394,33 @@ class AppUpdateService {
     }
 
     VyroUpdateCheckResult failure(String message) => publish(
-          VyroUpdateCheckResult(
-            status: VyroUpdateCheckStatus.error,
-            currentVersion: currentVersion,
-            deviceAbi: abiLabel,
-            channel: channel,
-            errorMessage: message,
-          ),
-        );
+      VyroUpdateCheckResult(
+        status: VyroUpdateCheckStatus.error,
+        currentVersion: currentVersion,
+        deviceAbi: abiLabel,
+        channel: channel,
+        errorMessage: message,
+      ),
+    );
 
     try {
-      currentVersion = currentVersionOverride ??
+      currentVersion =
+          currentVersionOverride ??
           await NativePlatformService.instance.getAppVersion();
-      supportedAbis = supportedAbisOverride ??
+      supportedAbis =
+          supportedAbisOverride ??
           await NativePlatformService.instance.getSupportedAbis();
       abiLabel = primaryAbiLabel(supportedAbis);
 
-      final response = await httpClient.get(
-        Uri.parse(AppConstants.githubReleasesListApiUrl),
-        headers: const {
-          'Accept': 'application/vnd.github+json',
-          'User-Agent': 'VYRO-Updater',
-        },
-      ).timeout(const Duration(seconds: 12));
+      final response = await httpClient
+          .get(
+            Uri.parse(AppConstants.githubReleasesListApiUrl),
+            headers: const {
+              'Accept': 'application/vnd.github+json',
+              'User-Agent': 'VYRO-Updater',
+            },
+          )
+          .timeout(const Duration(seconds: 12));
 
       if (response.statusCode != 200) {
         return failure(_httpErrorMessage(response));
@@ -469,7 +476,8 @@ class AppUpdateService {
           .toList();
 
       final skippedVersion = SettingsService.instance.getSkippedUpdateVersion();
-      final isSkipped = skippedVersion.isNotEmpty &&
+      final isSkipped =
+          skippedVersion.isNotEmpty &&
           compareVersions(skippedVersion, release.version) == 0;
 
       return publish(
@@ -506,14 +514,19 @@ class AppUpdateService {
   }) async {
     final targetAsset = asset ?? release.recommendedAsset;
     if (targetAsset == null || targetAsset.downloadUrl.isEmpty) {
-      throw StateError('No hay ningún paquete compatible con este dispositivo en esta versión.');
+      throw StateError(
+        'No hay ningún paquete compatible con este dispositivo en esta versión.',
+      );
     }
 
-    final nativeCache = await NativePlatformService.instance.getCacheDirectory();
+    final nativeCache = await NativePlatformService.instance
+        .getCacheDirectory();
     final baseCachePath = (nativeCache != null && nativeCache.isNotEmpty)
         ? nativeCache
         : Directory.systemTemp.path;
-    final updatesDir = Directory('$baseCachePath${Platform.pathSeparator}updates');
+    final updatesDir = Directory(
+      '$baseCachePath${Platform.pathSeparator}updates',
+    );
     if (await updatesDir.exists()) {
       await for (final entity in updatesDir.list()) {
         if (entity is File) {
@@ -526,7 +539,10 @@ class AppUpdateService {
       await updatesDir.create(recursive: true);
     }
 
-    final safeName = targetAsset.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+    final safeName = targetAsset.name.replaceAll(
+      RegExp(r'[^a-zA-Z0-9._-]'),
+      '_',
+    );
     final finalPath = '${updatesDir.path}${Platform.pathSeparator}$safeName';
     final partFile = File('$finalPath.part');
     final finalFile = File(finalPath);
@@ -550,7 +566,8 @@ class AppUpdateService {
         );
       }
 
-      final totalBytes = streamed.contentLength ??
+      final totalBytes =
+          streamed.contentLength ??
           (targetAsset.sizeBytes > 0 ? targetAsset.sizeBytes : -1);
       var receivedBytes = 0;
 
@@ -577,8 +594,8 @@ class AppUpdateService {
       }
       final expectedSha = targetAsset.sha256;
       if (expectedSha != null && expectedSha.isNotEmpty) {
-        final actual =
-            (await crypto.sha256.bind(partFile.openRead()).first).toString();
+        final actual = (await crypto.sha256.bind(partFile.openRead()).first)
+            .toString();
         if (actual != expectedSha) {
           throw StateError(
             'El archivo descargado no coincide con el publicado. Inténtalo de nuevo.',
@@ -608,8 +625,8 @@ class AppUpdateService {
 
   Future<String> installUpdatePackage(String packagePath) async {
     if (Platform.isWindows) {
-      final launched =
-          await NativePlatformService.instance.launchWindowsInstaller(packagePath);
+      final launched = await NativePlatformService.instance
+          .launchWindowsInstaller(packagePath);
       return launched ? 'launched' : 'launch_failed';
     }
     return NativePlatformService.instance.installApk(packagePath);

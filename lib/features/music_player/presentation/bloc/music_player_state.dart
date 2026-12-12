@@ -8,6 +8,9 @@ class MusicPlayerState extends Equatable {
   final List<YtMusicCollectionItem> exploreCollections;
   final List<YtMusicShelf> discoveryShelves;
   final bool isLoadingDiscoveryFeed;
+
+  /// True when the last feed refresh failed and saved content is shown.
+  final bool discoveryFeedOffline;
   final List<VyroLocalPlaylist> localPlaylists;
   final List<VyroAudioTrack> queue;
   final int currentIndex;
@@ -53,6 +56,7 @@ class MusicPlayerState extends Equatable {
     this.exploreCollections = const [],
     this.discoveryShelves = const [],
     this.isLoadingDiscoveryFeed = false,
+    this.discoveryFeedOffline = false,
     this.localPlaylists = const [],
     this.queue = const [],
     this.currentIndex = -1,
@@ -149,6 +153,7 @@ class MusicPlayerState extends Equatable {
     List<YtMusicCollectionItem>? exploreCollections,
     List<YtMusicShelf>? discoveryShelves,
     bool? isLoadingDiscoveryFeed,
+    bool? discoveryFeedOffline,
     List<VyroLocalPlaylist>? localPlaylists,
     List<VyroAudioTrack>? queue,
     int? currentIndex,
@@ -196,6 +201,7 @@ class MusicPlayerState extends Equatable {
       discoveryShelves: discoveryShelves ?? this.discoveryShelves,
       isLoadingDiscoveryFeed:
           isLoadingDiscoveryFeed ?? this.isLoadingDiscoveryFeed,
+      discoveryFeedOffline: discoveryFeedOffline ?? this.discoveryFeedOffline,
       localPlaylists: localPlaylists ?? this.localPlaylists,
       queue: queue ?? this.queue,
       currentIndex: currentIndex ?? this.currentIndex,
@@ -247,6 +253,7 @@ class MusicPlayerState extends Equatable {
         exploreCollections,
         discoveryShelves,
         isLoadingDiscoveryFeed,
+        discoveryFeedOffline,
         localPlaylists,
         queue,
         currentIndex,

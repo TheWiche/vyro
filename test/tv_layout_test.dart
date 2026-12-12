@@ -42,8 +42,7 @@ class _TvFakePlayerService implements VyroAudioPlayerService {
     String? album,
     String? artworkPath,
     int durationMs = 0,
-  }) async =>
-      NativePlayerStateEvent(path: path, isPlaying: true);
+  }) async => NativePlayerStateEvent(path: path, isPlaying: true);
 
   @override
   Future<NativePlayerStateEvent> playStream({
@@ -55,8 +54,7 @@ class _TvFakePlayerService implements VyroAudioPlayerService {
     String? album,
     String? thumbnailUrl,
     int durationMs = 0,
-  }) async =>
-      NativePlayerStateEvent(path: 'ytm://$videoId', isPlaying: true);
+  }) async => NativePlayerStateEvent(path: 'ytm://$videoId', isPlaying: true);
 
   @override
   Future<List<String>> getCachedVideoIds() async => const [];
@@ -85,8 +83,9 @@ class _TvFakePlayerService implements VyroAudioPlayerService {
   @override
   Future<NativePlayerStateEvent> stop() async => const NativePlayerStateEvent();
   @override
-  Future<List<VyroAudioTrack>> scanDirectories(List<String> directories) async =>
-      const [];
+  Future<List<VyroAudioTrack>> scanDirectories(
+    List<String> directories,
+  ) async => const [];
   @override
   Future<VyroAudioTrack?> readMetadata(String path) async => null;
   @override
@@ -99,8 +98,9 @@ class _TvFakePlayerService implements VyroAudioPlayerService {
   Future<EqualizerHardwareInfo> setEqualizerBand(int band, int levelMb) async =>
       const EqualizerHardwareInfo();
   @override
-  Future<EqualizerHardwareInfo> setAllEqualizerBands(List<int> levelsMb) async =>
-      EqualizerHardwareInfo(bandLevelsMb: levelsMb);
+  Future<EqualizerHardwareInfo> setAllEqualizerBands(
+    List<int> levelsMb,
+  ) async => EqualizerHardwareInfo(bandLevelsMb: levelsMb);
   @override
   Future<EqualizerHardwareInfo> setBassBoost(int strength) async =>
       EqualizerHardwareInfo(bassStrength: strength);
@@ -168,134 +168,145 @@ void main() {
 
   tearDown(() => VyroDevice.debugIsTv = false);
 
-  for (final size in const [Size(960, 540), Size(1280, 720), Size(1920, 1080)]) {
-    testWidgets('TV shell renders without overflow and D-pad moves focus at ${size.width.toInt()}x${size.height.toInt()}',
-        (tester) async {
-      tester.view.physicalSize = size;
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
+  for (final size in const [
+    Size(960, 540),
+    Size(1280, 720),
+    Size(1920, 1080),
+  ]) {
+    testWidgets(
+      'TV shell renders without overflow and D-pad moves focus at ${size.width.toInt()}x${size.height.toInt()}',
+      (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-      final playerCubit = MusicPlayerCubit(
-        playerService: _TvFakePlayerService(),
-        streamResolver: (vid, _) async => PlaybackStreamInfo(
-          videoId: vid,
-          streamUrl: 'https://cdn.example.com/$vid.m4a',
-          userAgent: 'TestUA',
-        ),
-      );
-      final dlBloc = DownloadBloc(
-        queueManager:
-            DownloadQueueManager.isolated(manageForegroundService: false),
-        useForegroundIsolate: false,
-      );
-      final recCubit = MusicRecognitionCubit(audioCapture: _TvDummyCapture());
-      const track = VyroAudioTrack(
-        path: 'ytm://tv_1',
-        videoId: 'tv_1',
-        title: 'TV Test Track',
-        artist: 'VYRO TV Artist',
-        durationMs: 215000,
-        isOnlineTrack: true,
-      );
-      await playerCubit.playTrack(track, queue: const [track]);
-
-      final prevOnError = FlutterError.onError;
-      final layoutErrors = <String>[];
-      FlutterError.onError = (d) {
-        final creator = (d.informationCollector?.call() ?? [])
-            .map((n) => n.toStringDeep())
-            .join(' ')
-            .split('\n')
-            .first;
-        layoutErrors.add('${d.exceptionAsString()} @ $creator');
-      };
-      await tester.pumpWidget(
-        MultiBlocProvider(
-          providers: [
-            BlocProvider<DownloadBloc>(create: (_) => dlBloc),
-            BlocProvider<MusicPlayerCubit>(create: (_) => playerCubit),
-            BlocProvider<MusicRecognitionCubit>(create: (_) => recCubit),
-          ],
-          child: MaterialApp(
-            theme: VyroTheme.buildDark(),
-            home: MainScreen(onThemeModeChanged: (_) {}),
+        final playerCubit = MusicPlayerCubit(
+          playerService: _TvFakePlayerService(),
+          streamResolver: (vid, _) async => PlaybackStreamInfo(
+            videoId: vid,
+            streamUrl: 'https://cdn.example.com/$vid.m4a',
+            userAgent: 'TestUA',
           ),
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-
-      expect(find.byType(VyroTvRail), findsOneWidget);
-      expect(find.byType(VyroTvNowBar), findsOneWidget);
-      expect(find.byType(VyroDock), findsNothing);
-      expect(find.byType(VyroDesktopSidebar), findsNothing);
-      final ex = tester.takeException();
-      if (ex is FlutterError) {
-        debugPrint(ex.diagnostics.map((n) => n.toStringDeep()).join('\n'));
-      }
-      expect(ex, isNull);
-
-      // Remote navigation: arrows must move focus without throwing.
-      for (final key in [
-        LogicalKeyboardKey.arrowDown,
-        LogicalKeyboardKey.arrowDown,
-        LogicalKeyboardKey.arrowRight,
-        LogicalKeyboardKey.arrowUp,
-        LogicalKeyboardKey.arrowLeft,
-      ]) {
-        await tester.sendKeyEvent(key);
-        await tester.pump(const Duration(milliseconds: 100));
-      }
-      expect(tester.takeException(), isNull);
-      expect(FocusManager.instance.primaryFocus, isNotNull);
-
-      // Every destination must lay out cleanly at TV sizes.
-      for (final label in ['Colección', 'Offline', 'Guardar', 'Descubrir']) {
-        final target = find.descendant(
-          of: find.byType(VyroTvRail),
-          matching: find.text(label),
         );
-        if (target.evaluate().isEmpty) continue;
-        await tester.tap(target.first);
-        await tester.pump(const Duration(milliseconds: 500));
-        final e = tester.takeException();
-        if (e != null) {
-          // ignore: avoid_print
-          print('EXCEPTION on \'$label\' at ${size.width.toInt()}x${size.height.toInt()}: $e');
-        }
-        expect(e, isNull, reason: 'layout error on "$label"');
-        if (label == 'Guardar') {
-          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-          await tester.pump(const Duration(milliseconds: 500));
-          expect(tester.takeException(), isNull);
-        }
-      }
-
-      // Full player (listening room) in TV mode.
-      await tester.pumpWidget(
-        MultiBlocProvider(
-          key: const ValueKey('tv_now_playing'),
-          providers: [
-            BlocProvider<DownloadBloc>.value(value: dlBloc),
-            BlocProvider<MusicPlayerCubit>.value(value: playerCubit),
-          ],
-          child: MaterialApp(
-            theme: VyroTheme.buildDark(),
-            home: const VyroNowPlayingScreen(),
+        final dlBloc = DownloadBloc(
+          queueManager: DownloadQueueManager.isolated(
+            manageForegroundService: false,
           ),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(tester.takeException(), isNull);
-      expect(find.text('TV Test Track'), findsWidgets);
-      FlutterError.onError = prevOnError;
-      expect(layoutErrors, isEmpty, reason: layoutErrors.join('\n'));
+          useForegroundIsolate: false,
+        );
+        final recCubit = MusicRecognitionCubit(audioCapture: _TvDummyCapture());
+        const track = VyroAudioTrack(
+          path: 'ytm://tv_1',
+          videoId: 'tv_1',
+          title: 'TV Test Track',
+          artist: 'VYRO TV Artist',
+          durationMs: 215000,
+          isOnlineTrack: true,
+        );
+        await playerCubit.playTrack(track, queue: const [track]);
 
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(const Duration(seconds: 4));
-    });
+        final prevOnError = FlutterError.onError;
+        final layoutErrors = <String>[];
+        FlutterError.onError = (d) {
+          final creator = (d.informationCollector?.call() ?? [])
+              .map((n) => n.toStringDeep())
+              .join(' ')
+              .split('\n')
+              .first;
+          layoutErrors.add('${d.exceptionAsString()} @ $creator');
+        };
+        await tester.pumpWidget(
+          MultiBlocProvider(
+            providers: [
+              BlocProvider<DownloadBloc>(create: (_) => dlBloc),
+              BlocProvider<MusicPlayerCubit>(create: (_) => playerCubit),
+              BlocProvider<MusicRecognitionCubit>(create: (_) => recCubit),
+            ],
+            child: MaterialApp(
+              theme: VyroTheme.buildDark(),
+              home: MainScreen(onThemeModeChanged: (_) {}),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+
+        expect(find.byType(VyroTvRail), findsOneWidget);
+        expect(find.byType(VyroTvNowBar), findsOneWidget);
+        expect(find.byType(VyroDock), findsNothing);
+        expect(find.byType(VyroDesktopSidebar), findsNothing);
+        // TV is a music player: saving by link is not offered.
+        expect(find.text('Guardar'), findsNothing);
+        final ex = tester.takeException();
+        if (ex is FlutterError) {
+          debugPrint(ex.diagnostics.map((n) => n.toStringDeep()).join('\n'));
+        }
+        expect(ex, isNull);
+
+        // Remote navigation: arrows must move focus without throwing.
+        for (final key in [
+          LogicalKeyboardKey.arrowDown,
+          LogicalKeyboardKey.arrowDown,
+          LogicalKeyboardKey.arrowRight,
+          LogicalKeyboardKey.arrowUp,
+          LogicalKeyboardKey.arrowLeft,
+        ]) {
+          await tester.sendKeyEvent(key);
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(tester.takeException(), isNull);
+        expect(FocusManager.instance.primaryFocus, isNotNull);
+
+        // Every destination must lay out cleanly at TV sizes.
+        for (final label in ['Colección', 'Offline', 'Guardar', 'Descubrir']) {
+          final target = find.descendant(
+            of: find.byType(VyroTvRail),
+            matching: find.text(label),
+          );
+          if (target.evaluate().isEmpty) continue;
+          await tester.tap(target.first);
+          await tester.pump(const Duration(milliseconds: 500));
+          final e = tester.takeException();
+          if (e != null) {
+            // ignore: avoid_print
+            print(
+              'EXCEPTION on \'$label\' at ${size.width.toInt()}x${size.height.toInt()}: $e',
+            );
+          }
+          expect(e, isNull, reason: 'layout error on "$label"');
+          if (label == 'Guardar') {
+            await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+            await tester.pump(const Duration(milliseconds: 500));
+            expect(tester.takeException(), isNull);
+          }
+        }
+
+        // Full player (listening room) in TV mode.
+        await tester.pumpWidget(
+          MultiBlocProvider(
+            key: const ValueKey('tv_now_playing'),
+            providers: [
+              BlocProvider<DownloadBloc>.value(value: dlBloc),
+              BlocProvider<MusicPlayerCubit>.value(value: playerCubit),
+            ],
+            child: MaterialApp(
+              theme: VyroTheme.buildDark(),
+              home: const VyroNowPlayingScreen(),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(tester.takeException(), isNull);
+        expect(find.text('TV Test Track'), findsWidgets);
+        FlutterError.onError = prevOnError;
+        expect(layoutErrors, isEmpty, reason: layoutErrors.join('\n'));
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 4));
+      },
+    );
   }
 }

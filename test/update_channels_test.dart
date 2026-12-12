@@ -82,21 +82,24 @@ void main() {
       final win = parse(const ['windows-x64']);
 
       expect(
-        AppUpdateService.candidatesForChannel(apk, VyroUpdateChannel.android)
-            .first
-            .tagName,
+        AppUpdateService.candidatesForChannel(
+          apk,
+          VyroUpdateChannel.android,
+        ).first.tagName,
         'android-v3.6.1',
       );
       expect(
-        AppUpdateService.candidatesForChannel(apk, VyroUpdateChannel.tv)
-            .first
-            .tagName,
+        AppUpdateService.candidatesForChannel(
+          apk,
+          VyroUpdateChannel.tv,
+        ).first.tagName,
         'tv-v3.6.1',
       );
       expect(
-        AppUpdateService.candidatesForChannel(win, VyroUpdateChannel.windows)
-            .first
-            .tagName,
+        AppUpdateService.candidatesForChannel(
+          win,
+          VyroUpdateChannel.windows,
+        ).first.tagName,
         'windows-v3.6.2',
       );
     });
@@ -151,20 +154,22 @@ void main() {
     expect(result.changelog.map((r) => r.version), ['3.6.2', '3.6.1', '3.6.0']);
   });
 
-  test('drafts, pre-releases and releases without a package are ignored',
-      () async {
-    final result = await AppUpdateService.instance.checkForUpdates(
-      currentVersionOverride: '3.5.0+37',
-      supportedAbisOverride: const ['arm64-v8a'],
-      channelOverride: VyroUpdateChannel.android,
-      client: _clientFor([
-        _release('android-v4.0.0', _apkAssets, draft: true),
-        _release('android-v3.9.0', _apkAssets, prerelease: true),
-        _release('android-v3.8.0', const []),
-      ]),
-    );
-    expect(result.status, VyroUpdateCheckStatus.upToDate);
-  });
+  test(
+    'drafts, pre-releases and releases without a package are ignored',
+    () async {
+      final result = await AppUpdateService.instance.checkForUpdates(
+        currentVersionOverride: '3.5.0+37',
+        supportedAbisOverride: const ['arm64-v8a'],
+        channelOverride: VyroUpdateChannel.android,
+        client: _clientFor([
+          _release('android-v4.0.0', _apkAssets, draft: true),
+          _release('android-v3.9.0', _apkAssets, prerelease: true),
+          _release('android-v3.8.0', const []),
+        ]),
+      );
+      expect(result.status, VyroUpdateCheckStatus.upToDate);
+    },
+  );
 
   test('rate limit gives a readable error', () async {
     final result = await AppUpdateService.instance.checkForUpdates(
@@ -223,7 +228,10 @@ Rediseño **completo** y soporte para TV.
         'Mejoras',
         'Correcciones',
       ]);
-      expect(notes.sections.first.items.single, 'Control remoto en toda la app');
+      expect(
+        notes.sections.first.items.single,
+        'Control remoto en toda la app',
+      );
     });
 
     test('empty body yields empty notes', () {
@@ -235,8 +243,9 @@ Rediseño **completo** y soporte para TV.
     'phone 360x640': const Size(360, 640),
     'tv 960x540': const Size(960, 540),
   }.entries) {
-    testWidgets('update dialog shows structured notes on ${entry.key}',
-        (tester) async {
+    testWidgets('update dialog shows structured notes on ${entry.key}', (
+      tester,
+    ) async {
       VyroDevice.debugIsTv = entry.key.startsWith('tv');
       addTearDown(() => VyroDevice.debugIsTv = false);
       tester.view.physicalSize = entry.value;

@@ -7,6 +7,7 @@ import '../../features/music_player/presentation/bloc/music_player_cubit.dart';
 import '../../features/music_player/presentation/bloc/music_player_state.dart';
 import '../widgets/vyro_art.dart';
 import '../widgets/vyro_pulse.dart';
+import '../widgets/vyro_track_waveform.dart';
 
 class VyroDockDestination {
   final String label;
@@ -55,7 +56,9 @@ class VyroDock extends StatelessWidget {
           borderRadius: BorderRadius.circular(28),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: tokens.isDark ? 0.45 : 0.12),
+              color: Colors.black.withValues(
+                alpha: tokens.isDark ? 0.45 : 0.12,
+              ),
               blurRadius: 28,
               offset: const Offset(0, 10),
             ),
@@ -84,10 +87,7 @@ class VyroDock extends StatelessWidget {
                 );
               },
             ),
-            _TabRow(
-              index: currentIndex,
-              onSelected: onSelected,
-            ),
+            _TabRow(index: currentIndex, onSelected: onSelected),
           ],
         ),
       ),
@@ -200,9 +200,7 @@ class _NowStrip extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        state.isBuffering
-                            ? 'Cargando…'
-                            : track.displayArtist,
+                        state.isBuffering ? 'Cargando…' : track.displayArtist,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: VyroTypography.bodySmall.copyWith(
@@ -219,8 +217,8 @@ class _NowStrip extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            VyroWaveform(
-              seed: track.path,
+            VyroTrackWaveform(
+              track: track,
               progress: state.progress,
               height: 16,
               barWidth: 2,
@@ -247,23 +245,31 @@ class _PlayMorph extends StatelessWidget {
       button: true,
       label: playing ? 'Pausar' : 'Reproducir',
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: VyroMotion.base,
-          curve: VyroMotion.snap,
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            color: tokens.primary,
-            borderRadius: BorderRadius.circular(playing ? 16 : 23),
-          ),
-          child: AnimatedSwitcher(
-            duration: VyroMotion.fast,
-            child: Icon(
-              playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-              key: ValueKey(playing),
-              color: tokens.onPrimary,
-              size: 28,
+        // Hit area 48dp around the 46dp visual.
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Center(
+            child: AnimatedContainer(
+              duration: VyroMotion.base,
+              curve: VyroMotion.snap,
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: tokens.primary,
+                borderRadius: BorderRadius.circular(playing ? 16 : 23),
+              ),
+              child: AnimatedSwitcher(
+                duration: VyroMotion.fast,
+                child: Icon(
+                  playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  key: ValueKey(playing),
+                  color: tokens.onPrimary,
+                  size: 28,
+                ),
+              ),
             ),
           ),
         ),
@@ -301,8 +307,11 @@ class _TabRow extends StatelessWidget {
                         SizedBox(
                           height: 22,
                           child: i == index
-                              ? BlocSelector<MusicPlayerCubit,
-                                  MusicPlayerState, bool>(
+                              ? BlocSelector<
+                                  MusicPlayerCubit,
+                                  MusicPlayerState,
+                                  bool
+                                >(
                                   selector: (s) => s.isPlaying,
                                   builder: (_, playing) =>
                                       VyroPulseGlyph(active: playing, size: 20),

@@ -138,8 +138,9 @@ class NativePlatformService {
           final pkg = item['packageName'] as String? ?? '';
           final name = item['appName'] as String? ?? '';
           final rawBytes = item['iconBytes'];
-          final Uint8List? icon =
-              (rawBytes is Uint8List && rawBytes.isNotEmpty) ? rawBytes : null;
+          final Uint8List? icon = (rawBytes is Uint8List && rawBytes.isNotEmpty)
+              ? rawBytes
+              : null;
           if (pkg.isNotEmpty && name.isNotEmpty) {
             list.add(
               InstalledMediaPlayer(
@@ -222,12 +223,12 @@ class NativePlatformService {
 
   /// Reads versionName+versionCode from Android PackageInfo or Windows Runner.
   Future<String> getAppVersion() async {
-    if (!Platform.isAndroid && !Platform.isWindows) return '3.6.0+38';
+    if (!Platform.isAndroid && !Platform.isWindows) return '3.7.0+40';
     try {
       final version = await _channel.invokeMethod<String>('getAppVersion');
-      return (version != null && version.isNotEmpty) ? version : '3.6.0+38';
+      return (version != null && version.isNotEmpty) ? version : '3.7.0+40';
     } catch (_) {
-      return '3.6.0+38';
+      return '3.7.0+40';
     }
   }
 
@@ -256,7 +257,9 @@ class NativePlatformService {
   Future<bool> canRequestPackageInstalls() async {
     if (!Platform.isAndroid) return false;
     try {
-      final allowed = await _channel.invokeMethod<bool>('canRequestPackageInstalls');
+      final allowed = await _channel.invokeMethod<bool>(
+        'canRequestPackageInstalls',
+      );
       return allowed ?? false;
     } catch (_) {
       return false;
@@ -267,7 +270,9 @@ class NativePlatformService {
   Future<bool> openInstallUnknownAppsSettings() async {
     if (!Platform.isAndroid) return false;
     try {
-      final opened = await _channel.invokeMethod<bool>('openInstallUnknownAppsSettings');
+      final opened = await _channel.invokeMethod<bool>(
+        'openInstallUnknownAppsSettings',
+      );
       return opened ?? false;
     } catch (_) {
       return false;
@@ -280,10 +285,9 @@ class NativePlatformService {
   Future<String> installApk(String apkPath) async {
     if (!Platform.isAndroid) return 'unsupported';
     try {
-      final status = await _channel.invokeMethod<String>(
-        'installApk',
-        {'path': apkPath},
-      );
+      final status = await _channel.invokeMethod<String>('installApk', {
+        'path': apkPath,
+      });
       return status ?? 'launch_failed';
     } catch (_) {
       return 'launch_failed';
@@ -294,10 +298,9 @@ class NativePlatformService {
   Future<bool> launchWindowsInstaller(String exePath) async {
     if (!Platform.isWindows) return false;
     try {
-      final ok = await _channel.invokeMethod<bool>(
-        'launchWindowsInstaller',
-        {'path': exePath},
-      );
+      final ok = await _channel.invokeMethod<bool>('launchWindowsInstaller', {
+        'path': exePath,
+      });
       return ok ?? false;
     } catch (_) {
       return false;
@@ -308,7 +311,9 @@ class NativePlatformService {
   Future<bool> openFolder(String path) async {
     if (!Platform.isAndroid && !Platform.isWindows) return false;
     try {
-      final ok = await _channel.invokeMethod<bool>('openFolder', {'path': path});
+      final ok = await _channel.invokeMethod<bool>('openFolder', {
+        'path': path,
+      });
       return ok ?? false;
     } catch (_) {
       return false;
@@ -387,10 +392,9 @@ class NativePlatformService {
   Future<bool> startAudioCapture({int sampleRate = 44100}) async {
     if (!Platform.isAndroid && !Platform.isWindows) return false;
     _ensureMethodCallHandler();
-    final ok = await _channel.invokeMethod<bool>(
-      'startAudioCapture',
-      {'sampleRate': sampleRate},
-    );
+    final ok = await _channel.invokeMethod<bool>('startAudioCapture', {
+      'sampleRate': sampleRate,
+    });
     return ok ?? false;
   }
 
@@ -429,10 +433,9 @@ class NativePlatformService {
   Future<bool> startFloatingBubble({bool minimizeApp = true}) async {
     if (!Platform.isAndroid) return false;
     _ensureMethodCallHandler();
-    return await _channel.invokeMethod<bool>(
-          'startFloatingBubble',
-          {'minimizeApp': minimizeApp},
-        ) ??
+    return await _channel.invokeMethod<bool>('startFloatingBubble', {
+          'minimizeApp': minimizeApp,
+        }) ??
         false;
   }
 
@@ -468,6 +471,24 @@ class NativePlatformService {
     );
     if (raw == null) return null;
     return Map<String, dynamic>.from(raw);
+  }
+
+  /// Decodes the local audio file at [path] natively and returns [buckets]
+  /// raw amplitudes (0..1). Null when unsupported, missing or undecodable.
+  Future<List<double>?> computeWaveform(String path, int buckets) async {
+    if (!Platform.isAndroid && !Platform.isWindows) return null;
+    try {
+      final raw = await _channel.invokeMethod<List<dynamic>>(
+        'computeWaveform',
+        {'path': path, 'buckets': buckets},
+      );
+      if (raw == null || raw.isEmpty) return null;
+      return [for (final v in raw) (v as num).toDouble()];
+    } on MissingPluginException {
+      return null;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Cancels any active capture and deletes its temporary audio file.

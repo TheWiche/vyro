@@ -4,6 +4,7 @@
 
 #include "flutter_window.h"
 #include "utils.h"
+#include "vyro_window_state.h"
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
@@ -25,9 +26,12 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   FlutterWindow window(project);
-  Win32Window::Point origin(40, 24);
-  Win32Window::Size size(1280, 780);
-  if (!window.Create(L"VYRO", origin, size)) {
+  // Restore the last window placement (validated against the monitors that
+  // exist now, never below the minimum size), or a centered default.
+  const vyro_window_state::Placement placement =
+      vyro_window_state::ResolveInitialPlacement();
+  window.SetShowMaximized(placement.maximized);
+  if (!window.CreateAtBounds(L"VYRO", placement.bounds)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);

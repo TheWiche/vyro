@@ -295,53 +295,64 @@ class VyroCaptureChip extends StatelessWidget {
       button: true,
       label: busy ? 'Descargas activas: $activeCount' : 'Guardar por enlace',
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: VyroMotion.base,
-          curve: VyroMotion.settle,
-          height: 38,
-          padding: EdgeInsets.symmetric(horizontal: busy ? 12 : 10),
-          decoration: BoxDecoration(
-            color: busy
-                ? tokens.primary.withValues(alpha: 0.14)
-                : tokens.surface,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 20,
-                height: 20,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    if (busy)
-                      CircularProgressIndicator(
-                        value: progress,
-                        strokeWidth: 2,
+        // Hit area >= 48dp; the visual chip stays 38dp tall.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: AnimatedContainer(
+              duration: VyroMotion.base,
+              curve: VyroMotion.settle,
+              height: 38,
+              padding: EdgeInsets.symmetric(horizontal: busy ? 12 : 10),
+              decoration: BoxDecoration(
+                color: busy
+                    ? tokens.primary.withValues(alpha: 0.14)
+                    : tokens.surface,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        if (busy)
+                          CircularProgressIndicator(
+                            value: progress,
+                            strokeWidth: 2,
+                            color: tokens.primary,
+                            backgroundColor: tokens.primary.withValues(
+                              alpha: 0.2,
+                            ),
+                          ),
+                        Icon(
+                          Icons.add_link_rounded,
+                          size: busy ? 12 : 20,
+                          color: busy ? tokens.primary : tokens.textSecondary,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (busy) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      '$activeCount',
+                      style: VyroTypography.label.copyWith(
                         color: tokens.primary,
-                        backgroundColor: tokens.primary.withValues(alpha: 0.2),
+                        fontWeight: FontWeight.w700,
                       ),
-                    Icon(
-                      Icons.add_link_rounded,
-                      size: busy ? 12 : 20,
-                      color: busy ? tokens.primary : tokens.textSecondary,
                     ),
                   ],
-                ),
+                ],
               ),
-              if (busy) ...[
-                const SizedBox(width: 8),
-                Text(
-                  '$activeCount',
-                  style: VyroTypography.label.copyWith(
-                    color: tokens.primary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ],
+            ),
           ),
         ),
       ),

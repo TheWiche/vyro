@@ -62,26 +62,37 @@ class VyroEditorialTabs extends StatelessWidget {
                             duration: dur,
                             curve: VyroMotion.settle,
                             style: VyroTypography.headingLarge.copyWith(
-                              fontSize: (i == index ? activeSize : idleSize) *
-                                  scale,
-                              fontWeight:
-                                  i == index ? FontWeight.w800 : FontWeight.w600,
+                              fontSize:
+                                  (i == index ? activeSize : idleSize) * scale,
+                              fontWeight: i == index
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
                               letterSpacing: i == index ? -1.2 : -0.2,
                               height: 1.05,
                               color: i == index
                                   ? tokens.textPrimary
-                                  : tokens.textSecondary
-                                      .withValues(alpha: 0.75),
+                                  : tokens.textSecondary.withValues(
+                                      alpha: 0.75,
+                                    ),
                             ),
                             child: Text(labels[i], maxLines: 1),
                           );
-                          final padded = Padding(
-                            padding: EdgeInsets.only(
-                              right: i == labels.length - 1 ? 0 : 18,
-                              top: isTv ? 10 : 6,
-                              bottom: isTv ? 10 : 6,
+                          // Hit area >= 48dp tall without changing the type.
+                          final padded = ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              widthFactor: 1,
+                              heightFactor: 1,
+                              child: Padding(
+                                padding: EdgeInsets.only(
+                                  right: i == labels.length - 1 ? 0 : 18,
+                                  top: isTv ? 10 : 6,
+                                  bottom: isTv ? 10 : 6,
+                                ),
+                                child: label,
+                              ),
                             ),
-                            child: label,
                           );
                           if (isTv) {
                             return VyroFocusable(

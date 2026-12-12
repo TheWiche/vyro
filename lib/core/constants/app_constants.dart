@@ -77,9 +77,13 @@ class AppConstants {
   static const String prefEqVirtualizer = 'pref_vyro_eq_virtualizer_v1';
   static const String prefEqLoudness = 'pref_vyro_eq_loudness_v1';
   static const String prefPlaybackSpeed = 'pref_vyro_playback_speed_v1';
-  static const String prefMusicCacheLimitMb = 'pref_vyro_music_cache_limit_mb_v1';
+  static const String prefMusicCacheLimitMb =
+      'pref_vyro_music_cache_limit_mb_v1';
+  // Master cache switch (absent = device default: off on TV, on elsewhere).
+  static const String prefCacheEnabled = 'pref_vyro_cache_enabled_v1';
   static const String prefStreamingQuality = 'pref_vyro_streaming_quality_v1';
-  static const String prefCachedYtMusicTracks = 'pref_vyro_cached_yt_music_tracks_v1';
+  static const String prefCachedYtMusicTracks =
+      'pref_vyro_cached_yt_music_tracks_v1';
   static const String prefLocalPlaylists = 'pref_vyro_local_playlists_v1';
   static const String prefAutoRadioSimilar = 'pref_vyro_auto_radio_similar_v1';
 
@@ -87,11 +91,14 @@ class AppConstants {
   static const String prefShazamProvider = 'pref_shazam_provider';
   static const String prefShazamRapidApiKey = 'pref_shazam_rapidapi_key';
   static const String prefShazamProxyUrl = 'pref_shazam_proxy_url';
-  static const String prefRecognitionUsageMonth = 'pref_recognition_usage_month';
-  static const String prefRecognitionUsageCount = 'pref_recognition_usage_count';
+  static const String prefRecognitionUsageMonth =
+      'pref_recognition_usage_month';
+  static const String prefRecognitionUsageCount =
+      'pref_recognition_usage_count';
   static const String prefRecognitionHistory = 'pref_recognition_history_v1';
 
   // App updates (GitHub Releases)
   static const String prefAutoCheckUpdates = 'pref_auto_check_updates_v1';
-  static const String prefSkippedUpdateVersion = 'pref_skipped_update_version_v1';
+  static const String prefSkippedUpdateVersion =
+      'pref_skipped_update_version_v1';
 }

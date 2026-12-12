@@ -11,10 +11,7 @@ import '../bloc/download_event.dart';
 import '../bloc/download_state.dart';
 import '../widgets/vyro_tv_focus_ring.dart';
 
-enum DownloadsFilter {
-  inProgress,
-  failed,
-}
+enum DownloadsFilter { inProgress, failed }
 
 /// 'Cola' pane of the Capture layer: quiet monitor for active & failed downloads.
 /// Finished downloads live in Offline.
@@ -53,9 +50,11 @@ class _DownloadsTabState extends State<DownloadsTab> {
         final inProgress = state.activeTasks;
         final completedCount = state.completedTasks.length;
         final failed = state.tasks
-            .where((t) =>
-                t.status == DownloadStatus.failed ||
-                t.status == DownloadStatus.canceled)
+            .where(
+              (t) =>
+                  t.status == DownloadStatus.failed ||
+                  t.status == DownloadStatus.canceled,
+            )
             .toList();
 
         final List<DownloadTask> rawItems = switch (_filter) {
@@ -128,79 +127,79 @@ class _DownloadsTabState extends State<DownloadsTab> {
                   VyroTvFocusRing(
                     radius: 28,
                     child: PopupMenuButton<String>(
-                    tooltip: 'Más opciones',
-                    constraints: BoxConstraints(
-                      minWidth: vyroTvMinTarget(44),
-                      minHeight: vyroTvMinTarget(44),
-                    ),
-                    icon: Icon(
-                      Icons.more_horiz_rounded,
-                      color: tokens.textSecondary,
-                      size: 22,
-                    ),
-                    color: tokens.elevated,
-                    onSelected: (value) {
-                      if (value == 'clear_completed') {
-                        context
-                            .read<DownloadBloc>()
-                            .add(const ClearCompletedEvent());
-                      } else if (value.startsWith('concurrency_')) {
-                        final count = int.tryParse(value.split('_').last);
-                        if (count != null) {
-                          context
-                              .read<DownloadBloc>()
-                              .add(UpdateConcurrencyLimitEvent(count));
+                      tooltip: 'Más opciones',
+                      constraints: BoxConstraints(
+                        minWidth: vyroTvMinTarget(44),
+                        minHeight: vyroTvMinTarget(44),
+                      ),
+                      icon: Icon(
+                        Icons.more_horiz_rounded,
+                        color: tokens.textSecondary,
+                        size: 22,
+                      ),
+                      color: tokens.elevated,
+                      onSelected: (value) {
+                        if (value == 'clear_completed') {
+                          context.read<DownloadBloc>().add(
+                            const ClearCompletedEvent(),
+                          );
+                        } else if (value.startsWith('concurrency_')) {
+                          final count = int.tryParse(value.split('_').last);
+                          if (count != null) {
+                            context.read<DownloadBloc>().add(
+                              UpdateConcurrencyLimitEvent(count),
+                            );
+                          }
                         }
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      for (final count in [1, 2, 3, 4])
-                        PopupMenuItem<String>(
-                          value: 'concurrency_$count',
-                          child: Row(
-                            children: [
-                              Icon(
-                                state.concurrencyLimit == count
-                                    ? Icons.check_rounded
-                                    : Icons.speed_rounded,
-                                size: 18,
-                                color: state.concurrencyLimit == count
-                                    ? tokens.primary
-                                    : tokens.textSecondary,
-                              ),
-                              const SizedBox(width: 10),
-                              Text(
-                                'Simultáneas: $count',
-                                style: VyroTypography.bodyMedium.copyWith(
-                                  color: tokens.textPrimary,
+                      },
+                      itemBuilder: (_) => [
+                        for (final count in [1, 2, 3, 4])
+                          PopupMenuItem<String>(
+                            value: 'concurrency_$count',
+                            child: Row(
+                              children: [
+                                Icon(
+                                  state.concurrencyLimit == count
+                                      ? Icons.check_rounded
+                                      : Icons.speed_rounded,
+                                  size: 18,
+                                  color: state.concurrencyLimit == count
+                                      ? tokens.primary
+                                      : tokens.textSecondary,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 10),
+                                Text(
+                                  'Simultáneas: $count',
+                                  style: VyroTypography.bodyMedium.copyWith(
+                                    color: tokens.textPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      if (completedCount > 0) const PopupMenuDivider(),
-                      if (completedCount > 0)
-                        PopupMenuItem<String>(
-                          value: 'clear_completed',
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.delete_sweep_outlined,
-                                size: 18,
-                                color: tokens.error,
-                              ),
-                              const SizedBox(width: 10),
-                              Text(
-                                'Limpiar historial',
-                                style: VyroTypography.bodyMedium.copyWith(
+                        if (completedCount > 0) const PopupMenuDivider(),
+                        if (completedCount > 0)
+                          PopupMenuItem<String>(
+                            value: 'clear_completed',
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.delete_sweep_outlined,
+                                  size: 18,
                                   color: tokens.error,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 10),
+                                Text(
+                                  'Limpiar historial',
+                                  style: VyroTypography.bodyMedium.copyWith(
+                                    color: tokens.error,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                    ],
-                  ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -212,49 +211,49 @@ class _DownloadsTabState extends State<DownloadsTab> {
                 child: VyroTvFocusRing(
                   radius: 18,
                   child: TextField(
-                  controller: _searchController,
-                  autofocus: true,
-                  onChanged: (v) => setState(() => _query = v),
-                  style: VyroTypography.bodyMedium.copyWith(
-                    color: tokens.textPrimary,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: 'Filtrar descargas',
-                    filled: true,
-                    fillColor: tokens.surface,
-                    isDense: true,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(18),
-                      borderSide: BorderSide.none,
+                    controller: _searchController,
+                    autofocus: true,
+                    onChanged: (v) => setState(() => _query = v),
+                    style: VyroTypography.bodyMedium.copyWith(
+                      color: tokens.textPrimary,
                     ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(18),
-                      borderSide: BorderSide.none,
+                    decoration: InputDecoration(
+                      hintText: 'Filtrar descargas',
+                      filled: true,
+                      fillColor: tokens.surface,
+                      isDense: true,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        borderSide: BorderSide.none,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        borderSide: BorderSide.none,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        borderSide: BorderSide.none,
+                      ),
+                      prefixIcon: Icon(
+                        Icons.search_rounded,
+                        color: tokens.textSecondary,
+                        size: 20,
+                      ),
+                      suffixIcon: _query.isNotEmpty
+                          ? IconButton(
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _query = '');
+                              },
+                              tooltip: 'Borrar búsqueda',
+                              icon: Icon(
+                                Icons.close_rounded,
+                                color: tokens.textSecondary,
+                                size: 18,
+                              ),
+                            )
+                          : null,
                     ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(18),
-                      borderSide: BorderSide.none,
-                    ),
-                    prefixIcon: Icon(
-                      Icons.search_rounded,
-                      color: tokens.textSecondary,
-                      size: 20,
-                    ),
-                    suffixIcon: _query.isNotEmpty
-                        ? IconButton(
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() => _query = '');
-                            },
-                            tooltip: 'Borrar búsqueda',
-                            icon: Icon(
-                              Icons.close_rounded,
-                              color: tokens.textSecondary,
-                              size: 18,
-                            ),
-                          )
-                        : null,
-                  ),
                   ),
                 ),
               ),
@@ -306,21 +305,21 @@ class _DownloadsTabState extends State<DownloadsTab> {
                           return VyroDownloadCard(
                             key: ValueKey(task.id),
                             task: task,
-                            onPause: () => context
-                                .read<DownloadBloc>()
-                                .add(PauseDownloadEvent(task.id)),
-                            onResume: () => context
-                                .read<DownloadBloc>()
-                                .add(ResumeDownloadEvent(task.id)),
-                            onCancel: () => context
-                                .read<DownloadBloc>()
-                                .add(CancelDownloadEvent(task.id)),
-                            onRetry: () => context
-                                .read<DownloadBloc>()
-                                .add(RetryDownloadEvent(task.id)),
-                            onRemove: () => context
-                                .read<DownloadBloc>()
-                                .add(RemoveTaskEvent(task.id)),
+                            onPause: () => context.read<DownloadBloc>().add(
+                              PauseDownloadEvent(task.id),
+                            ),
+                            onResume: () => context.read<DownloadBloc>().add(
+                              ResumeDownloadEvent(task.id),
+                            ),
+                            onCancel: () => context.read<DownloadBloc>().add(
+                              CancelDownloadEvent(task.id),
+                            ),
+                            onRetry: () => context.read<DownloadBloc>().add(
+                              RetryDownloadEvent(task.id),
+                            ),
+                            onRemove: () => context.read<DownloadBloc>().add(
+                              RemoveTaskEvent(task.id),
+                            ),
                           );
                         }
 
@@ -332,11 +331,11 @@ class _DownloadsTabState extends State<DownloadsTab> {
                             padding: EdgeInsets.fromLTRB(20, 8, 20, bottomPad),
                             gridDelegate:
                                 const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              crossAxisSpacing: 10,
-                              mainAxisSpacing: 10,
-                              mainAxisExtent: 132,
-                            ),
+                                  crossAxisCount: 2,
+                                  crossAxisSpacing: 10,
+                                  mainAxisSpacing: 10,
+                                  mainAxisExtent: 132,
+                                ),
                             itemCount: filteredItems.length,
                             itemBuilder: (_, index) => buildCard(index),
                           );
@@ -361,15 +360,15 @@ class _DownloadsTabState extends State<DownloadsTab> {
   Widget _buildEmptyState(VyroThemeTokens tokens, int completedCount) {
     final (String title, String subtitle) = switch (_filter) {
       DownloadsFilter.inProgress => (
-          'Nada en cola',
-          completedCount > 0
-              ? 'Tus descargas terminadas ya están en Offline. Pega un enlace en Guardar para sumar más.'
-              : 'Pega un enlace en Guardar y la descarga aparecerá aquí.',
-        ),
+        'Nada en cola',
+        completedCount > 0
+            ? 'Tus descargas terminadas ya están en Offline. Pega un enlace en Guardar para sumar más.'
+            : 'Pega un enlace en Guardar y la descarga aparecerá aquí.',
+      ),
       DownloadsFilter.failed => (
-          'Sin fallidas',
-          'Todo lo que pediste se descargó sin problemas.',
-        ),
+        'Sin fallidas',
+        'Todo lo que pediste se descargó sin problemas.',
+      ),
     };
 
     return Align(
@@ -420,8 +419,7 @@ class _FilterToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final duration =
-        tokens.reduceAnimations ? Duration.zero : VyroMotion.fast;
+    final duration = tokens.reduceAnimations ? Duration.zero : VyroMotion.fast;
     return Semantics(
       button: true,
       selected: active,
@@ -429,58 +427,59 @@ class _FilterToggle extends StatelessWidget {
       child: VyroTvFocusRing(
         radius: 14,
         child: InkWell(
-        autofocus: autofocus,
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: ConstrainedBox(
-          constraints:
-              BoxConstraints(minHeight: vyroTvMinTarget(44), minWidth: 44),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                AnimatedDefaultTextStyle(
-                  duration: duration,
-                  curve: VyroMotion.settle,
-                  style: VyroTypography.label.copyWith(
-                    fontSize: 14,
-                    fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                    color: active ? tokens.textPrimary : tokens.textSecondary,
-                  ),
-                  child: Text(label),
-                ),
-                if (count > 0) ...[
-                  const SizedBox(width: 6),
-                  AnimatedContainer(
+          autofocus: autofocus,
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: vyroTvMinTarget(44),
+              minWidth: 44,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  AnimatedDefaultTextStyle(
                     duration: duration,
-                    curve: VyroMotion.snap,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 1,
+                    curve: VyroMotion.settle,
+                    style: VyroTypography.label.copyWith(
+                      fontSize: 14,
+                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                      color: active ? tokens.textPrimary : tokens.textSecondary,
                     ),
-                    decoration: BoxDecoration(
-                      color: active
-                          ? tokens.primary.withValues(alpha: 0.16)
-                          : tokens.surface,
-                      borderRadius: BorderRadius.circular(active ? 10 : 6),
-                    ),
-                    child: Text(
-                      '$count',
-                      style: VyroTypography.metricSmall.copyWith(
-                        fontSize: 11,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                        color:
-                            active ? tokens.primary : tokens.textSecondary,
+                    child: Text(label),
+                  ),
+                  if (count > 0) ...[
+                    const SizedBox(width: 6),
+                    AnimatedContainer(
+                      duration: duration,
+                      curve: VyroMotion.snap,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: active
+                            ? tokens.primary.withValues(alpha: 0.16)
+                            : tokens.surface,
+                        borderRadius: BorderRadius.circular(active ? 10 : 6),
+                      ),
+                      child: Text(
+                        '$count',
+                        style: VyroTypography.metricSmall.copyWith(
+                          fontSize: 11,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: active ? tokens.primary : tokens.textSecondary,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
-        ),
         ),
       ),
     );

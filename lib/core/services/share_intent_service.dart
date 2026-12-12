@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import '../../features/downloader/data/datasources/youtube_extractor.dart';
 
@@ -12,6 +13,10 @@ class ShareIntentService {
 
   /// Initializes listening for shared links while running and on cold start.
   void initialize({required void Function(String url) onUrlReceived}) {
+    // The plugin only has an Android implementation; on Windows it throws
+    // MissingPluginException as an unhandled async error.
+    if (!Platform.isAndroid) return;
+
     // 1. Listen for shares while app is in background or foreground
     _intentSub?.cancel();
     _intentSub = ReceiveSharingIntent.instance.getMediaStream().listen(

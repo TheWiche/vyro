@@ -12,9 +12,25 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 constexpr UINT WM_VYRO_AMPLITUDE = WM_APP + 101;
+constexpr UINT WM_VYRO_WAVEFORM_DONE = WM_APP + 102;
+
+// State shared with detached waveform worker threads. Workers only touch this
+// (never the bridge), so they stay safe if the bridge is destroyed first.
+struct VyroWaveformShared {
+  struct Done {
+    int64_t id = 0;
+    bool ok = false;
+    std::vector<double> peaks;
+  };
+  std::mutex mutex;
+  bool closed = false;
+  int active = 0;
+  std::vector<Done> done;
+};
 
 class VyroWindowsBridge {
  public:
@@ -24,10 +40,16 @@ class VyroWindowsBridge {
   void AttachToController(flutter::FlutterViewController* controller);
   void Detach();
   void OnAmplitudeMessage(int quantized_level);
+  // Platform thread: replies to finished computeWaveform calls.
+  void OnWaveformMessage();
 
  private:
   void HandleMethodCall(
       const flutter::MethodCall<flutter::EncodableValue>& call,
+      std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
+
+  void StartWaveform(
+      const std::string& path, int buckets,
       std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
 
   std::string PickDirectoryDialog();
@@ -47,6 +69,13 @@ class VyroWindowsBridge {
 
   HWND hwnd_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;
+
+  std::shared_ptr<VyroWaveformShared> waveform_shared_ =
+      std::make_shared<VyroWaveformShared>();
+  std::unordered_map<
+      int64_t, std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>>
+      pending_waveforms_;  // platform thread only
+  int64_t next_waveform_id_{1};
 
   std::mutex capture_mutex_;
   std::atomic<bool> capturing_{false};

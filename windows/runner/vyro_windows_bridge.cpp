@@ -1,5 +1,7 @@
 #include "vyro_windows_bridge.h"
 
+#include "vyro_waveform_decoder.h"
+
 #include <flutter/standard_method_codec.h>
 #include <shellapi.h>
 #include <shobjidl.h>
@@ -7,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <thread>
 
 namespace {
 
@@ -57,6 +60,13 @@ void VyroWindowsBridge::AttachToController(
 
 void VyroWindowsBridge::Detach() {
   CancelAudioCapture(true);
+  {
+    // Workers still running will see `closed` and drop their result.
+    std::lock_guard<std::mutex> lock(waveform_shared_->mutex);
+    waveform_shared_->closed = true;
+    waveform_shared_->done.clear();
+  }
+  pending_waveforms_.clear();
   if (channel_) {
     channel_->SetMethodCallHandler(nullptr);
     channel_.reset();
@@ -69,6 +79,71 @@ void VyroWindowsBridge::OnAmplitudeMessage(int quantized_level) {
       std::clamp(static_cast<double>(quantized_level) / 10000.0, 0.0, 1.0);
   channel_->InvokeMethod("onAudioAmplitude",
                          std::make_unique<flutter::EncodableValue>(level));
+}
+
+void VyroWindowsBridge::StartWaveform(
+    const std::string& path, int buckets,
+    std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
+  const std::wstring wide_path = Utf8ToWide(path);
+  if (wide_path.empty()) {
+    result->Success(flutter::EncodableValue());
+    return;
+  }
+  const int64_t id = next_waveform_id_++;
+  {
+    std::lock_guard<std::mutex> lock(waveform_shared_->mutex);
+    if (waveform_shared_->closed || waveform_shared_->active >= 3) {
+      result->Success(flutter::EncodableValue());
+      return;
+    }
+    ++waveform_shared_->active;
+  }
+  pending_waveforms_[id] = std::move(result);
+
+  // The method result may only be used on the platform thread, so the worker
+  // queues its outcome and posts a window message; OnWaveformMessage replies.
+  std::shared_ptr<VyroWaveformShared> shared = waveform_shared_;
+  const HWND hwnd = hwnd_;
+  std::thread([shared, hwnd, id, wide_path, buckets]() {
+    std::vector<double> peaks;
+    bool ok = false;
+    try {
+      ok = ComputeWaveformPeaks(wide_path, buckets, &peaks);
+    } catch (...) {
+      ok = false;
+    }
+    std::lock_guard<std::mutex> lock(shared->mutex);
+    --shared->active;
+    if (shared->closed) return;
+    VyroWaveformShared::Done done;
+    done.id = id;
+    done.ok = ok;
+    done.peaks = std::move(peaks);
+    shared->done.push_back(std::move(done));
+    if (hwnd) ::PostMessageW(hwnd, WM_VYRO_WAVEFORM_DONE, 0, 0);
+  }).detach();
+}
+
+void VyroWindowsBridge::OnWaveformMessage() {
+  std::vector<VyroWaveformShared::Done> finished;
+  {
+    std::lock_guard<std::mutex> lock(waveform_shared_->mutex);
+    finished.swap(waveform_shared_->done);
+  }
+  for (auto& item : finished) {
+    auto it = pending_waveforms_.find(item.id);
+    if (it == pending_waveforms_.end()) continue;
+    auto result = std::move(it->second);
+    pending_waveforms_.erase(it);
+    if (!item.ok || item.peaks.empty()) {
+      result->Success(flutter::EncodableValue());
+      continue;
+    }
+    flutter::EncodableList list;
+    list.reserve(item.peaks.size());
+    for (double v : item.peaks) list.emplace_back(flutter::EncodableValue(v));
+    result->Success(flutter::EncodableValue(list));
+  }
 }
 
 void VyroWindowsBridge::HandleMethodCall(
@@ -138,6 +213,16 @@ void VyroWindowsBridge::HandleMethodCall(
       return;
     }
     result->Success(flutter::EncodableValue(OpenShellPath(*path)));
+    return;
+  }
+
+  if (method == "computeWaveform") {
+    const std::string* path = FindStringArg(args, "path");
+    if (!path || path->empty()) {
+      result->Success(flutter::EncodableValue());
+      return;
+    }
+    StartWaveform(*path, FindIntArg(args, "buckets", 200), std::move(result));
     return;
   }
 

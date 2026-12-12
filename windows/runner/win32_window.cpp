@@ -4,6 +4,7 @@
 #include <flutter_windows.h>
 
 #include "resource.h"
+#include "vyro_window_state.h"
 
 namespace {
 
@@ -28,6 +29,10 @@ constexpr const wchar_t kGetPreferredBrightnessRegValue[] = L"AppsUseLightTheme"
 
 // The number of Win32Window objects that currently exist.
 static int g_active_window_count = 0;
+
+// Timer used to debounce writes of the window placement.
+constexpr UINT_PTR kSavePlacementTimerId = 0x5659;
+constexpr UINT kSavePlacementDelayMs = 500;
 
 using EnableNonClientDpiScaling = BOOL __stdcall(HWND hwnd);
 
@@ -125,19 +130,39 @@ bool Win32Window::Create(const std::wstring& title,
                          const Size& size) {
   Destroy();
 
-  const wchar_t* window_class =
-      WindowClassRegistrar::GetInstance()->GetWindowClass();
-
   const POINT target_point = {static_cast<LONG>(origin.x),
                               static_cast<LONG>(origin.y)};
   HMONITOR monitor = MonitorFromPoint(target_point, MONITOR_DEFAULTTONEAREST);
   UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
   double scale_factor = dpi / 96.0;
 
+  return CreateWithPhysicalBounds(
+      title, Scale(origin.x, scale_factor), Scale(origin.y, scale_factor),
+      Scale(size.width, scale_factor), Scale(size.height, scale_factor));
+}
+
+bool Win32Window::CreateAtBounds(const std::wstring& title,
+                                 const RECT& bounds) {
+  Destroy();
+  return CreateWithPhysicalBounds(title, bounds.left, bounds.top,
+                                  bounds.right - bounds.left,
+                                  bounds.bottom - bounds.top);
+}
+
+void Win32Window::SetShowMaximized(bool maximized) {
+  show_maximized_ = maximized;
+}
+
+bool Win32Window::CreateWithPhysicalBounds(const std::wstring& title,
+                                           int x,
+                                           int y,
+                                           int width,
+                                           int height) {
+  const wchar_t* window_class =
+      WindowClassRegistrar::GetInstance()->GetWindowClass();
+
   HWND window = CreateWindow(
-      window_class, title.c_str(), WS_OVERLAPPEDWINDOW,
-      Scale(origin.x, scale_factor), Scale(origin.y, scale_factor),
-      Scale(size.width, scale_factor), Scale(size.height, scale_factor),
+      window_class, title.c_str(), WS_OVERLAPPEDWINDOW, x, y, width, height,
       nullptr, nullptr, GetModuleHandle(nullptr), this);
 
   if (!window) {
@@ -150,7 +175,13 @@ bool Win32Window::Create(const std::wstring& title,
 }
 
 bool Win32Window::Show() {
-  return ShowWindow(window_handle_, SW_SHOWNORMAL);
+  const bool result =
+      ShowWindow(window_handle_,
+                 show_maximized_ ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL) != FALSE;
+  // From now on moves/resizes are worth remembering.
+  placement_tracking_ = true;
+  CaptureNormalBounds(window_handle_);
+  return result;
 }
 
 // static
@@ -167,6 +198,7 @@ LRESULT CALLBACK Win32Window::WndProc(HWND const window,
     EnableFullDpiSupportIfAvailable(window);
     that->window_handle_ = window;
   } else if (Win32Window* that = GetThisFromHandle(window)) {
+    that->TrackPlacement(window, message, wparam);
     return that->MessageHandler(window, message, wparam, lparam);
   }
 
@@ -231,6 +263,69 @@ void Win32Window::Destroy() {
   if (g_active_window_count == 0) {
     WindowClassRegistrar::GetInstance()->UnregisterWindowClass();
   }
+}
+
+void Win32Window::TrackPlacement(HWND window,
+                                 UINT const message,
+                                 WPARAM const wparam) {
+  switch (message) {
+    case WM_MOVE:
+    case WM_SIZE:
+    case WM_EXITSIZEMOVE:
+      CaptureNormalBounds(window);
+      if (placement_tracking_) {
+        // Restarting the same timer id debounces bursts of move/size events.
+        SetTimer(window, kSavePlacementTimerId, kSavePlacementDelayMs,
+                 nullptr);
+      }
+      break;
+    case WM_TIMER:
+      if (wparam == kSavePlacementTimerId) {
+        KillTimer(window, kSavePlacementTimerId);
+        SavePlacementNow(window);
+      }
+      break;
+    case WM_CLOSE:
+    case WM_DESTROY:
+      KillTimer(window, kSavePlacementTimerId);
+      SavePlacementNow(window);
+      break;
+  }
+}
+
+// Remembers the restored (non-maximized, non-minimized) window rectangle so a
+// maximized window can later be restored to the right place and size.
+void Win32Window::CaptureNormalBounds(HWND window) {
+  if (window == nullptr || IsIconic(window) || IsZoomed(window)) {
+    return;
+  }
+  RECT rect;
+  if (!GetWindowRect(window, &rect)) {
+    return;
+  }
+  const UINT dpi = GetDpiForWindow(window);
+  normal_bounds_ = rect;
+  normal_dpi_ = dpi == 0 ? 96 : dpi;
+  has_normal_bounds_ = true;
+}
+
+void Win32Window::SavePlacementNow(HWND window) {
+  if (!placement_tracking_ || window == nullptr) {
+    return;
+  }
+  CaptureNormalBounds(window);
+  if (!has_normal_bounds_) {
+    return;
+  }
+  vyro_window_state::State state;
+  state.x = normal_bounds_.left;
+  state.y = normal_bounds_.top;
+  state.width = normal_bounds_.right - normal_bounds_.left;
+  state.height = normal_bounds_.bottom - normal_bounds_.top;
+  state.dpi = normal_dpi_;
+  // A minimized window that was maximized still reports IsZoomed().
+  state.maximized = IsZoomed(window) != FALSE;
+  vyro_window_state::SaveState(state);
 }
 
 Win32Window* Win32Window::GetThisFromHandle(HWND const window) noexcept {

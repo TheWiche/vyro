@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../core/theme/vyro_colors.dart';
 import '../../core/theme/vyro_motion.dart';
@@ -47,7 +49,8 @@ class VyroDownloadCard extends StatelessWidget {
 
     final ext = task.fileExtension.toUpperCase();
     final formatLabel =
-        task.specSummary ?? (isAudio ? '$ext audio' : '$ext ${task.quality.shortLabel}');
+        task.specSummary ??
+        (isAudio ? '$ext audio' : '$ext ${task.quality.shortLabel}');
 
     final statusLabel = switch (status) {
       DownloadStatus.queued => 'En espera',
@@ -58,13 +61,16 @@ class VyroDownloadCard extends StatelessWidget {
       DownloadStatus.canceled => 'Cancelada',
     };
 
+    final retrying = task.isWaitingRetry;
+    final retryLabel = retrying ? _retryLabel(task, DateTime.now()) : null;
+
     final rowColor = failed && status == DownloadStatus.failed
         ? tokens.error.withValues(alpha: 0.10)
         : tokens.surface;
 
     return Semantics(
       container: true,
-      label: '${task.title}, $statusLabel',
+      label: '${task.title}, ${retryLabel ?? statusLabel}',
       child: AnimatedContainer(
         duration: tokens.reduceAnimations ? Duration.zero : VyroMotion.base,
         curve: VyroMotion.settle,
@@ -98,28 +104,37 @@ class VyroDownloadCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(text: formatLabel),
-                        const TextSpan(text: '   '),
+                  _RetryTicker(
+                    active: retrying,
+                    builder: (context) {
+                      final liveRetry = task.isWaitingRetry
+                          ? _retryLabel(task, DateTime.now())
+                          : null;
+                      return Text.rich(
                         TextSpan(
-                          text: statusLabel,
-                          style: TextStyle(
-                            color: status == DownloadStatus.queued ||
-                                    status == DownloadStatus.canceled
-                                ? tokens.textSecondary
-                                : accent,
-                          ),
+                          children: [
+                            TextSpan(text: formatLabel),
+                            const TextSpan(text: '   '),
+                            TextSpan(
+                              text: liveRetry ?? statusLabel,
+                              style: TextStyle(
+                                color:
+                                    status == DownloadStatus.queued ||
+                                        status == DownloadStatus.canceled
+                                    ? tokens.textSecondary
+                                    : accent,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: VyroTypography.bodySmall.copyWith(
-                      fontSize: 12,
-                      color: tokens.textSecondary,
-                    ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: VyroTypography.bodySmall.copyWith(
+                          fontSize: 12,
+                          color: tokens.textSecondary,
+                        ),
+                      );
+                    },
                   ),
                   ..._buildBody(tokens, accent),
                 ],
@@ -132,11 +147,21 @@ class VyroDownloadCard extends StatelessWidget {
     );
   }
 
+  /// "Reintentando en 8 s (2/3)" for a task waiting out an automatic retry.
+  static String _retryLabel(DownloadTask task, DateTime now) {
+    final at = task.retryAt;
+    final left = at == null ? 0 : at.difference(now).inMilliseconds;
+    final secs = left <= 0 ? 0 : (left / 1000).ceil();
+    return 'Reintentando en $secs s '
+        '(${task.retryAttempt}/${DownloadTask.maxAutoRetries})';
+  }
+
   List<Widget> _buildBody(VyroThemeTokens tokens, Color accent) {
     final status = task.status;
 
     if (status == DownloadStatus.failed || status == DownloadStatus.canceled) {
-      final reason = task.errorMessage ??
+      final reason =
+          task.errorMessage ??
           (status == DownloadStatus.failed
               ? 'La descarga se interrumpió.'
               : 'Cancelaste esta descarga.');
@@ -183,9 +208,12 @@ class VyroDownloadCard extends StatelessWidget {
     if (status == DownloadStatus.completed) return const [];
 
     final queued = status == DownloadStatus.queued;
+    final retrying = task.isWaitingRetry;
     final paused = status == DownloadStatus.paused;
-    final remaining =
-        (task.totalBytes - task.downloadedBytes).clamp(0, task.totalBytes);
+    final remaining = (task.totalBytes - task.downloadedBytes).clamp(
+      0,
+      task.totalBytes,
+    );
 
     final metaStyle = VyroTypography.metricSmall.copyWith(
       fontSize: 11,
@@ -195,7 +223,11 @@ class VyroDownloadCard extends StatelessWidget {
 
     final String left;
     final String right;
-    if (queued) {
+    if (retrying) {
+      // Quiet retry state: last error on the left, no motion.
+      left = task.errorMessage ?? 'Conexión interrumpida';
+      right = '';
+    } else if (queued) {
       left = 'Esperando turno';
       right = '';
     } else if (paused) {
@@ -210,17 +242,21 @@ class VyroDownloadCard extends StatelessWidget {
     return [
       const SizedBox(height: 10),
       VyroProgress(
-        value: queued ? null : task.progress,
+        value: retrying ? 0.0 : (queued ? null : task.progress),
         color: accent,
         height: 3,
       ),
       const SizedBox(height: 6),
       Row(
         children: [
-          Text(
-            left,
-            style: metaStyle.copyWith(
-              color: queued ? tokens.textSecondary : tokens.textPrimary,
+          Flexible(
+            child: Text(
+              left,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: metaStyle.copyWith(
+                color: queued ? tokens.textSecondary : tokens.textPrimary,
+              ),
             ),
           ),
           const Spacer(),
@@ -280,7 +316,7 @@ class VyroDownloadCard extends StatelessWidget {
       case DownloadStatus.queued:
         return _QuietIconButton(
           icon: Icons.close_rounded,
-          tooltip: 'Quitar de la cola',
+          tooltip: task.isWaitingRetry ? 'Cancelar' : 'Quitar de la cola',
           color: tokens.textSecondary,
           onPressed: onCancel,
         );
@@ -302,6 +338,53 @@ class VyroDownloadCard extends StatelessWidget {
         return const SizedBox(width: 6);
     }
   }
+}
+
+/// Rebuilds [builder] once per second while [active] (retry countdown only).
+class _RetryTicker extends StatefulWidget {
+  final bool active;
+  final WidgetBuilder builder;
+
+  const _RetryTicker({required this.active, required this.builder});
+
+  @override
+  State<_RetryTicker> createState() => _RetryTickerState();
+}
+
+class _RetryTickerState extends State<_RetryTicker> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant _RetryTicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncTimer();
+  }
+
+  void _syncTimer() {
+    if (widget.active && _timer == null) {
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    } else if (!widget.active) {
+      _timer?.cancel();
+      _timer = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context);
 }
 
 /// Squircle that morphs its corner radius with the download state.

@@ -2,117 +2,16 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/app_constants.dart';
+import '../platform/vyro_device.dart';
 import '../../features/downloader/data/models/download_task.dart';
+import 'settings_service/settings_models.dart';
 
-enum ShareBehavior {
-  modal,
-  autoDownload,
-  openApp,
-}
+export 'settings_service/settings_models.dart';
 
-enum AudioFileFormat {
-  mp3,
-  m4a,
-  webm,
-}
-
-extension AudioFileFormatExtension on AudioFileFormat {
-  String get shortLabel => switch (this) {
-        AudioFileFormat.mp3 => 'MP3',
-        AudioFileFormat.m4a => 'M4A',
-        AudioFileFormat.webm => 'OPUS',
-      };
-
-  String get extensionName => name; // 'mp3', 'm4a', 'webm'
-
-  String get description => switch (this) {
-        AudioFileFormat.mp3 => 'Compatible en todos los reproductores',
-        AudioFileFormat.m4a => 'AAC nativo para Android e iOS',
-        AudioFileFormat.webm => 'Opus directo de YouTube (apps modernas)',
-      };
-}
-
-enum VideoFormatPreference {
-  auto,
-  mp4,
-  webm,
-}
-
-extension VideoFormatPreferenceExtension on VideoFormatPreference {
-  String get label => switch (this) {
-        VideoFormatPreference.auto => 'Auto (óptimo según resolución)',
-        VideoFormatPreference.mp4 => 'MP4 (H.264 / AV1 · más compatible)',
-        VideoFormatPreference.webm => 'WEBM (VP9 + Opus · reproductor moderno)',
-      };
-
-  String get shortLabel => switch (this) {
-        VideoFormatPreference.auto => 'Auto',
-        VideoFormatPreference.mp4 => 'MP4',
-        VideoFormatPreference.webm => 'WEBM',
-      };
-}
-
-enum DuplicateFilePolicy {
-  rename,
-  overwrite,
-}
-
-enum StreamingAudioQuality {
-  auto,
-  high,
-  medium,
-  low,
-}
-
-extension StreamingAudioQualityExtension on StreamingAudioQuality {
-  String get label => switch (this) {
-        StreamingAudioQuality.auto => 'Automática',
-        StreamingAudioQuality.high => 'Alta (máximo bitrate)',
-        StreamingAudioQuality.medium => 'Equilibrada (ahorro moderado)',
-        StreamingAudioQuality.low => 'Ahorro de datos (bajo bitrate)',
-      };
-
-  String get shortLabel => switch (this) {
-        StreamingAudioQuality.auto => 'Auto',
-        StreamingAudioQuality.high => 'Alta',
-        StreamingAudioQuality.medium => 'Media',
-        StreamingAudioQuality.low => 'Baja',
-      };
-}
-
-enum ShazamApiProvider {
-  rapidApiShazam,
-  rapidApiShazamFree,
-  rapidApiShazamCore,
-  customProxy,
-}
-
-extension ShazamApiProviderExtension on ShazamApiProvider {
-  String get label => switch (this) {
-        ShazamApiProvider.rapidApiShazamFree => 'Shazam API Free (RapidAPI)',
-        ShazamApiProvider.rapidApiShazam => 'Shazam APIDojo (RapidAPI)',
-        ShazamApiProvider.rapidApiShazamCore => 'Shazam Core (RapidAPI)',
-        ShazamApiProvider.customProxy => 'Backend / Proxy propio',
-      };
-
-  String get defaultHost => switch (this) {
-        ShazamApiProvider.rapidApiShazamFree => 'shazam-api-free.p.rapidapi.com',
-        ShazamApiProvider.rapidApiShazam => 'shazam.p.rapidapi.com',
-        ShazamApiProvider.rapidApiShazamCore => 'shazam-core.p.rapidapi.com',
-        ShazamApiProvider.customProxy => '',
-      };
-
-  String get subtitle => switch (this) {
-        ShazamApiProvider.rapidApiShazamFree =>
-          'shazam-api-free.p.rapidapi.com · 100/día gratis (WAV)',
-        ShazamApiProvider.rapidApiShazam =>
-          'shazam.p.rapidapi.com · 500/mes gratis (PCM)',
-        ShazamApiProvider.rapidApiShazamCore =>
-          'shazam-core.p.rapidapi.com · Multipart WAV',
-        ShazamApiProvider.customProxy =>
-          'Envía el clip a tu propio servidor seguro',
-      };
-}
+part 'settings_service/cache_settings.dart';
+part 'settings_service/library_settings.dart';
+part 'settings_service/onboarding_settings.dart';
+part 'settings_service/recognition_settings.dart';
 
 /// SettingsService — singleton wrapper around SharedPreferences.
 /// Stores and retrieves user-facing app preferences across isolates.
@@ -189,7 +88,9 @@ class SettingsService {
   // ─── Preferred Media Players ───────────────────────────────────────────────
 
   String? getAudioPlayerPackage() {
-    final val = _pOrNull?.getString(AppConstants.prefAudioPlayerPackage)?.trim();
+    final val = _pOrNull
+        ?.getString(AppConstants.prefAudioPlayerPackage)
+        ?.trim();
     return (val == null || val.isEmpty) ? null : val;
   }
 
@@ -219,7 +120,9 @@ class SettingsService {
   }
 
   String? getVideoPlayerPackage() {
-    final val = _pOrNull?.getString(AppConstants.prefVideoPlayerPackage)?.trim();
+    final val = _pOrNull
+        ?.getString(AppConstants.prefVideoPlayerPackage)
+        ?.trim();
     return (val == null || val.isEmpty) ? null : val;
   }
 
@@ -338,7 +241,9 @@ class SettingsService {
   // ─── Download Directories (Separate Audio & Video) ─────────────────────────
 
   String? getAudioDownloadPath() {
-    final path = _pOrNull?.getString(AppConstants.prefAudioDownloadPath)?.trim();
+    final path = _pOrNull
+        ?.getString(AppConstants.prefAudioDownloadPath)
+        ?.trim();
     return (path == null || path.isEmpty) ? null : path;
   }
 
@@ -353,7 +258,9 @@ class SettingsService {
   }
 
   String? getVideoDownloadPath() {
-    final path = _pOrNull?.getString(AppConstants.prefVideoDownloadPath)?.trim();
+    final path = _pOrNull
+        ?.getString(AppConstants.prefVideoDownloadPath)
+        ?.trim();
     return (path == null || path.isEmpty) ? null : path;
   }
 
@@ -433,14 +340,18 @@ class SettingsService {
   }
 
   int getMaxConcurrentDownloads() {
-    final val = _pOrNull?.getInt(AppConstants.prefMaxConcurrentDownloads) ??
+    final val =
+        _pOrNull?.getInt(AppConstants.prefMaxConcurrentDownloads) ??
         AppConstants.defaultMaxConcurrentDownloads;
     return val.clamp(1, 4);
   }
 
   Future<void> setMaxConcurrentDownloads(int value) async {
     await initialize();
-    await _prefs!.setInt(AppConstants.prefMaxConcurrentDownloads, value.clamp(1, 4));
+    await _prefs!.setInt(
+      AppConstants.prefMaxConcurrentDownloads,
+      value.clamp(1, 4),
+    );
     _notifyChanged();
   }
 
@@ -451,406 +362,6 @@ class SettingsService {
   Future<void> setSaveDownloadHistory(bool value) async {
     await initialize();
     await _prefs!.setBool(AppConstants.prefSaveDownloadHistory, value);
-    _notifyChanged();
-  }
-
-  // ─── Music Recognition (ShazamAPI / Proxy) ─────────────────────────────────
-
-  static const String _envShazamRapidApiKey = String.fromEnvironment(
-    'SHAZAM_RAPIDAPI_KEY',
-  );
-  static const String _envShazamProxyUrl = String.fromEnvironment(
-    'SHAZAM_PROXY_URL',
-  );
-
-  bool get hasCompileTimeShazamKey => _envShazamRapidApiKey.trim().isNotEmpty;
-
-  bool get hasCompileTimeShazamProxy => _envShazamProxyUrl.trim().isNotEmpty;
-
-  ShazamApiProvider getShazamProvider() {
-    if (hasCompileTimeShazamProxy && !hasCompileTimeShazamKey) {
-      return ShazamApiProvider.customProxy;
-    }
-    final raw = _pOrNull?.getString(AppConstants.prefShazamProvider);
-    return switch (raw) {
-      'rapidApiShazamFree' => ShazamApiProvider.rapidApiShazamFree,
-      'rapidApiShazamCore' => ShazamApiProvider.rapidApiShazamCore,
-      'customProxy' => ShazamApiProvider.customProxy,
-      _ => ShazamApiProvider.rapidApiShazam,
-    };
-  }
-
-  Future<void> setShazamProvider(ShazamApiProvider provider) async {
-    await initialize();
-    await _prefs!.setString(AppConstants.prefShazamProvider, provider.name);
-    _notifyChanged();
-  }
-
-  String? getStoredShazamApiKey() {
-    final raw = _pOrNull?.getString(AppConstants.prefShazamRapidApiKey)?.trim();
-    return (raw == null || raw.isEmpty) ? null : raw;
-  }
-
-  /// Resolves RapidAPI key from `--dart-define` first, then user settings.
-  String? getEffectiveShazamApiKey() {
-    final envKey = _envShazamRapidApiKey.trim();
-    if (envKey.isNotEmpty) return envKey;
-    return getStoredShazamApiKey();
-  }
-
-  Future<void> setShazamApiKey(String? key) async {
-    await initialize();
-    final trimmed = key?.trim();
-    if (trimmed == null || trimmed.isEmpty) {
-      await _prefs!.remove(AppConstants.prefShazamRapidApiKey);
-    } else {
-      await _prefs!.setString(AppConstants.prefShazamRapidApiKey, trimmed);
-    }
-    _notifyChanged();
-  }
-
-  String? getShazamProxyUrl() {
-    final stored = _pOrNull?.getString(AppConstants.prefShazamProxyUrl)?.trim();
-    if (stored != null && stored.isNotEmpty) return stored;
-    final envProxy = _envShazamProxyUrl.trim();
-    return envProxy.isEmpty ? null : envProxy;
-  }
-
-  Future<void> setShazamProxyUrl(String? url) async {
-    await initialize();
-    final trimmed = url?.trim();
-    if (trimmed == null || trimmed.isEmpty) {
-      await _prefs!.remove(AppConstants.prefShazamProxyUrl);
-    } else {
-      await _prefs!.setString(AppConstants.prefShazamProxyUrl, trimmed);
-    }
-    _notifyChanged();
-  }
-
-  bool hasValidRecognitionConfig() {
-    final provider = getShazamProvider();
-    if (provider == ShazamApiProvider.customProxy) {
-      final proxy = getShazamProxyUrl();
-      return proxy != null && proxy.startsWith('http');
-    }
-    final key = getEffectiveShazamApiKey();
-    return key != null && key.isNotEmpty;
-  }
-
-  String _currentYearMonth([DateTime? now]) {
-    final d = now ?? DateTime.now();
-    return '${d.year}-${d.month.toString().padLeft(2, '0')}';
-  }
-
-  int getRecognitionUsageCount([DateTime? now]) {
-    final currentMonth = _currentYearMonth(now);
-    final savedMonth = _pOrNull?.getString(AppConstants.prefRecognitionUsageMonth);
-    if (savedMonth != currentMonth) return 0;
-    return _pOrNull?.getInt(AppConstants.prefRecognitionUsageCount) ?? 0;
-  }
-
-  Future<int> incrementRecognitionUsage([DateTime? now]) async {
-    await initialize();
-    final currentMonth = _currentYearMonth(now);
-    final savedMonth = _prefs!.getString(AppConstants.prefRecognitionUsageMonth);
-    final nextCount =
-        (savedMonth == currentMonth ? (_prefs!.getInt(AppConstants.prefRecognitionUsageCount) ?? 0) : 0) + 1;
-    await _prefs!.setString(AppConstants.prefRecognitionUsageMonth, currentMonth);
-    await _prefs!.setInt(AppConstants.prefRecognitionUsageCount, nextCount);
-    _notifyChanged();
-    return nextCount;
-  }
-
-  Future<void> resetRecognitionUsage() async {
-    await initialize();
-    await _prefs!.setString(
-      AppConstants.prefRecognitionUsageMonth,
-      _currentYearMonth(),
-    );
-    await _prefs!.setInt(AppConstants.prefRecognitionUsageCount, 0);
-    _notifyChanged();
-  }
-
-  List<String> getRecognitionHistoryRaw() {
-    return _pOrNull?.getStringList(AppConstants.prefRecognitionHistory) ??
-        const [];
-  }
-
-  Future<void> setRecognitionHistoryRaw(List<String> items) async {
-    await initialize();
-    await _prefs!.setStringList(AppConstants.prefRecognitionHistory, items);
-    _notifyChanged();
-  }
-
-  // ─── Internal Music Player Library ─────────────────────────────────────────
-
-  List<String> getFavoriteTrackPaths() {
-    return _pOrNull?.getStringList(AppConstants.prefFavoriteTrackPaths) ??
-        const [];
-  }
-
-  Future<bool> toggleFavoriteTrackPath(String path) async {
-    await initialize();
-    final current = List<String>.from(getFavoriteTrackPaths());
-    final isFav = current.contains(path);
-    if (isFav) {
-      current.remove(path);
-    } else {
-      current.add(path);
-    }
-    await _prefs!.setStringList(AppConstants.prefFavoriteTrackPaths, current);
-    _notifyChanged();
-    return !isFav;
-  }
-
-  List<String> getRecentTrackPaths() {
-    return _pOrNull?.getStringList(AppConstants.prefRecentTrackPaths) ??
-        const [];
-  }
-
-  Future<void> recordRecentTrackPath(String path) async {
-    await initialize();
-    final current = List<String>.from(getRecentTrackPaths());
-    current.remove(path);
-    current.insert(0, path);
-    if (current.length > 30) {
-      current.removeRange(30, current.length);
-    }
-    await _prefs!.setStringList(AppConstants.prefRecentTrackPaths, current);
-    _notifyChanged();
-  }
-
-  // ─── Equalizer & Audio Effects ─────────────────────────────────────────────
-
-  bool getEqualizerEnabled() =>
-      _pOrNull?.getBool(AppConstants.prefEqEnabled) ?? false;
-
-  Future<void> setEqualizerEnabled(bool value) async {
-    await initialize();
-    await _prefs!.setBool(AppConstants.prefEqEnabled, value);
-    _notifyChanged();
-  }
-
-  String getEqualizerPreset() =>
-      _pOrNull?.getString(AppConstants.prefEqPreset) ?? 'Plano';
-
-  Future<void> setEqualizerPreset(String name) async {
-    await initialize();
-    await _prefs!.setString(AppConstants.prefEqPreset, name);
-    _notifyChanged();
-  }
-
-  List<int> getEqualizerBandsMb() {
-    final raw = _pOrNull?.getStringList(AppConstants.prefEqBands);
-    if (raw == null || raw.isEmpty) return const [0, 0, 0, 0, 0];
-    final parsed = raw.map((e) => int.tryParse(e) ?? 0).toList();
-    return parsed.isEmpty ? const [0, 0, 0, 0, 0] : parsed;
-  }
-
-  Future<void> setEqualizerBandsMb(List<int> bandsMb) async {
-    await initialize();
-    await _prefs!.setStringList(
-      AppConstants.prefEqBands,
-      bandsMb.map((e) => e.toString()).toList(),
-    );
-    _notifyChanged();
-  }
-
-  int getBassBoostStrength() =>
-      (_pOrNull?.getInt(AppConstants.prefEqBassBoost) ?? 0).clamp(0, 1000);
-
-  Future<void> setBassBoostStrength(int strength) async {
-    await initialize();
-    await _prefs!.setInt(AppConstants.prefEqBassBoost, strength.clamp(0, 1000));
-    _notifyChanged();
-  }
-
-  int getVirtualizerStrength() =>
-      (_pOrNull?.getInt(AppConstants.prefEqVirtualizer) ?? 0).clamp(0, 1000);
-
-  Future<void> setVirtualizerStrength(int strength) async {
-    await initialize();
-    await _prefs!
-        .setInt(AppConstants.prefEqVirtualizer, strength.clamp(0, 1000));
-    _notifyChanged();
-  }
-
-  int getLoudnessGainMb() =>
-      (_pOrNull?.getInt(AppConstants.prefEqLoudness) ?? 0).clamp(0, 1500);
-
-  Future<void> setLoudnessGainMb(int gainMb) async {
-    await initialize();
-    await _prefs!.setInt(AppConstants.prefEqLoudness, gainMb.clamp(0, 1500));
-    _notifyChanged();
-  }
-
-  double getPlaybackSpeed() =>
-      (_pOrNull?.getDouble(AppConstants.prefPlaybackSpeed) ?? 1.0)
-          .clamp(0.5, 2.0);
-
-  Future<void> setPlaybackSpeed(double speed) async {
-    await initialize();
-    await _prefs!.setDouble(AppConstants.prefPlaybackSpeed, speed.clamp(0.5, 2.0));
-    _notifyChanged();
-  }
-
-  // ─── YT Music Streaming & Offline Cache ────────────────────────────────────
-
-  int getMusicCacheLimitMb() =>
-      (_pOrNull?.getInt(AppConstants.prefMusicCacheLimitMb) ?? 500)
-          .clamp(100, 4096);
-
-  Future<void> setMusicCacheLimitMb(int limitMb) async {
-    await initialize();
-    await _prefs!.setInt(
-      AppConstants.prefMusicCacheLimitMb,
-      limitMb.clamp(100, 4096),
-    );
-    _notifyChanged();
-  }
-
-  StreamingAudioQuality getStreamingQuality() {
-    final raw = _pOrNull?.getString(AppConstants.prefStreamingQuality);
-    return StreamingAudioQuality.values.firstWhere(
-      (e) => e.name == raw,
-      orElse: () => StreamingAudioQuality.auto,
-    );
-  }
-
-  Future<void> setStreamingQuality(StreamingAudioQuality quality) async {
-    await initialize();
-    await _prefs!.setString(AppConstants.prefStreamingQuality, quality.name);
-    _notifyChanged();
-  }
-
-  Map<String, Map<String, dynamic>> getCachedYtMusicTracks() {
-    final raw = _pOrNull?.getString(AppConstants.prefCachedYtMusicTracks);
-    if (raw == null || raw.isEmpty) return const {};
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map) return const {};
-      final result = <String, Map<String, dynamic>>{};
-      for (final entry in decoded.entries) {
-        if (entry.key is String && entry.value is Map) {
-          result[entry.key as String] =
-              Map<String, dynamic>.from(entry.value as Map);
-        }
-      }
-      return result;
-    } catch (_) {
-      return const {};
-    }
-  }
-
-  Future<void> saveCachedYtMusicTrack(
-    String videoId,
-    Map<String, dynamic> trackJson,
-  ) async {
-    if (videoId.trim().isEmpty) return;
-    await initialize();
-    final current = Map<String, Map<String, dynamic>>.from(
-      getCachedYtMusicTracks(),
-    );
-    current[videoId] = {
-      ...trackJson,
-      'videoId': videoId,
-      'isOnlineTrack': true,
-      'isCachedOffline': true,
-      if ((trackJson['modifiedMs'] as num? ?? 0) <= 0)
-        'modifiedMs': DateTime.now().millisecondsSinceEpoch,
-    };
-    await _prefs!.setString(
-      AppConstants.prefCachedYtMusicTracks,
-      jsonEncode(current),
-    );
-    _notifyChanged();
-  }
-
-  Future<void> pruneCachedYtMusicTracks(Set<String> activeCachedVideoIds) async {
-    await initialize();
-    final current = Map<String, Map<String, dynamic>>.from(
-      getCachedYtMusicTracks(),
-    );
-    final before = current.length;
-    current.removeWhere((key, _) => !activeCachedVideoIds.contains(key));
-    if (current.length != before) {
-      await _prefs!.setString(
-        AppConstants.prefCachedYtMusicTracks,
-        jsonEncode(current),
-      );
-      _notifyChanged();
-    }
-  }
-
-  Future<void> clearCachedYtMusicTracks() async {
-    await initialize();
-    await _prefs!.remove(AppConstants.prefCachedYtMusicTracks);
-    _notifyChanged();
-  }
-
-  // ─── Local Custom Playlists ────────────────────────────────────────────────
-
-  List<Map<String, dynamic>> getLocalPlaylists() {
-    final raw = _pOrNull?.getString(AppConstants.prefLocalPlaylists);
-    if (raw == null || raw.isEmpty) return const [];
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! List) return const [];
-      return decoded
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
-    } catch (_) {
-      return const [];
-    }
-  }
-
-  Future<void> saveLocalPlaylists(List<Map<String, dynamic>> playlists) async {
-    await initialize();
-    await _prefs!.setString(
-      AppConstants.prefLocalPlaylists,
-      jsonEncode(playlists),
-    );
-    _notifyChanged();
-  }
-
-  // ─── Auto Radio / Similar Tracks ───────────────────────────────────────────
-
-  bool getAutoRadioSimilar() {
-    return _pOrNull?.getBool(AppConstants.prefAutoRadioSimilar) ?? true;
-  }
-
-  Future<void> setAutoRadioSimilar(bool enabled) async {
-    await initialize();
-    await _prefs!.setBool(AppConstants.prefAutoRadioSimilar, enabled);
-    _notifyChanged();
-  }
-
-  // ─── App Updates (GitHub Releases) ─────────────────────────────────────────
-
-  bool getAutoCheckUpdates() {
-    return _pOrNull?.getBool(AppConstants.prefAutoCheckUpdates) ?? true;
-  }
-
-  Future<void> setAutoCheckUpdates(bool enabled) async {
-    await initialize();
-    await _prefs!.setBool(AppConstants.prefAutoCheckUpdates, enabled);
-    _notifyChanged();
-  }
-
-  String getSkippedUpdateVersion() {
-    return (_pOrNull?.getString(AppConstants.prefSkippedUpdateVersion) ?? '')
-        .trim();
-  }
-
-  Future<void> setSkippedUpdateVersion(String version) async {
-    await initialize();
-    final trimmed = version.trim();
-    if (trimmed.isEmpty) {
-      await _prefs!.remove(AppConstants.prefSkippedUpdateVersion);
-    } else {
-      await _prefs!.setString(AppConstants.prefSkippedUpdateVersion, trimmed);
-    }
     _notifyChanged();
   }
 }

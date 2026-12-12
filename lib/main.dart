@@ -12,6 +12,7 @@ import 'core/theme/vyro_theme.dart';
 import 'features/downloader/presentation/bloc/download_bloc.dart';
 import 'shared/navigation/vyro_tv_navigation.dart';
 import 'features/downloader/presentation/screens/main_screen.dart';
+import 'features/onboarding/presentation/onboarding_screen.dart';
 import 'features/music_player/presentation/bloc/music_player_cubit.dart';
 import 'features/music_recognition/presentation/bloc/music_recognition_cubit.dart';
 import 'features/share_modal/presentation/screens/share_modal_screen.dart';
@@ -24,6 +25,9 @@ void main() async {
     } catch (_) {}
   }
   await SettingsService.instance.initialize();
+  // Decide fresh install vs. upgrade before other services write prefs.
+  final showOnboarding = await SettingsService.instance
+      .resolveOnboardingNeeded();
   await NotificationService.instance.initialize();
   BackgroundService.instance.initialize();
 
@@ -41,7 +45,9 @@ void main() async {
   }
 
   final initialMode = SettingsService.instance.getThemeMode();
-  runApp(VyroApp(initialThemeMode: initialMode));
+  runApp(
+    VyroApp(initialThemeMode: initialMode, showOnboarding: showOnboarding),
+  );
 }
 
 /// Separate lightweight entrypoint launched directly by `ShareModalActivity`
@@ -60,9 +66,13 @@ void shareModalMain() async {
 class VyroApp extends StatefulWidget {
   final ThemeMode initialThemeMode;
 
+  /// First-run welcome flow, shown before [MainScreen] (never inside it).
+  final bool showOnboarding;
+
   const VyroApp({
     super.key,
     this.initialThemeMode = ThemeMode.dark,
+    this.showOnboarding = false,
   });
 
   @override
@@ -113,42 +123,35 @@ class _VyroAppState extends State<VyroApp> {
   Widget build(BuildContext context) {
     final isSystemDark =
         MediaQuery.platformBrightnessOf(context) == Brightness.dark;
-    final isEffectiveDark = _themeMode == ThemeMode.dark ||
+    final isEffectiveDark =
+        _themeMode == ThemeMode.dark ||
         (_themeMode == ThemeMode.system && isSystemDark);
 
     SystemChrome.setSystemUIOverlayStyle(
       SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness:
-            isEffectiveDark ? Brightness.light : Brightness.dark,
+        statusBarIconBrightness: isEffectiveDark
+            ? Brightness.light
+            : Brightness.dark,
         systemNavigationBarColor: isEffectiveDark
-            ? (_amoledDark
-                ? VyroColors.amoledSurface
-                : VyroColors.obsidian)
+            ? (_amoledDark ? VyroColors.amoledSurface : VyroColors.obsidian)
             : VyroColors.lightSurface,
-        systemNavigationBarIconBrightness:
-            isEffectiveDark ? Brightness.light : Brightness.dark,
+        systemNavigationBarIconBrightness: isEffectiveDark
+            ? Brightness.light
+            : Brightness.dark,
       ),
     );
 
     return MultiBlocProvider(
       providers: [
-        BlocProvider(
-          create: (_) => DownloadBloc(),
-        ),
-        BlocProvider(
-          create: (_) => MusicRecognitionCubit(),
-        ),
-        BlocProvider(
-          create: (_) => MusicPlayerCubit(),
-        ),
+        BlocProvider(create: (_) => DownloadBloc()),
+        BlocProvider(create: (_) => MusicRecognitionCubit()),
+        BlocProvider(create: (_) => MusicPlayerCubit()),
       ],
       child: MaterialApp(
         title: 'VYRO',
         debugShowCheckedModeBanner: false,
-        theme: VyroTheme.buildLight(
-          reduceAnimations: _reduceAnimations,
-        ),
+        theme: VyroTheme.buildLight(reduceAnimations: _reduceAnimations),
         darkTheme: VyroTheme.buildDark(
           amoled: _amoledDark,
           reduceAnimations: _reduceAnimations,
@@ -157,7 +160,10 @@ class _VyroAppState extends State<VyroApp> {
         builder: (context, child) => VyroDevice.isTv && child != null
             ? VyroMediaKeys(child: child)
             : child ?? const SizedBox.shrink(),
-        home: MainScreen(onThemeModeChanged: _updateThemeMode),
+        home: VyroOnboardingGate(
+          show: widget.showOnboarding,
+          child: MainScreen(onThemeModeChanged: _updateThemeMode),
+        ),
       ),
     );
   }

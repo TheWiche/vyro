@@ -825,6 +825,8 @@ void main() {
       await tester.scrollUntilVisible(
         find.text('Reconocimiento Musical (Shazam)'),
         300,
+        // The settings search field has its own (inner) Scrollable.
+        scrollable: find.byType(Scrollable).first,
       );
 
       expect(find.text('Motor ShazamAPI'), findsOneWidget);

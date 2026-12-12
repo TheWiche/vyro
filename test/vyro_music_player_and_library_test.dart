@@ -109,10 +109,10 @@ class _FakeAudioPlayerService implements VyroAudioPlayerService {
 
   @override
   Future<MusicCacheStats> getMusicCacheStats() async => MusicCacheStats(
-        sizeBytes: cacheSizeBytes,
-        limitMb: cacheLimitMb,
-        count: cachedVideoIds.length,
-      );
+    sizeBytes: cacheSizeBytes,
+    limitMb: cacheLimitMb,
+    count: cachedVideoIds.length,
+  );
 
   @override
   Future<void> setMusicCacheLimitMb(int limitMb) async {
@@ -174,20 +174,21 @@ class _FakeAudioPlayerService implements VyroAudioPlayerService {
   Future<NativePlayerStateEvent> stop() async => const NativePlayerStateEvent();
 
   @override
-  Future<List<VyroAudioTrack>> scanDirectories(List<String> directories) async =>
-      scannedTracks;
+  Future<List<VyroAudioTrack>> scanDirectories(
+    List<String> directories,
+  ) async => scannedTracks;
 
   @override
   Future<VyroAudioTrack?> readMetadata(String path) async => null;
 
   EqualizerHardwareInfo _currentEqInfo() => EqualizerHardwareInfo(
-        enabled: eqEnabled,
-        bandLevelsMb: List<int>.from(eqBands),
-        bassStrength: bassStrength,
-        virtualizerStrength: virtualizerStrength,
-        loudnessGainMb: loudnessGainMb,
-        playbackSpeed: playbackSpeed,
-      );
+    enabled: eqEnabled,
+    bandLevelsMb: List<int>.from(eqBands),
+    bassStrength: bassStrength,
+    virtualizerStrength: virtualizerStrength,
+    loudnessGainMb: loudnessGainMb,
+    playbackSpeed: playbackSpeed,
+  );
 
   @override
   Future<EqualizerHardwareInfo> getEqualizerInfo() async => _currentEqInfo();
@@ -255,214 +256,214 @@ void main() {
     });
 
     test(
-        'MusicPlayerCubit plays track, toggles play/pause, shuffle, repeat, favorites, EQ & speed',
-        () async {
-      const t1 = VyroAudioTrack(
-        path: '/storage/Download/VYRO/Audio/song1.mp3',
-        title: 'Lost in Dreams',
-        artist: 'The Mindight',
-        durationMs: 220000,
-      );
-      const t2 = VyroAudioTrack(
-        path: '/storage/Download/VYRO/Audio/song2.mp3',
-        title: 'Night Drive',
-        artist: 'VYRO Synth',
-        durationMs: 185000,
-      );
-      fakePlayer.scannedTracks = [t1, t2];
+      'MusicPlayerCubit plays track, toggles play/pause, shuffle, repeat, favorites, EQ & speed',
+      () async {
+        const t1 = VyroAudioTrack(
+          path: '/storage/Download/VYRO/Audio/song1.mp3',
+          title: 'Lost in Dreams',
+          artist: 'The Mindight',
+          durationMs: 220000,
+        );
+        const t2 = VyroAudioTrack(
+          path: '/storage/Download/VYRO/Audio/song2.mp3',
+          title: 'Night Drive',
+          artist: 'VYRO Synth',
+          durationMs: 185000,
+        );
+        fakePlayer.scannedTracks = [t1, t2];
 
-      final cubit = MusicPlayerCubit(playerService: fakePlayer);
-      await cubit.refreshLibrary();
-      expect(cubit.state.libraryTracks.length, 2);
+        final cubit = MusicPlayerCubit(playerService: fakePlayer);
+        await cubit.refreshLibrary();
+        expect(cubit.state.libraryTracks.length, 2);
 
-      await cubit.playTrack(t1, queue: [t1, t2]);
-      expect(fakePlayer.lastPlayedPath, t1.path);
-      expect(cubit.state.currentTrack?.title, 'Lost in Dreams');
-      expect(cubit.state.isPlaying, isTrue);
+        await cubit.playTrack(t1, queue: [t1, t2]);
+        expect(fakePlayer.lastPlayedPath, t1.path);
+        expect(cubit.state.currentTrack?.title, 'Lost in Dreams');
+        expect(cubit.state.isPlaying, isTrue);
 
-      await cubit.togglePlayPause();
-      expect(fakePlayer.paused, isTrue);
-      expect(cubit.state.isPlaying, isFalse);
+        await cubit.togglePlayPause();
+        expect(fakePlayer.paused, isTrue);
+        expect(cubit.state.isPlaying, isFalse);
 
-      await cubit.nextTrack();
-      expect(fakePlayer.lastPlayedPath, t2.path);
-      expect(fakePlayer.lastPlayedTitle, t2.title);
-      expect(cubit.state.currentTrack?.title, 'Night Drive');
+        await cubit.nextTrack();
+        expect(fakePlayer.lastPlayedPath, t2.path);
+        expect(fakePlayer.lastPlayedTitle, t2.title);
+        expect(cubit.state.currentTrack?.title, 'Night Drive');
 
-      await cubit.seekTo(const Duration(seconds: 75));
-      expect(fakePlayer.lastSeek, const Duration(seconds: 75));
-      expect(cubit.state.position, const Duration(seconds: 75));
+        await cubit.seekTo(const Duration(seconds: 75));
+        expect(fakePlayer.lastSeek, const Duration(seconds: 75));
+        expect(cubit.state.position, const Duration(seconds: 75));
 
-      // First 'previous' at >3s resets to 0:00; second switches to previous track
-      fakePlayer.emitRemoteCommand('previous');
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-      expect(cubit.state.position, Duration.zero);
+        // First 'previous' at >3s resets to 0:00; second switches to previous track
+        fakePlayer.emitRemoteCommand('previous');
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(cubit.state.position, Duration.zero);
 
-      fakePlayer.emitRemoteCommand('previous');
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-      expect(fakePlayer.lastPlayedPath, t1.path);
-      expect(cubit.state.currentTrack?.title, 'Lost in Dreams');
+        fakePlayer.emitRemoteCommand('previous');
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(fakePlayer.lastPlayedPath, t1.path);
+        expect(cubit.state.currentTrack?.title, 'Lost in Dreams');
 
-      fakePlayer.emitRemoteCommand('next');
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-      expect(fakePlayer.lastPlayedPath, t2.path);
+        fakePlayer.emitRemoteCommand('next');
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(fakePlayer.lastPlayedPath, t2.path);
 
-      await cubit.toggleFavorite(t2.path);
-      expect(cubit.state.favoritePaths, contains(t2.path));
+        await cubit.toggleFavorite(t2.path);
+        expect(cubit.state.favoritePaths, contains(t2.path));
 
-      cubit.toggleShuffle();
-      expect(cubit.state.shuffleEnabled, isTrue);
+        cubit.toggleShuffle();
+        expect(cubit.state.shuffleEnabled, isTrue);
 
-      cubit.cycleRepeatMode();
-      expect(cubit.state.repeatMode, VyroRepeatMode.all);
+        cubit.cycleRepeatMode();
+        expect(cubit.state.repeatMode, VyroRepeatMode.all);
 
-      // Equalizer presets, custom band, DSP effects & speed persistence
-      final rockPreset =
-          kVyroEqualizerPresets.firstWhere((p) => p.name == 'Rock');
-      await cubit.applyEqualizerPreset(rockPreset);
-      expect(cubit.state.equalizerEnabled, isTrue);
-      expect(cubit.state.equalizerPresetName, 'Rock');
-      expect(fakePlayer.eqEnabled, isTrue);
-      expect(fakePlayer.bassStrength, rockPreset.recommendedBass);
+        // Equalizer presets, custom band, DSP effects & speed persistence
+        final rockPreset = kVyroEqualizerPresets.firstWhere(
+          (p) => p.name == 'Rock',
+        );
+        await cubit.applyEqualizerPreset(rockPreset);
+        expect(cubit.state.equalizerEnabled, isTrue);
+        expect(cubit.state.equalizerPresetName, 'Rock');
+        expect(fakePlayer.eqEnabled, isTrue);
+        expect(fakePlayer.bassStrength, rockPreset.recommendedBass);
 
-      await cubit.setEqualizerBand(0, 600);
-      expect(cubit.state.equalizerPresetName, 'Personalizado');
-      expect(cubit.state.eqBandLevelsMb[0], 600);
+        await cubit.setEqualizerBand(0, 600);
+        expect(cubit.state.equalizerPresetName, 'Personalizado');
+        expect(cubit.state.eqBandLevelsMb[0], 600);
 
-      await cubit.setLoudnessGain(800);
-      expect(cubit.state.loudnessGainMb, 800);
+        await cubit.setLoudnessGain(800);
+        expect(cubit.state.loudnessGainMb, 800);
 
-      await cubit.setPlaybackSpeed(1.25);
-      expect(cubit.state.playbackSpeed, 1.25);
-      expect(fakePlayer.playbackSpeed, 1.25);
+        await cubit.setPlaybackSpeed(1.25);
+        expect(cubit.state.playbackSpeed, 1.25);
+        expect(fakePlayer.playbackSpeed, 1.25);
 
-      cubit.setSleepAfterCurrentTrack(true);
-      expect(cubit.state.hasSleepTimerActive, isTrue);
+        cubit.setSleepAfterCurrentTrack(true);
+        expect(cubit.state.hasSleepTimerActive, isTrue);
 
-      await cubit.resetEqualizer();
-      expect(cubit.state.equalizerPresetName, 'Plano');
-      expect(cubit.state.bassBoostStrength, 0);
+        await cubit.resetEqualizer();
+        expect(cubit.state.equalizerPresetName, 'Plano');
+        expect(cubit.state.bassBoostStrength, 0);
 
-      await cubit.close();
-    });
+        await cubit.close();
+      },
+    );
 
     testWidgets(
-        'MusicTab renders unclipped sections at 360px width & opens Equalizer DSP sheet',
-        (tester) async {
-      const track = VyroAudioTrack(
-        path: '/storage/Download/VYRO/Audio/song1.mp3',
-        title: 'Lost in Dreams',
-        artist: 'The Mindight',
-        durationMs: 232000,
-      );
-      fakePlayer.scannedTracks = [track];
+      'MusicTab renders unclipped sections at 360px width & opens Equalizer DSP sheet',
+      (tester) async {
+        const track = VyroAudioTrack(
+          path: '/storage/Download/VYRO/Audio/song1.mp3',
+          title: 'Lost in Dreams',
+          artist: 'The Mindight',
+          durationMs: 232000,
+        );
+        fakePlayer.scannedTracks = [track];
 
-      final queueManager = DownloadQueueManager.isolated(
-        manageForegroundService: false,
-      );
-      final downloadBloc = DownloadBloc(
-        queueManager: queueManager,
-        useForegroundIsolate: false,
-      );
-      final playerCubit = MusicPlayerCubit(playerService: fakePlayer);
-      await playerCubit.refreshLibrary();
-      await playerCubit.playTrack(track, queue: [track]);
+        final queueManager = DownloadQueueManager.isolated(
+          manageForegroundService: false,
+        );
+        final downloadBloc = DownloadBloc(
+          queueManager: queueManager,
+          useForegroundIsolate: false,
+        );
+        final playerCubit = MusicPlayerCubit(playerService: fakePlayer);
+        await playerCubit.refreshLibrary();
+        await playerCubit.playTrack(track, queue: [track]);
 
-      tester.view.physicalSize = const Size(360, 780);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
+        tester.view.physicalSize = const Size(360, 780);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-      await tester.pumpWidget(
-        MultiBlocProvider(
-          providers: [
-            BlocProvider<DownloadBloc>(create: (_) => downloadBloc),
-            BlocProvider<MusicPlayerCubit>(create: (_) => playerCubit),
-          ],
-          child: MaterialApp(
-            theme: VyroTheme.buildDark(),
-            home: Builder(
-              builder: (ctx) => Scaffold(
-                body: MusicTab(
-                  onGoToDownloads: () {},
-                  onListenMusic: () {},
-                ),
-                bottomNavigationBar: VyroMiniPlayer(
-                  onOpenFullPlayer: () => VyroNowPlayingScreen.open(ctx),
+        await tester.pumpWidget(
+          MultiBlocProvider(
+            providers: [
+              BlocProvider<DownloadBloc>(create: (_) => downloadBloc),
+              BlocProvider<MusicPlayerCubit>(create: (_) => playerCubit),
+            ],
+            child: MaterialApp(
+              theme: VyroTheme.buildDark(),
+              home: Builder(
+                builder: (ctx) => Scaffold(
+                  body: MusicTab(onGoToDownloads: () {}, onListenMusic: () {}),
+                  bottomNavigationBar: VyroMiniPlayer(
+                    onOpenFullPlayer: () => VyroNowPlayingScreen.open(ctx),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      );
-      // A track is playing, so the pulse glyph animates continuously and
-      // pumpAndSettle would never settle: advance time explicitly instead.
-      Future<void> settle() => tester.pump(const Duration(milliseconds: 600));
-      await settle();
+        );
+        // A track is playing, so the pulse glyph animates continuously and
+        // pumpAndSettle would never settle: advance time explicitly instead.
+        Future<void> settle() => tester.pump(const Duration(milliseconds: 600));
+        await settle();
 
-      // Discover section: editorial header, no clipping at 360px
-      expect(find.text('Descubrir'), findsOneWidget);
-      expect(find.text('Reproductor'), findsNothing);
-      expect(tester.takeException(), isNull);
+        // Discover section: editorial header, no clipping at 360px
+        expect(find.text('Descubrir'), findsOneWidget);
+        expect(find.text('Reproductor'), findsNothing);
+        expect(tester.takeException(), isNull);
 
-      // Collection section: unclipped editorial sub-tabs
-      await tester.pumpWidget(
-        MultiBlocProvider(
-          providers: [
-            BlocProvider<DownloadBloc>(create: (_) => downloadBloc),
-            BlocProvider<MusicPlayerCubit>(create: (_) => playerCubit),
-          ],
-          child: MaterialApp(
-            theme: VyroTheme.buildDark(),
-            home: Builder(
-              builder: (ctx) => Scaffold(
-                body: MusicTab(
-                  section: VyroMusicSection.collection,
-                  onGoToDownloads: () {},
-                  onListenMusic: () {},
-                ),
-                bottomNavigationBar: VyroMiniPlayer(
-                  onOpenFullPlayer: () => VyroNowPlayingScreen.open(ctx),
+        // Collection section: unclipped editorial sub-tabs
+        await tester.pumpWidget(
+          MultiBlocProvider(
+            providers: [
+              BlocProvider<DownloadBloc>(create: (_) => downloadBloc),
+              BlocProvider<MusicPlayerCubit>(create: (_) => playerCubit),
+            ],
+            child: MaterialApp(
+              theme: VyroTheme.buildDark(),
+              home: Builder(
+                builder: (ctx) => Scaffold(
+                  body: MusicTab(
+                    section: VyroMusicSection.collection,
+                    onGoToDownloads: () {},
+                    onListenMusic: () {},
+                  ),
+                  bottomNavigationBar: VyroMiniPlayer(
+                    onOpenFullPlayer: () => VyroNowPlayingScreen.open(ctx),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      );
-      await settle();
-      expect(find.text('Favoritos'), findsOneWidget);
-      expect(find.text('Playlists'), findsOneWidget);
-      expect(find.text('Recientes'), findsOneWidget);
-      expect(tester.takeException(), isNull);
+        );
+        await settle();
+        expect(find.text('Favoritos'), findsOneWidget);
+        expect(find.text('Playlists'), findsOneWidget);
+        expect(find.text('Recientes'), findsOneWidget);
+        expect(tester.takeException(), isNull);
 
-      // Open standalone VyroNowPlayingScreen cleanly via VyroMiniPlayer
-      await tester.tap(find.byType(VyroMiniPlayer));
-      await settle();
-      await settle();
+        // Open standalone VyroNowPlayingScreen cleanly via VyroMiniPlayer
+        await tester.tap(find.byType(VyroMiniPlayer));
+        await settle();
+        await settle();
 
-      // Player metadata & secondary option controls inside standalone player
-      expect(find.text('Lost in Dreams'), findsOneWidget);
-      expect(find.text('The Mindight'), findsOneWidget);
-      expect(find.byTooltip('Ecualizador'), findsOneWidget);
-      expect(find.byTooltip('Guardar en playlist'), findsOneWidget);
+        // Player metadata & secondary option controls inside standalone player
+        expect(find.text('Lost in Dreams'), findsOneWidget);
+        expect(find.text('The Mindight'), findsOneWidget);
+        expect(find.byTooltip('Ecualizador'), findsOneWidget);
+        expect(find.byTooltip('Guardar en playlist'), findsOneWidget);
 
-      // Open Equalizer sheet
-      await tester.tap(find.byTooltip('Ecualizador'));
-      await settle();
-      await settle();
+        // Open Equalizer sheet
+        await tester.tap(find.byTooltip('Ecualizador'));
+        await settle();
+        await settle();
 
-      expect(find.byType(VyroEqualizerSheet), findsOneWidget);
-      expect(find.text('Ecualizador'), findsOneWidget);
-      expect(find.text('Bass Boost'), findsOneWidget);
-      expect(find.text('Refuerzo de graves'), findsOneWidget);
+        expect(find.byType(VyroEqualizerSheet), findsOneWidget);
+        expect(find.text('Ecualizador'), findsOneWidget);
+        expect(find.text('Bass Boost'), findsOneWidget);
+        expect(find.text('Refuerzo de graves'), findsOneWidget);
 
-      await tester.tap(find.text('Bass Boost'));
-      await settle();
-      expect(playerCubit.state.equalizerEnabled, isTrue);
-      expect(playerCubit.state.equalizerPresetName, 'Bass Boost');
-    });
+        await tester.tap(find.text('Bass Boost'));
+        await settle();
+        expect(playerCubit.state.equalizerEnabled, isTrue);
+        expect(playerCubit.state.equalizerPresetName, 'Bass Boost');
+      },
+    );
 
     testWidgets('DownloadsTab & LibraryTab filter cleanly', (tester) async {
       final queueManager = DownloadQueueManager.isolated(
@@ -505,14 +506,12 @@ void main() {
         ),
       ];
       fakePlayer.cachedVideoIds = const ['cached_only_1'];
-      await SettingsService.instance.saveCachedYtMusicTrack(
-        'cached_only_1',
-        const {
-          'title': 'Efecto Cached Stream',
-          'artist': 'Bad Bunny',
-          'videoId': 'cached_only_1',
-        },
-      );
+      await SettingsService.instance
+          .saveCachedYtMusicTrack('cached_only_1', const {
+            'title': 'Efecto Cached Stream',
+            'artist': 'Bad Bunny',
+            'videoId': 'cached_only_1',
+          });
       await playerCubit.refreshLibrary();
 
       await tester.pumpWidget(
@@ -546,9 +545,7 @@ void main() {
           ],
           child: MaterialApp(
             theme: VyroTheme.buildDark(),
-            home: Scaffold(
-              body: LibraryTab(onPlayAudioInPlayer: () {}),
-            ),
+            home: Scaffold(body: LibraryTab(onPlayAudioInPlayer: () {})),
           ),
         ),
       );
@@ -566,8 +563,9 @@ void main() {
       expect(find.text('Efecto Cached Stream'), findsOneWidget);
     });
 
-    testWidgets('LibraryTab renders and scrolls 500 tracks smoothly',
-        (tester) async {
+    testWidgets('LibraryTab renders and scrolls 500 tracks smoothly', (
+      tester,
+    ) async {
       final tracks = List<VyroAudioTrack>.generate(
         500,
         (i) => VyroAudioTrack(
@@ -599,9 +597,7 @@ void main() {
           ],
           child: MaterialApp(
             theme: VyroTheme.buildDark(),
-            home: Scaffold(
-              body: LibraryTab(onPlayAudioInPlayer: () {}),
-            ),
+            home: Scaffold(body: LibraryTab(onPlayAudioInPlayer: () {})),
           ),
         ),
       );
@@ -610,7 +606,11 @@ void main() {
       // Newest track shows in the "recent" strip and at the top of the list.
       expect(find.text('Track 0'), findsWidgets);
 
-      await tester.fling(find.byType(Scrollable).last, const Offset(0, -1800), 3000);
+      await tester.fling(
+        find.byType(Scrollable).last,
+        const Offset(0, -1800),
+        3000,
+      );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
