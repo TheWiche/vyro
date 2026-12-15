@@ -1,50 +1,58 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-15T21:25:58.220Z",
+  "generatedAt": "2026-12-15T21:48:28.448Z",
   "repo": "TheWiche/vyro",
   "channels": {
     "android": {
-      "version": "3.9.0",
-      "tag": "android-v3.9.0",
-      "title": "VYRO v3.9.0 (Android)",
-      "notes": "Reproducción automática, silencios recortados y un reproductor con tarjeta \"Siguiente\".\n\n## Novedades\n- \"Radio similar\" ahora se llama \"Reproducción automática\" y se puede activar o desactivar en Ajustes y desde la cola\n- Tarjeta \"Siguiente\" con portada y nombre en los últimos segundos de cada canción, en la vista grande del reproductor\n- Nuevo ajuste \"Omitir silencios entre canciones\" para recortar silencios largos al inicio y al final\n- Cambio de título y artista con transición suave al pasar de canción\n\n## Mejoras\n- Se quitaron las menciones a YouTube Music en textos de la app\n- Mensajes de error y estados vacíos más claros",
-      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/android-v3.9.0",
-      "publishedAt": "2026-12-12T09:23:22Z",
+      "version": "3.10.0",
+      "tag": "android-v3.10.0",
+      "title": "VYRO v3.10.0 (Android)",
+      "notes": "Notificación con identidad VYRO, carátulas completas y mejor reproducción automática.\n\n## Novedades\n- La notificación y la pantalla de bloqueo ahora usan el icono de VYRO, sus propios botones y una carátula cuadrada nítida\n- Las carátulas de video (16:9) se ven completas dentro de una tarjeta redondeada, sin recortes\n- La reproducción automática añade música al quedar 3 canciones, evita repetir la misma canción con otro título y no pone más de dos temas seguidos del mismo artista\n- Nuevo menú para ordenar la biblioteca por Recientes, Nombre o Tamaño\n\n## Mejoras\n- Los ajustes quedan alineados, incluida la fila del formato MP3\n- Negro puro (AMOLED) activado por defecto en instalaciones nuevas\n- El título \"A continuación\" ya no se parte en vertical\n- Las actualizaciones saltan directo a la versión más reciente y muestran todas las novedades en un solo aviso\n\n## Correcciones\n- Se corrigió un posible bloqueo al pulsar \"Abrir\" desde Descargas\n- Si la reproducción automática falla por la red, reintenta sola en lugar de quedarse en silencio",
+      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/android-v3.10.0",
+      "publishedAt": "2026-12-15T21:46:54Z",
       "assets": [
         {
-          "name": "vyro_v3.9.0_arm64.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.9.0/vyro_v3.9.0_arm64.apk",
-          "size": 24587788,
-          "sha256": "a0a8ca3c39bb64c292aba6c9dcea85bc69143be8a83718a5c6bff6a6b1170ab4",
+          "name": "vyro_v3.10.0_arm64.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.10.0/vyro_v3.10.0_arm64.apk",
+          "size": 24656400,
+          "sha256": "c3f323650ad42a88d788c19827e0aad6f275345fc8ed88891ffc059bd6ebc0bd",
           "abi": "arm64-v8a",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/android-latest/vyro_android_arm64.apk"
         },
         {
-          "name": "vyro_v3.9.0_armeabi-v7a.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.9.0/vyro_v3.9.0_armeabi-v7a.apk",
-          "size": 22393716,
-          "sha256": "d2b6bb5872b92e36112c36f22f0ad2bcd686b11070f92e26bfa2b52260e73578",
+          "name": "vyro_v3.10.0_armeabi-v7a.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.10.0/vyro_v3.10.0_armeabi-v7a.apk",
+          "size": 22445936,
+          "sha256": "5ccb1530890f40533165e81bf2b1add18d55d16eef2e1f7bd98f3f78af486cc5",
           "abi": "armeabi-v7a",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/android-latest/vyro_android_armeabi-v7a.apk"
         },
         {
-          "name": "vyro_v3.9.0_universal.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.9.0/vyro_v3.9.0_universal.apk",
-          "size": 65662046,
-          "sha256": "77052ed54c87cef79485389c45180783a6538726dcb074a9bef1e9071e9dc546",
+          "name": "vyro_v3.10.0_universal.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.10.0/vyro_v3.10.0_universal.apk",
+          "size": 65845350,
+          "sha256": "fc9bc17260f427ae79c9bb9f2e799683f1f0151229f0a705c75e6b8adc0448cc",
           "abi": "universal",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/android-latest/vyro_android_universal.apk"
         },
         {
-          "name": "vyro_v3.9.0_x86_64.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.9.0/vyro_v3.9.0_x86_64.apk",
-          "size": 26110456,
-          "sha256": "1bb6c78658324b917029251dfc8eecfe232a603c75e978fd030293496dbd8ffa",
+          "name": "vyro_v3.10.0_x86_64.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.10.0/vyro_v3.10.0_x86_64.apk",
+          "size": 26179068,
+          "sha256": "700c145724c747e940e9814ecb791fb60091bb5c88d31420f2ad387964f758fe",
           "abi": "x86_64",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/android-latest/vyro_android_x86_64.apk"
         }
       ],
       "history": [
+        {
+          "version": "3.9.0",
+          "tag": "android-v3.9.0",
+          "title": "VYRO v3.9.0 (Android)",
+          "notes": "Reproducción automática, silencios recortados y un reproductor con tarjeta \"Siguiente\".\n\n## Novedades\n- \"Radio similar\" ahora se llama \"Reproducción automática\" y se puede activar o desactivar en Ajustes y desde la cola\n- Tarjeta \"Siguiente\" con portada y nombre en los últimos segundos de cada canción, en la vista grande del reproductor\n- Nuevo ajuste \"Omitir silencios entre canciones\" para recortar silencios largos al inicio y al final\n- Cambio de título y artista con transición suave al pasar de canción\n\n## Mejoras\n- Se quitaron las menciones a YouTube Music en textos de la app\n- Mensajes de error y estados vacíos más claros",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/android-v3.9.0",
+          "publishedAt": "2026-12-12T09:23:22Z"
+        },
         {
           "version": "3.8.0",
           "tag": "android-v3.8.0",
@@ -132,14 +140,6 @@
           "notes": "Fix definitivo contra corrupción/cortes de audio alrededor de los ~17 segundos: validación de firma (itag/clen) por caché de canción, caché offline estrictamente completo, transferencia HTTP continua sin cortes intermedios por chunk y fallback automático de decodificador en ExoPlayer.",
           "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/v3.0.6",
           "publishedAt": "2026-12-04T16:13:17Z"
-        },
-        {
-          "version": "3.0.5",
-          "tag": "v3.0.5",
-          "title": "VYRO v3.0.5 — Estabilidad de Audio, Biblioteca Limpia y Botón Cerrar (✕)",
-          "notes": "Correcciones en **VYRO v3.0.5**:\n- **Biblioteca limpia sin elementos",
-          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/v3.0.5",
-          "publishedAt": "2026-12-04T15:51:42Z"
         }
       ]
     },
