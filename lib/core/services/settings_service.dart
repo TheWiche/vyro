@@ -68,23 +68,15 @@ class SettingsService {
     _notifyChanged();
   }
 
+  /// Pure black (AMOLED) is the default look: only an explicit choice stored
+  /// by the user turns it off.
   bool getAmoledDark() {
-    return _pOrNull?.getBool(AppConstants.prefAmoledDark) ?? false;
+    return _pOrNull?.getBool(AppConstants.prefAmoledDark) ?? true;
   }
 
   Future<void> setAmoledDark(bool value) async {
     await initialize();
     await _prefs!.setBool(AppConstants.prefAmoledDark, value);
-    _notifyChanged();
-  }
-
-  bool getReduceAnimations() {
-    return _pOrNull?.getBool(AppConstants.prefReduceAnimations) ?? false;
-  }
-
-  Future<void> setReduceAnimations(bool value) async {
-    await initialize();
-    await _prefs!.setBool(AppConstants.prefReduceAnimations, value);
     _notifyChanged();
   }
 

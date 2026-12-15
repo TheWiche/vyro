@@ -31,17 +31,15 @@ class ShareModalApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final amoled = SettingsService.instance.getAmoledDark();
-    final reduceAnimations = SettingsService.instance.getReduceAnimations();
 
     return MaterialApp(
       title: 'VYRO Descarga Rápida',
       debugShowCheckedModeBanner: false,
-      theme: VyroTheme.buildLight(
-        reduceAnimations: reduceAnimations,
-      ).copyWith(scaffoldBackgroundColor: Colors.transparent),
+      theme: VyroTheme.buildLight().copyWith(
+        scaffoldBackgroundColor: Colors.transparent,
+      ),
       darkTheme: VyroTheme.buildDark(
         amoled: amoled,
-        reduceAnimations: reduceAnimations,
       ).copyWith(scaffoldBackgroundColor: Colors.transparent),
       themeMode: initialThemeMode,
       color: Colors.transparent,
@@ -117,11 +115,10 @@ class _ShareModalScreenState extends State<ShareModalScreen>
     _selectedQuality = SettingsService.instance.getDefaultQuality();
     _audioFormat = SettingsService.instance.getAudioFormat();
     _videoFormatPref = SettingsService.instance.getDefaultVideoFormat();
-    final reduceAnimations = SettingsService.instance.getReduceAnimations();
 
     _animController = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: reduceAnimations ? 0 : 120),
+      duration: const Duration(milliseconds: 120),
     );
     _slideAnimation =
         Tween<Offset>(begin: const Offset(0, 0.08), end: Offset.zero).animate(
@@ -365,9 +362,7 @@ class _ShareModalScreenState extends State<ShareModalScreen>
       widget.onClose!();
       return;
     }
-    if (!SettingsService.instance.getReduceAnimations()) {
-      await _animController.reverse();
-    }
+    await _animController.reverse();
     await NativePlatformService.instance.closeShareModal();
   }
 

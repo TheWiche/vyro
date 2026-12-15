@@ -183,7 +183,7 @@ class MusicPlayerCubit extends _MusicPlayerCubitBase
       state.copyWith(
         isPlaying: false,
         isBuffering: false,
-        errorMessage: message,
+        errorMessage: friendlyPlayerError(message),
       ),
     );
   }

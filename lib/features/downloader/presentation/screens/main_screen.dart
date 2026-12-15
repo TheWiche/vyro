@@ -8,6 +8,7 @@ import '../../../../core/services/native_platform_service.dart';
 import '../../../../core/services/settings_service.dart';
 import '../../../../core/services/share_intent_service.dart';
 import '../../../../core/theme/vyro_colors.dart';
+import '../../../../core/theme/vyro_motion.dart';
 import '../../../../shared/navigation/vyro_dock.dart';
 import '../../../../shared/navigation/vyro_desktop_navigation.dart';
 import '../../../../shared/navigation/vyro_desktop_now_panel.dart';
@@ -185,7 +186,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  void _onTabSelected(int index) {
+  void _onTabSelected(int index, {bool deferRefresh = false}) {
     setState(() {
       _currentIndex = index;
     });
@@ -194,7 +195,18 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       playerCubit.prewarmConnections();
       playerCubit.loadDiscoveryFeed();
     } else if (index == 2) {
-      _refreshMusicLibrary();
+      // Leaving the Capture layer: let its slide-out finish before the
+      // library rescan starts competing for the UI thread.
+      if (deferRefresh) {
+        Future<void>.delayed(
+          VyroMotion.slow + const Duration(milliseconds: 60),
+          () {
+            if (mounted) _refreshMusicLibrary();
+          },
+        );
+      } else {
+        _refreshMusicLibrary();
+      }
     }
   }
 
@@ -328,7 +340,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           },
           onGoToLibrary: () {
             _closeCapture();
-            _onTabSelected(2);
+            _onTabSelected(2, deferRefresh: true);
           },
         );
         final capture = VyroCaptureLayer(
@@ -377,7 +389,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                       ],
                     ),
                     nowBar: VyroTvNowBar(
-                      onOpenFullPlayer: () => VyroNowPlayingScreen.open(context),
+                      onOpenFullPlayer: () =>
+                          VyroNowPlayingScreen.open(context),
                       onOpenQueue: () => VyroNowPlayingScreen.openQueueSheet(
                         context,
                         tokens,

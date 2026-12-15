@@ -8,18 +8,16 @@ import '../../../../downloader/data/models/download_task.dart';
 import 'settings_common_widgets.dart';
 import 'settings_search_index.dart';
 
-/// Apariencia: theme mode, AMOLED black and reduced animations.
+/// Apariencia: theme mode and AMOLED black.
 class SettingsAppearanceSection extends SettingsSectionWidget {
   final ThemeMode currentThemeMode;
   final bool amoledDark;
-  final bool reduceAnimations;
   final ValueChanged<ThemeMode?> onThemeModeChanged;
 
   const SettingsAppearanceSection({
     super.key,
     required this.currentThemeMode,
     required this.amoledDark,
-    required this.reduceAnimations,
     required this.onThemeModeChanged,
   });
 
@@ -66,22 +64,6 @@ class SettingsAppearanceSection extends SettingsSectionWidget {
             value: amoledDark,
             onChanged: (val) async {
               await SettingsService.instance.setAmoledDark(val);
-            },
-          ),
-        ),
-        SettingsEntry.row(
-          id: 'appearance.reduce_motion',
-          keywords:
-              'animaciones movimiento transiciones efectos rendimiento '
-              'lento fluido motion accesibilidad',
-          row: SettingsSwitchTile(
-            icon: Icons.speed_rounded,
-            iconColor: tokens.primary,
-            title: 'Reducir animaciones',
-            subtitle: 'Transiciones instantáneas y más ligeras',
-            value: reduceAnimations,
-            onChanged: (val) async {
-              await SettingsService.instance.setReduceAnimations(val);
             },
           ),
         ),

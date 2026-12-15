@@ -263,6 +263,8 @@ class _MusicTabState extends State<MusicTab> {
             Expanded(
               child: Text(
                 msg,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
                 style: VyroTypography.bodySmall.copyWith(color: tokens.error),
               ),
             ),

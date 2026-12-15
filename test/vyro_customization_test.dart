@@ -127,9 +127,10 @@ void main() {
       SettingsService.instance.changesNotifier.addListener(listener);
 
       expect(SettingsService.instance.getThemeMode(), ThemeMode.dark);
+      // Fresh installs start in pure black.
+      expect(SettingsService.instance.getAmoledDark(), isTrue);
 
       await SettingsService.instance.setAmoledDark(true);
-      await SettingsService.instance.setReduceAnimations(true);
       await SettingsService.instance.setAudioPlayer(
         packageName: 'in.krosbits.musicolet',
         appName: 'Musicolet',
@@ -153,7 +154,6 @@ void main() {
       );
 
       expect(SettingsService.instance.getAmoledDark(), isTrue);
-      expect(SettingsService.instance.getReduceAnimations(), isTrue);
       expect(
         SettingsService.instance.getAudioPlayerPackage(),
         'in.krosbits.musicolet',
@@ -164,7 +164,7 @@ void main() {
         'org.videolan.vlc',
       );
       expect(SettingsService.instance.getVideoPlayerName(), 'VLC');
-      expect(notifications, 6);
+      expect(notifications, 5);
 
       await SettingsService.instance.setAudioPlayer();
       await SettingsService.instance.setVideoPlayer(packageName: '');

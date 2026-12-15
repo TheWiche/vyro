@@ -168,3 +168,45 @@ String? silenceRemoveFilter({required bool enabled}) {
       'detection=peak:'
       'stop_periods=-1:stop_duration=2:stop_threshold=-55dB]';
 }
+
+/// True when an mpv error is about the `af` (audio filter) chain rather than
+/// the media itself, e.g. "Audio filter initialization failed" or
+/// "Error initializing audio filter". Those must never stop the song.
+bool isAudioFilterError(String message) {
+  final m = message.toLowerCase();
+  return m.contains('audio filter') ||
+      m.contains('audio-filter') ||
+      m.contains('af_') ||
+      (m.contains('lavfi') && m.contains('audio'));
+}
+
+/// Turns a raw player error (mpv / platform text, often with a signed stream
+/// URL) into a short sentence that is safe and useful to show.
+String friendlyPlayerError(String raw) {
+  final m = raw.toLowerCase();
+  if (m.contains('403') || m.contains('forbidden') || m.contains('expired')) {
+    return 'El enlace de esta canción venció. Prueba de nuevo.';
+  }
+  if (m.contains('404') || m.contains('not found')) {
+    return 'No se encontró esta canción.';
+  }
+  if (m.contains('timed out') ||
+      m.contains('timeout') ||
+      m.contains('network') ||
+      m.contains('resolve') ||
+      m.contains('connection') ||
+      m.contains('tls') ||
+      m.contains('ssl')) {
+    return 'Sin conexión estable. Revisa tu internet e inténtalo otra vez.';
+  }
+  if (m.contains('failed to open') ||
+      m.contains('failed to recognize') ||
+      m.contains('http') ||
+      m.contains('://')) {
+    return 'No se pudo abrir esta canción. Prueba otra o inténtalo de nuevo.';
+  }
+  // Unknown text: keep it only when it is short and carries no URL or path.
+  final looksTechnical =
+      raw.length > 120 || raw.contains('\\') || raw.contains('/');
+  return looksTechnical ? 'No se pudo reproducir esta canción.' : raw;
+}

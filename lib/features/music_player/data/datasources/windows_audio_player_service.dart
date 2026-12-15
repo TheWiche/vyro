@@ -148,6 +148,12 @@ class WindowsAudioPlayerService
     _playerSubs.add(
       player.stream.error.listen((err) {
         if (err.trim().isEmpty || _errorController.isClosed) return;
+        // mpv reports a rejected `af` chain asynchronously. It is a DSP
+        // problem, never a song problem: shed filters and carry on.
+        if (isAudioFilterError(err)) {
+          unawaited(_recoverFromAudioFilterError());
+          return;
+        }
         // A failing preloaded item must not swallow the real end-of-track.
         if (_pendingNext != null) unawaited(_clearPreloadedNextImpl());
         _errorController.add(err);
@@ -593,14 +599,57 @@ class WindowsAudioPlayerService
     );
   }
 
+  /// Filters this mpv build rejected. Silence trimming goes first (it is the
+  /// default-on one); if the chain still fails, every DSP filter is dropped.
+  bool _silenceFilterBroken = false;
+  bool _dspFiltersBroken = false;
+  bool _recoveringFilters = false;
+
+  @visibleForTesting
+  bool get debugSilenceFilterBroken => _silenceFilterBroken;
+  @visibleForTesting
+  bool get debugDspFiltersBroken => _dspFiltersBroken;
+
+  Future<void> _recoverFromAudioFilterError() async {
+    if (_recoveringFilters || _disposed) return;
+    _recoveringFilters = true;
+    try {
+      if (_skipSilence && !_silenceFilterBroken) {
+        _silenceFilterBroken = true;
+      } else {
+        _dspFiltersBroken = true;
+      }
+      await _applyDspFiltersToPlayer();
+      final player = _player;
+      if (player == null) return;
+      // The failed chain can leave the current file without audio output:
+      // reopen it where it was.
+      final medias = player.state.playlist.medias;
+      final index = player.state.playlist.index;
+      if (index < 0 || index >= medias.length) return;
+      final resumeAt = _position;
+      final wasPlaying = _isPlaying || !_userPaused;
+      await player.open(medias[index], play: wasPlaying);
+      if (resumeAt > const Duration(seconds: 1)) {
+        await player.seek(resumeAt);
+      }
+    } catch (_) {
+      // Best effort: never surface a DSP failure to the user.
+    } finally {
+      _recoveringFilters = false;
+    }
+  }
+
   Future<void> _applyDspFiltersToPlayer() async {
     final player = _player;
     if (player == null) return;
     try {
       final filters = <String>[];
-      final silenceFilter = silenceRemoveFilter(enabled: _skipSilence);
+      final silenceFilter = _dspFiltersBroken || _silenceFilterBroken
+          ? null
+          : silenceRemoveFilter(enabled: _skipSilence);
       if (silenceFilter != null) filters.add(silenceFilter);
-      if (_eqEnabled) {
+      if (_eqEnabled && !_dspFiltersBroken) {
         const widths = [60, 180, 700, 2600, 8000];
         for (var i = 0; i < _bandFreqsHz.length; i++) {
           final db = (_bandLevelsMb[i] / 100.0).clamp(-15.0, 15.0);

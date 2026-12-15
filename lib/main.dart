@@ -89,7 +89,6 @@ class VyroApp extends StatefulWidget {
 class _VyroAppState extends State<VyroApp> {
   late ThemeMode _themeMode;
   late bool _amoledDark;
-  late bool _reduceAnimations;
 
   @override
   void initState() {
@@ -101,7 +100,6 @@ class _VyroAppState extends State<VyroApp> {
 
   void _readAppearancePreferences() {
     _amoledDark = SettingsService.instance.getAmoledDark();
-    _reduceAnimations = SettingsService.instance.getReduceAnimations();
   }
 
   void _onSettingsChanged() {
@@ -158,17 +156,29 @@ class _VyroAppState extends State<VyroApp> {
       child: MaterialApp(
         title: 'VYRO',
         debugShowCheckedModeBanner: false,
-        theme: VyroTheme.buildLight(reduceAnimations: _reduceAnimations),
-        darkTheme: VyroTheme.buildDark(
-          amoled: _amoledDark,
-          reduceAnimations: _reduceAnimations,
-        ),
+        theme: VyroTheme.buildLight(),
+        darkTheme: VyroTheme.buildDark(amoled: _amoledDark),
         themeMode: _themeMode,
-        builder: (context, child) => VyroDevice.isTv && child != null
-            ? VyroTvFocusLayer(
-                child: VyroTvKeepAwake(child: VyroMediaKeys(child: child)),
-              )
-            : child ?? const SizedBox.shrink(),
+        builder: (context, child) {
+          Widget content = VyroDevice.isTv && child != null
+              ? VyroTvFocusLayer(
+                  child: VyroTvKeepAwake(child: VyroMediaKeys(child: child)),
+                )
+              : child ?? const SizedBox.shrink();
+          // Motion is always on; it only drops when the system asks for it
+          // (Android "Remove animations", Windows "Show animations" off).
+          if (MediaQuery.disableAnimationsOf(context)) {
+            final theme = Theme.of(context);
+            final tokens = VyroThemeTokens.of(context);
+            content = Theme(
+              data: theme.copyWith(
+                extensions: [tokens.copyWith(reduceAnimations: true)],
+              ),
+              child: content,
+            );
+          }
+          return content;
+        },
         home: VyroOnboardingGate(
           show: widget.showOnboarding,
           child: MainScreen(onThemeModeChanged: _updateThemeMode),

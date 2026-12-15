@@ -39,7 +39,6 @@ class AppConstants {
   // SharedPreferences keys
   static const String prefThemeMode = 'pref_theme_mode';
   static const String prefAmoledDark = 'pref_amoled_dark';
-  static const String prefReduceAnimations = 'pref_reduce_animations';
   static const String prefAudioPlayerPackage = 'pref_audio_player_package';
   static const String prefAudioPlayerName = 'pref_audio_player_name';
   static const String prefVideoPlayerPackage = 'pref_video_player_package';

@@ -100,7 +100,6 @@ class SettingsTab extends StatefulWidget {
 
 class _SettingsTabState extends State<SettingsTab> {
   late bool _amoledDark;
-  late bool _reduceAnimations;
 
   late VideoQuality _defaultQuality;
   late VideoFormatPreference _defaultVideoFormat;
@@ -191,7 +190,6 @@ class _SettingsTabState extends State<SettingsTab> {
   void _loadSettingsValues() {
     final s = SettingsService.instance;
     _amoledDark = s.getAmoledDark();
-    _reduceAnimations = s.getReduceAnimations();
     _audioPlayerName = s.getAudioPlayerName();
     _videoPlayerName = s.getVideoPlayerName();
 
@@ -634,7 +632,6 @@ class _SettingsTabState extends State<SettingsTab> {
         SettingsAppearanceSection(
           currentThemeMode: widget.currentThemeMode,
           amoledDark: _amoledDark,
-          reduceAnimations: _reduceAnimations,
           onThemeModeChanged: _onThemeModeChanged,
         ),
         SettingsPlayersSection(

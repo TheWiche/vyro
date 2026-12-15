@@ -42,6 +42,25 @@ void main() {
     });
   });
 
+  group('audio filter errors never stop a song', () {
+    test('mpv af failures are recognised', () {
+      expect(isAudioFilterError('Audio filter initialization failed'), isTrue);
+      expect(isAudioFilterError('Error initializing audio filter'), isTrue);
+      expect(isAudioFilterError('Failed to open https://x/audio'), isFalse);
+    });
+
+    test('raw player text never leaks URLs or paths', () {
+      final url = friendlyPlayerError(
+        'Failed to open https://rr1---sn.googlevideo.com/videoplayback?expire=1',
+      );
+      expect(url, isNot(contains('http')));
+      expect(url, isNot(contains('googlevideo')));
+      expect(friendlyPlayerError(r'C:\Users\x\a.mp3 broke'), isNot(contains('Users')));
+      expect(friendlyPlayerError('HTTP error 403 Forbidden'), contains('venció'));
+      expect(friendlyPlayerError('Sin red'), 'Sin red');
+    });
+  });
+
   group('setting', () {
     test('defaults to ON and persists', () async {
       expect(SettingsService.instance.getSkipSilenceBetweenTracks(), isTrue);

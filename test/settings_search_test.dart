@@ -242,18 +242,18 @@ void main() {
 
       expect(find.text('Negro puro (AMOLED)'), findsOneWidget);
       expect(find.text('Tema de la app'), findsNothing);
-      expect(find.text('Reducir animaciones'), findsNothing);
       expect(find.text('Apariencia'), findsOneWidget); // small section header
       expect(find.text('Acerca de y actualizaciones'), findsNothing);
 
-      expect(SettingsService.instance.getAmoledDark(), isFalse);
+      // Pure black is the default; the toggle turns it off.
+      expect(SettingsService.instance.getAmoledDark(), isTrue);
       await tester.tap(find.text('Negro puro (AMOLED)'));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(SettingsService.instance.getAmoledDark(), isTrue);
+      expect(SettingsService.instance.getAmoledDark(), isFalse);
       final sw = tester.widget<SettingsSwitchTile>(
         find.byType(SettingsSwitchTile),
       );
-      expect(sw.value, isTrue);
+      expect(sw.value, isFalse);
     });
 
     testWidgets('accent-insensitive and synonym queries', (tester) async {
@@ -347,9 +347,9 @@ void main() {
         useSize(tester, const Size(360, 640));
         await tester.pumpWidget(_app(theme: entry.value, textScale: 1.6));
         await tester.pump(const Duration(milliseconds: 300));
-        await tester.enterText(find.byType(TextField), 'animaciones');
+        await tester.enterText(find.byType(TextField), 'negro');
         await tester.pump(const Duration(milliseconds: 300));
-        expect(find.text('Reducir animaciones'), findsOneWidget);
+        expect(find.text('Negro puro (AMOLED)'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }
