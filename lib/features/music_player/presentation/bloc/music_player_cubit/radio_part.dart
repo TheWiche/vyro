@@ -1,5 +1,54 @@
 part of '../music_player_cubit.dart';
 
+/// How many songs may remain before autoplay fetches more.
+const int _radioLowWater = 3;
+
+/// Max pages pulled in one go when a page only brings songs already queued.
+const int _radioMaxPages = 3;
+
+/// Same song under another videoId ("Official Audio", "Lyrics"...) maps to the
+/// same key so autoplay does not queue it twice.
+String _radioSongKey(VyroAudioTrack t) {
+  String norm(String s) => s
+      .toLowerCase()
+      .replaceAll(
+        RegExp(
+          r'[\(\[][^\)\]]*(official|video|audio|lyrics?|letra|visuali[sz]er|hd|4k)[^\)\]]*[\)\]]',
+        ),
+        ' ',
+      )
+      .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ')
+      .trim();
+  return '${norm(t.title)}|${norm(t.displayArtist)}';
+}
+
+String _radioArtistKey(VyroAudioTrack t) =>
+    t.displayArtist.trim().toLowerCase();
+
+/// Reorders [items] so the same artist never plays more than twice in a row,
+/// counting the last songs already in the queue ([tail]). Nothing is dropped.
+List<VyroAudioTrack> _spreadRadioArtists(
+  List<VyroAudioTrack> tail,
+  List<VyroAudioTrack> items,
+) {
+  final recent = tail.map(_radioArtistKey).toList();
+  final pending = List<VyroAudioTrack>.of(items);
+  final out = <VyroAudioTrack>[];
+  bool blocked(String key) =>
+      key.isNotEmpty &&
+      recent.length >= 2 &&
+      recent[recent.length - 1] == key &&
+      recent[recent.length - 2] == key;
+  while (pending.isNotEmpty) {
+    var i = pending.indexWhere((t) => !blocked(_radioArtistKey(t)));
+    if (i < 0) i = 0; // only one artist left: nothing better to do
+    final pick = pending.removeAt(i);
+    out.add(pick);
+    recent.add(_radioArtistKey(pick));
+  }
+  return out;
+}
+
 /// Autoplay ("Reproducción automática"): similar-songs queueing.
 mixin _RadioMixin on _MusicPlayerCubitBase {
   /// Plays a track tapped from online search results.
@@ -81,10 +130,60 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
   }
 
   void _cancelRadioFetch() {
+    _radioRetryGeneration++;
     _radioFetchGeneration++;
     _isFetchingRadio = false;
     if (!isClosed && state.isLoadingRadio) {
       emit(state.copyWith(isLoadingRadio: false));
+    }
+  }
+
+  /// Songs from [tracks] not yet in the queue (by path, video id or song
+  /// key), artist-spread, with their offline flag set.
+  List<VyroAudioTrack> _freshRadioTracks(
+    List<VyroAudioTrack> tracks,
+    Set<String> cachedIds,
+  ) {
+    final paths = state.queue.map((t) => t.path).toSet();
+    final videoIds = state.queue
+        .map((t) => t.effectiveVideoId)
+        .whereType<String>()
+        .toSet();
+    final songKeys = state.queue.map(_radioSongKey).toSet();
+    final fresh = <VyroAudioTrack>[];
+    for (final s in tracks) {
+      final vid = s.effectiveVideoId;
+      final key = _radioSongKey(s);
+      if (paths.contains(s.path)) continue;
+      if (vid != null && videoIds.contains(vid)) continue;
+      if (songKeys.contains(key)) continue;
+      paths.add(s.path);
+      if (vid != null) videoIds.add(vid);
+      songKeys.add(key);
+      fresh.add(
+        s.copyWith(isCachedOffline: cachedIds.contains(s.effectiveVideoId)),
+      );
+    }
+    final tail = state.queue.length <= 2
+        ? state.queue
+        : state.queue.sublist(state.queue.length - 2);
+    return _spreadRadioArtists(tail, fresh);
+  }
+
+  /// Fetches more songs and, if nothing came back, tries again after a short
+  /// backoff while the queue is still about to run dry.
+  Future<void> _loadRadioWithRetry(String forPath) async {
+    final gen = ++_radioRetryGeneration;
+    for (var attempt = 0; ; attempt++) {
+      final added = await loadMoreRadioTracks();
+      if (added > 0 || isClosed) return;
+      if (attempt >= radioRetryDelays.length) return;
+      await Future<void>.delayed(radioRetryDelays[attempt]);
+      if (isClosed || gen != _radioRetryGeneration) return;
+      // The next song runs its own check; only retry for the same one.
+      if (!state.autoRadioEnabled || state.currentTrack?.path != forPath) {
+        return;
+      }
     }
   }
 
@@ -134,27 +233,29 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
         _radioContinuationToken = page.continuationToken;
       }
 
-      final existingPaths = state.queue.map((t) => t.path).toSet();
-      final existingVideoIds = state.queue
-          .map((t) => t.effectiveVideoId)
-          .whereType<String>()
-          .toSet();
       final cachedIds = (await _playerService.getCachedVideoIds()).toSet();
       if (cancelled()) return 0;
 
-      final additions = page.tracks
-          .where((s) {
-            if (existingPaths.contains(s.path)) return false;
-            final vid = s.effectiveVideoId;
-            if (vid != null && existingVideoIds.contains(vid)) return false;
-            return true;
-          })
-          .map((s) {
-            return s.copyWith(
-              isCachedOffline: cachedIds.contains(s.effectiveVideoId),
-            );
-          })
-          .toList();
+      var additions = _freshRadioTracks(page.tracks, cachedIds);
+
+      // A page of songs already queued: ask for the next ones (bounded).
+      var pages = 1;
+      while (additions.isEmpty &&
+          pages < _radioMaxPages &&
+          (_radioContinuationToken ?? '').isNotEmpty) {
+        pages++;
+        final next = await _ytMusicService.getUpNextRadioPage(
+          videoId: seedVid,
+          continuationToken: _radioContinuationToken,
+          limit: 25,
+        );
+        if (cancelled()) return 0;
+        if (next.tracks.isEmpty) break;
+        _radioContinuationToken = (next.continuationToken ?? '').isNotEmpty
+            ? next.continuationToken
+            : null;
+        additions = _freshRadioTracks(next.tracks, cachedIds);
+      }
 
       if (additions.isEmpty) return 0;
 
@@ -193,11 +294,11 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
     if (!current.isStreamTrack) return;
 
     final remaining = state.queue.length - 1 - idx;
-    if (remaining > 1) return;
+    if (remaining > _radioLowWater) return;
 
     if (_lastAutoRadioCheckedPath == current.path) return;
     _lastAutoRadioCheckedPath = current.path;
-    unawaited(loadMoreRadioTracks());
+    unawaited(_loadRadioWithRetry(current.path));
   }
 
   @override
@@ -205,7 +306,40 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
     String seedVideoId, {
     bool requireSingleQueue = true,
   }) async {
-    if (_isFetchingRadio || isClosed) return;
+    final gen = ++_radioRetryGeneration;
+    if (await _appendUpNextRadioOnce(
+      seedVideoId,
+      requireSingleQueue: requireSingleQueue,
+    )) {
+      return;
+    }
+    // Failed or came back empty: retry quietly in the background.
+    unawaited(() async {
+      for (final delay in radioRetryDelays) {
+        await Future<void>.delayed(delay);
+        if (isClosed ||
+            gen != _radioRetryGeneration ||
+            state.currentTrack?.effectiveVideoId != seedVideoId) {
+          return;
+        }
+        if (await _appendUpNextRadioOnce(
+          seedVideoId,
+          requireSingleQueue: requireSingleQueue,
+        )) {
+          return;
+        }
+      }
+    }());
+  }
+
+  /// One attempt. False only when it should be retried (network failure or
+  /// nothing new); deliberate no-ops count as done.
+  Future<bool> _appendUpNextRadioOnce(
+    String seedVideoId, {
+    bool requireSingleQueue = true,
+  }) async {
+    if (_isFetchingRadio) return false;
+    if (isClosed) return true;
     _isFetchingRadio = true;
     final fetchGen = ++_radioFetchGeneration;
     bool cancelled() => isClosed || fetchGen != _radioFetchGeneration;
@@ -215,9 +349,10 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
         videoId: seedVideoId,
         limit: 25,
       );
-      if (cancelled() || page.tracks.isEmpty) return;
-      if (state.currentTrack?.effectiveVideoId != seedVideoId) return;
-      if (requireSingleQueue && state.queue.length > 2) return;
+      if (cancelled()) return true;
+      if (page.tracks.isEmpty) return false;
+      if (state.currentTrack?.effectiveVideoId != seedVideoId) return true;
+      if (requireSingleQueue && state.queue.length > 2) return true;
 
       _radioSeedVideoId = seedVideoId;
       if (page.continuationToken != null &&
@@ -225,28 +360,12 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
         _radioContinuationToken = page.continuationToken;
       }
 
-      final existingPaths = state.queue.map((t) => t.path).toSet();
-      final existingVideoIds = state.queue
-          .map((t) => t.effectiveVideoId)
-          .whereType<String>()
-          .toSet();
       final cachedIds = (await _playerService.getCachedVideoIds()).toSet();
-      if (cancelled()) return;
+      if (cancelled()) return true;
 
-      final additions = page.tracks
-          .where((s) {
-            if (existingPaths.contains(s.path)) return false;
-            final vid = s.effectiveVideoId;
-            if (vid != null && existingVideoIds.contains(vid)) return false;
-            return true;
-          })
-          .map(
-            (s) => s.copyWith(
-              isCachedOffline: cachedIds.contains(s.effectiveVideoId),
-            ),
-          )
-          .toList();
-      if (additions.isEmpty || cancelled()) return;
+      final additions = _freshRadioTracks(page.tracks, cachedIds);
+      if (cancelled()) return true;
+      if (additions.isEmpty) return false;
 
       emit(
         state.copyWith(
@@ -255,7 +374,9 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
         ),
       );
       _scheduleNextTrackPrefetch(state.currentIndex);
+      return true;
     } catch (_) {
+      return false;
     } finally {
       if (fetchGen == _radioFetchGeneration) {
         _isFetchingRadio = false;

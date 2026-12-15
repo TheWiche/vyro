@@ -105,8 +105,9 @@ class _RadioFakePlayerService implements VyroAudioPlayerService {
   @override
   Future<NativePlayerStateEvent> stop() async => const NativePlayerStateEvent();
   @override
-  Future<List<VyroAudioTrack>> scanDirectories(List<String> directories) async =>
-      const [];
+  Future<List<VyroAudioTrack>> scanDirectories(
+    List<String> directories,
+  ) async => const [];
   @override
   Future<VyroAudioTrack?> readMetadata(String path) async => null;
   @override
@@ -119,8 +120,9 @@ class _RadioFakePlayerService implements VyroAudioPlayerService {
   Future<EqualizerHardwareInfo> setEqualizerBand(int band, int levelMb) async =>
       const EqualizerHardwareInfo();
   @override
-  Future<EqualizerHardwareInfo> setAllEqualizerBands(List<int> levelsMb) async =>
-      EqualizerHardwareInfo(bandLevelsMb: levelsMb);
+  Future<EqualizerHardwareInfo> setAllEqualizerBands(
+    List<int> levelsMb,
+  ) async => EqualizerHardwareInfo(bandLevelsMb: levelsMb);
   @override
   Future<EqualizerHardwareInfo> setBassBoost(int strength) async =>
       EqualizerHardwareInfo(bassStrength: strength);
@@ -173,244 +175,409 @@ void main() {
   });
 
   group('YtMusicService RDAMVM Radio & Pagination', () {
-    test('sends RDAMVM playlistId + wAEB params and parses continuation token',
-        () async {
-      final capturedBodies = <Map<String, dynamic>>[];
-      final mockHttp = MockClient((req) async {
-        final body = jsonDecode(req.body) as Map<String, dynamic>;
-        capturedBodies.add(body);
-        if (body.containsKey('continuation')) {
+    test(
+      'sends RDAMVM playlistId + wAEB params and parses continuation token',
+      () async {
+        final capturedBodies = <Map<String, dynamic>>[];
+        final mockHttp = MockClient((req) async {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          capturedBodies.add(body);
+          if (body.containsKey('continuation')) {
+            return http.Response(
+              jsonEncode({
+                'continuationContents': {
+                  'playlistPanelContinuation': {
+                    'contents': [
+                      _panelTrack('sim_3', 'Similar Three', 'Artist C'),
+                    ],
+                  },
+                },
+              }),
+              200,
+            );
+          }
           return http.Response(
             jsonEncode({
-              'continuationContents': {
-                'playlistPanelContinuation': {
-                  'contents': [
-                    _panelTrack('sim_3', 'Similar Three', 'Artist C'),
-                  ],
-                },
-              },
-            }),
-            200,
-          );
-        }
-        return http.Response(
-          jsonEncode({
-            'contents': {
-              'singleColumnMusicWatchNextResultsRenderer': {
-                'tabbedRenderer': {
-                  'watchNextTabbedResultsRenderer': {
-                    'tabs': [
-                      {
-                        'tabRenderer': {
-                          'content': {
-                            'musicQueueRenderer': {
-                              'content': {
-                                'playlistPanelRenderer': {
-                                  'contents': [
-                                    _panelTrack('seed_1', 'Seed Song', 'Seed'),
-                                    _panelTrack('sim_1', 'Similar One', 'Artist A'),
-                                    _panelTrack('sim_2', 'Similar Two', 'Artist B'),
-                                  ],
-                                  'continuations': [
-                                    {
-                                      'nextRadioContinuationData': {
-                                        'continuation': 'radio_cont_token_1',
+              'contents': {
+                'singleColumnMusicWatchNextResultsRenderer': {
+                  'tabbedRenderer': {
+                    'watchNextTabbedResultsRenderer': {
+                      'tabs': [
+                        {
+                          'tabRenderer': {
+                            'content': {
+                              'musicQueueRenderer': {
+                                'content': {
+                                  'playlistPanelRenderer': {
+                                    'contents': [
+                                      _panelTrack(
+                                        'seed_1',
+                                        'Seed Song',
+                                        'Seed',
+                                      ),
+                                      _panelTrack(
+                                        'sim_1',
+                                        'Similar One',
+                                        'Artist A',
+                                      ),
+                                      _panelTrack(
+                                        'sim_2',
+                                        'Similar Two',
+                                        'Artist B',
+                                      ),
+                                    ],
+                                    'continuations': [
+                                      {
+                                        'nextRadioContinuationData': {
+                                          'continuation': 'radio_cont_token_1',
+                                        },
                                       },
-                                    },
-                                  ],
+                                    ],
+                                  },
                                 },
                               },
                             },
                           },
                         },
-                      },
-                    ],
+                      ],
+                    },
                   },
                 },
               },
-            },
-          }),
-          200,
+            }),
+            200,
+          );
+        });
+
+        final service = YtMusicService(client: mockHttp);
+        final page1 = await service.getUpNextRadioPage(videoId: 'seed_1');
+
+        expect(capturedBodies.first['playlistId'], 'RDAMVMseed_1');
+        expect(capturedBodies.first['enablePersistentPlaylistPanel'], isTrue);
+        expect(capturedBodies.first['params'], 'wAEB');
+        expect(page1.tracks.map((t) => t.videoId), ['sim_1', 'sim_2']);
+        expect(page1.continuationToken, 'radio_cont_token_1');
+
+        final page2 = await service.getUpNextRadioPage(
+          continuationToken: page1.continuationToken,
         );
-      });
-
-      final service = YtMusicService(client: mockHttp);
-      final page1 = await service.getUpNextRadioPage(videoId: 'seed_1');
-
-      expect(capturedBodies.first['playlistId'], 'RDAMVMseed_1');
-      expect(capturedBodies.first['enablePersistentPlaylistPanel'], isTrue);
-      expect(capturedBodies.first['params'], 'wAEB');
-      expect(page1.tracks.map((t) => t.videoId), ['sim_1', 'sim_2']);
-      expect(page1.continuationToken, 'radio_cont_token_1');
-
-      final page2 = await service.getUpNextRadioPage(
-        continuationToken: page1.continuationToken,
-      );
-      expect(capturedBodies.last['continuation'], 'radio_cont_token_1');
-      expect(page2.tracks.map((t) => t.videoId), ['sim_3']);
-    });
+        expect(capturedBodies.last['continuation'], 'radio_cont_token_1');
+        expect(page2.tracks.map((t) => t.videoId), ['sim_3']);
+      },
+    );
   });
 
   group('MusicPlayerCubit Continuous Similar Radio', () {
-    test('playFromSearch launches radio when enabled and full list when toggled off',
-        () async {
-      final requestedBodies = <Map<String, dynamic>>[];
-      final mockHttp = MockClient((req) async {
-        final body = jsonDecode(req.body) as Map<String, dynamic>;
-        requestedBodies.add(body);
-        if (body.containsKey('continuation')) {
+    test(
+      'playFromSearch launches radio when enabled and full list when toggled off',
+      () async {
+        final requestedBodies = <Map<String, dynamic>>[];
+        final mockHttp = MockClient((req) async {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          requestedBodies.add(body);
+          if (body.containsKey('continuation')) {
+            return http.Response(
+              jsonEncode({
+                'contents': [
+                  _panelTrack('sim_next_1', 'Auto Next 1', 'Artist X'),
+                  _panelTrack('sim_next_2', 'Auto Next 2', 'Artist Y'),
+                ],
+              }),
+              200,
+            );
+          }
           return http.Response(
             jsonEncode({
               'contents': [
-                _panelTrack('sim_next_1', 'Auto Next 1', 'Artist X'),
-                _panelTrack('sim_next_2', 'Auto Next 2', 'Artist Y'),
+                _panelTrack('search_1', 'Chosen Song', 'Main Artist'),
+                _panelTrack('sim_1', 'Similar Vibe 1', 'Similar A'),
+                _panelTrack('sim_2', 'Similar Vibe 2', 'Similar B'),
+              ],
+              'continuations': [
+                {
+                  'nextRadioContinuationData': {'continuation': 'cont_page_2'},
+                },
               ],
             }),
             200,
           );
+        });
+
+        final fakePlayer = _RadioFakePlayerService();
+        final ytService = YtMusicService(client: mockHttp);
+        final cubit = MusicPlayerCubit(
+          playerService: fakePlayer,
+          ytMusicService: ytService,
+          streamResolver: (vid, _) async => PlaybackStreamInfo(
+            videoId: vid,
+            streamUrl: 'https://cdn.example.com/$vid.m4a',
+            userAgent: 'TestUA',
+          ),
+        );
+
+        final searchResults = const [
+          VyroAudioTrack(
+            path: 'ytm://search_1',
+            videoId: 'search_1',
+            title: 'Chosen Song',
+            artist: 'Main Artist',
+            isOnlineTrack: true,
+          ),
+          VyroAudioTrack(
+            path: 'ytm://search_2',
+            videoId: 'search_2',
+            title: 'Chosen Song (Remix)',
+            artist: 'Main Artist',
+            isOnlineTrack: true,
+          ),
+          VyroAudioTrack(
+            path: 'ytm://search_3',
+            videoId: 'search_3',
+            title: 'Chosen Song (Live)',
+            artist: 'Main Artist',
+            isOnlineTrack: true,
+          ),
+        ];
+
+        expect(cubit.state.autoRadioEnabled, isTrue);
+        await cubit.playFromSearch(
+          searchResults.first,
+          searchResults: searchResults,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+
+        expect(cubit.state.queue.map((t) => t.effectiveVideoId).toList(), [
+          'search_1',
+          'sim_1',
+          'sim_2',
+        ]);
+        expect(cubit.state.queue.any((t) => t.videoId == 'search_2'), isFalse);
+
+        // Advancing to penultimate track (index 1 -> remaining 1) auto-fetches continuation page
+        await cubit.nextTrack();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(cubit.state.queue.map((t) => t.effectiveVideoId).toList(), [
+          'search_1',
+          'sim_1',
+          'sim_2',
+          'sim_next_1',
+          'sim_next_2',
+        ]);
+
+        // Toggling auto-radio OFF restores playing the full search results list
+        await cubit.toggleAutoRadio();
+        expect(cubit.state.autoRadioEnabled, isFalse);
+        expect(SettingsService.instance.getAutoRadioSimilar(), isFalse);
+
+        await cubit.playFromSearch(
+          searchResults.first,
+          searchResults: searchResults,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(cubit.state.queue.map((t) => t.effectiveVideoId).toList(), [
+          'search_1',
+          'search_2',
+          'search_3',
+        ]);
+
+        await cubit.close();
+      },
+    );
+
+    MusicPlayerCubit radioCubit(http.Client client) => MusicPlayerCubit(
+      playerService: _RadioFakePlayerService(),
+      ytMusicService: YtMusicService(client: client),
+      streamResolver: (vid, _) async => PlaybackStreamInfo(
+        videoId: vid,
+        streamUrl: 'https://cdn.example.com/$vid.m4a',
+        userAgent: 'TestUA',
+      ),
+    );
+
+    VyroAudioTrack ytm(String id, String title, String artist) =>
+        VyroAudioTrack(
+          path: 'ytm://$id',
+          videoId: id,
+          title: title,
+          artist: artist,
+          isOnlineTrack: true,
+        );
+
+    test(
+      'skips re-uploads of songs already queued and spreads artists',
+      () async {
+        final mockHttp = MockClient((req) async {
+          return http.Response(
+            jsonEncode({
+              'contents': [
+                _panelTrack('seed', 'Seed Song', 'Main'),
+                // Same song, other video id and decorated title.
+                _panelTrack('dup', 'Seed Song (Official Video)', 'Main'),
+                _panelTrack('a1', 'Alpha', 'Band A'),
+                _panelTrack('a2', 'Beta', 'Band A'),
+                _panelTrack('a3', 'Gamma', 'Band A'),
+                _panelTrack('b1', 'Delta', 'Band B'),
+              ],
+            }),
+            200,
+          );
+        });
+        final cubit = radioCubit(mockHttp);
+        final seed = ytm('seed', 'Seed Song', 'Main');
+        await cubit.playTrack(seed, queue: [seed]);
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+
+        final ids = cubit.state.queue.map((t) => t.effectiveVideoId).toList();
+        expect(ids, isNot(contains('dup')), reason: 'same song, other upload');
+        expect(ids.where((i) => i == 'seed').length, 1);
+        // Never three songs by Band A in a row.
+        final artists = cubit.state.queue.map((t) => t.displayArtist).toList();
+        for (var i = 2; i < artists.length; i++) {
+          expect(
+            artists[i] == artists[i - 1] && artists[i] == artists[i - 2],
+            isFalse,
+            reason: artists.join(', '),
+          );
         }
-        return http.Response(
-          jsonEncode({
-            'contents': [
-              _panelTrack('search_1', 'Chosen Song', 'Main Artist'),
-              _panelTrack('sim_1', 'Similar Vibe 1', 'Similar A'),
-              _panelTrack('sim_2', 'Similar Vibe 2', 'Similar B'),
-            ],
-            'continuations': [
-              {
-                'nextRadioContinuationData': {'continuation': 'cont_page_2'},
-              },
-            ],
-          }),
-          200,
-        );
-      });
+        await cubit.close();
+      },
+    );
 
-      final fakePlayer = _RadioFakePlayerService();
-      final ytService = YtMusicService(client: mockHttp);
-      final cubit = MusicPlayerCubit(
-        playerService: fakePlayer,
-        ytMusicService: ytService,
-        streamResolver: (vid, _) async => PlaybackStreamInfo(
-          videoId: vid,
-          streamUrl: 'https://cdn.example.com/$vid.m4a',
-          userAgent: 'TestUA',
-        ),
-      );
-
-      final searchResults = const [
-        VyroAudioTrack(
-          path: 'ytm://search_1',
-          videoId: 'search_1',
-          title: 'Chosen Song',
-          artist: 'Main Artist',
-          isOnlineTrack: true,
-        ),
-        VyroAudioTrack(
-          path: 'ytm://search_2',
-          videoId: 'search_2',
-          title: 'Chosen Song (Remix)',
-          artist: 'Main Artist',
-          isOnlineTrack: true,
-        ),
-        VyroAudioTrack(
-          path: 'ytm://search_3',
-          videoId: 'search_3',
-          title: 'Chosen Song (Live)',
-          artist: 'Main Artist',
-          isOnlineTrack: true,
-        ),
-      ];
-
-      expect(cubit.state.autoRadioEnabled, isTrue);
-      await cubit.playFromSearch(
-        searchResults.first,
-        searchResults: searchResults,
-      );
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-
-      expect(
-        cubit.state.queue.map((t) => t.effectiveVideoId).toList(),
-        ['search_1', 'sim_1', 'sim_2'],
-      );
-      expect(cubit.state.queue.any((t) => t.videoId == 'search_2'), isFalse);
-
-      // Advancing to penultimate track (index 1 -> remaining 1) auto-fetches continuation page
-      await cubit.nextTrack();
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      expect(
-        cubit.state.queue.map((t) => t.effectiveVideoId).toList(),
-        ['search_1', 'sim_1', 'sim_2', 'sim_next_1', 'sim_next_2'],
-      );
-
-      // Toggling auto-radio OFF restores playing the full search results list
-      await cubit.toggleAutoRadio();
-      expect(cubit.state.autoRadioEnabled, isFalse);
-      expect(SettingsService.instance.getAutoRadioSimilar(), isFalse);
-
-      await cubit.playFromSearch(
-        searchResults.first,
-        searchResults: searchResults,
-      );
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      expect(
-        cubit.state.queue.map((t) => t.effectiveVideoId).toList(),
-        ['search_1', 'search_2', 'search_3'],
-      );
-
-      await cubit.close();
-    });
-
-    test('auto-loads more similar tracks cleanly when completing last song',
-        () async {
+    test('retries after a failed fetch instead of going silent', () async {
+      var calls = 0;
       final mockHttp = MockClient((req) async {
+        calls++;
+        if (calls <= 2) return http.Response('boom', 500);
         return http.Response(
           jsonEncode({
             'contents': [
-              _panelTrack('seed_end', 'Last Track', 'Artist'),
-              _panelTrack('auto_cont_1', 'Endless Song', 'Artist 2'),
+              _panelTrack('seed', 'Seed Song', 'Main'),
+              _panelTrack('r1', 'Recovered', 'Other'),
             ],
           }),
           200,
         );
       });
+      final cubit = radioCubit(mockHttp)
+        ..radioRetryDelays = const [
+          Duration(milliseconds: 20),
+          Duration(milliseconds: 20),
+        ];
+      final seed = ytm('seed', 'Seed Song', 'Main');
+      await cubit.playTrack(seed, queue: [seed]);
+      await Future<void>.delayed(const Duration(milliseconds: 400));
 
-      final fakePlayer = _RadioFakePlayerService();
-      final cubit = MusicPlayerCubit(
-        playerService: fakePlayer,
-        ytMusicService: YtMusicService(client: mockHttp),
-        streamResolver: (vid, _) async => PlaybackStreamInfo(
-          videoId: vid,
-          streamUrl: 'https://cdn.example.com/$vid.m4a',
-          userAgent: 'TestUA',
-        ),
-      );
-
-      final track = const VyroAudioTrack(
-        path: 'ytm://seed_end',
-        videoId: 'seed_end',
-        title: 'Last Track',
-        isOnlineTrack: true,
-      );
-
-      await cubit.toggleAutoRadio(); // false
-      await cubit.playTrack(track, queue: [track]);
-      expect(cubit.state.queue.length, 1);
-
-      await cubit.toggleAutoRadio(); // back to true
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      expect(
-        cubit.state.queue.map((t) => t.effectiveVideoId).toList(),
-        ['seed_end', 'auto_cont_1'],
-      );
-
-      // Simulate finishing track 1 and verifying playback advances to track 2
-      fakePlayer.emitCompleted(track.path);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      expect(cubit.state.currentTrack?.effectiveVideoId, 'auto_cont_1');
-      expect(cubit.state.isPlaying, isTrue);
-
+      expect(cubit.state.queue.map((t) => t.effectiveVideoId), contains('r1'));
+      expect(calls, greaterThanOrEqualTo(3));
       await cubit.close();
     });
+
+    test('does not retry once autoplay is switched off', () async {
+      var calls = 0;
+      final mockHttp = MockClient((req) async {
+        calls++;
+        return http.Response('boom', 500);
+      });
+      final cubit = radioCubit(mockHttp)
+        ..radioRetryDelays = const [Duration(milliseconds: 60)];
+      final seed = ytm('seed', 'Seed Song', 'Main');
+      await cubit.toggleAutoRadio(); // off
+      await cubit.playTrack(seed, queue: [seed]);
+      await cubit.toggleAutoRadio(); // on: first fetch fails, retry pending
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await cubit.toggleAutoRadio(); // off again cancels the retry
+      final before = calls;
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(calls, before);
+      await cubit.close();
+    });
+
+    test(
+      'tops up the queue when 3 songs remain, not only at the very end',
+      () async {
+        var calls = 0;
+        final mockHttp = MockClient((req) async {
+          calls++;
+          return http.Response(
+            jsonEncode({
+              'contents': [
+                _panelTrack('q3', 'Song 3', 'X'),
+                _panelTrack('new1', 'Fresh One', 'Y'),
+              ],
+            }),
+            200,
+          );
+        });
+        final cubit = radioCubit(mockHttp);
+        final queue = [
+          ytm('q0', 'Song 0', 'A'),
+          ytm('q1', 'Song 1', 'B'),
+          ytm('q2', 'Song 2', 'C'),
+          ytm('q3', 'Song 3', 'X'),
+        ];
+        await cubit.playTrack(queue[0], queue: queue);
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(calls, greaterThan(0));
+        expect(
+          cubit.state.queue.map((t) => t.effectiveVideoId),
+          contains('new1'),
+        );
+        await cubit.close();
+      },
+    );
+
+    test(
+      'auto-loads more similar tracks cleanly when completing last song',
+      () async {
+        final mockHttp = MockClient((req) async {
+          return http.Response(
+            jsonEncode({
+              'contents': [
+                _panelTrack('seed_end', 'Last Track', 'Artist'),
+                _panelTrack('auto_cont_1', 'Endless Song', 'Artist 2'),
+              ],
+            }),
+            200,
+          );
+        });
+
+        final fakePlayer = _RadioFakePlayerService();
+        final cubit = MusicPlayerCubit(
+          playerService: fakePlayer,
+          ytMusicService: YtMusicService(client: mockHttp),
+          streamResolver: (vid, _) async => PlaybackStreamInfo(
+            videoId: vid,
+            streamUrl: 'https://cdn.example.com/$vid.m4a',
+            userAgent: 'TestUA',
+          ),
+        );
+
+        final track = const VyroAudioTrack(
+          path: 'ytm://seed_end',
+          videoId: 'seed_end',
+          title: 'Last Track',
+          isOnlineTrack: true,
+        );
+
+        await cubit.toggleAutoRadio(); // false
+        await cubit.playTrack(track, queue: [track]);
+        expect(cubit.state.queue.length, 1);
+
+        await cubit.toggleAutoRadio(); // back to true
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(cubit.state.queue.map((t) => t.effectiveVideoId).toList(), [
+          'seed_end',
+          'auto_cont_1',
+        ]);
+
+        // Simulate finishing track 1 and verifying playback advances to track 2
+        fakePlayer.emitCompleted(track.path);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(cubit.state.currentTrack?.effectiveVideoId, 'auto_cont_1');
+        expect(cubit.state.isPlaying, isTrue);
+
+        await cubit.close();
+      },
+    );
   });
 }

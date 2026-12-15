@@ -60,6 +60,14 @@ abstract class _MusicPlayerCubitBase extends Cubit<MusicPlayerState> {
   String? _lastAutoRadioCheckedPath;
   bool _isFetchingRadio = false;
   int _radioFetchGeneration = 0;
+  int _radioRetryGeneration = 0;
+
+  /// Waits between retries when an autoplay fetch comes back empty (network
+  /// hiccup, all duplicates). Tests shorten it.
+  List<Duration> radioRetryDelays = const [
+    Duration(seconds: 4),
+    Duration(seconds: 12),
+  ];
   bool _discoveryInFlight = false;
   DateTime? _discoveryFetchedAt;
 
