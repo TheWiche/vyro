@@ -10,6 +10,10 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.drawable.Icon
 import android.media.MediaMetadata
 import android.media.session.MediaSession
@@ -34,6 +38,10 @@ class VyroPlaybackService : Service() {
 
         private const val CHANNEL_ID = "vyro_music_playback"
         private const val NOTIFICATION_ID = 41096
+
+        // Brand "Mint Pulse" #42DDB5.
+        private const val BRAND_MINT = 0xFF42DDB5.toInt()
+        private const val ART_SIZE = 512
 
         @Volatile
         private var instance: VyroPlaybackService? = null
@@ -240,6 +248,7 @@ class VyroPlaybackService : Service() {
             .apply {
                 if (art != null) {
                     putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art)
+                    putBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON, art)
                 }
             }
             .build()
@@ -320,13 +329,46 @@ class VyroPlaybackService : Service() {
             val decoded = BitmapFactory.decodeFile(
                 path,
                 BitmapFactory.Options().apply { inSampleSize = sample }
-            )
+            ) ?: return null
+            val square = toSquareArtwork(decoded)
             lastArtworkPath = path
-            cachedArtwork = decoded
-            decoded
+            cachedArtwork = square
+            square
         } catch (_: Exception) {
             null
         }
+    }
+
+    /**
+     * Square [ART_SIZE] cover for the notification and lock screen. Near-square
+     * art is centre-cropped. 16:9 video frames are shown whole over a softened
+     * copy of themselves, so the picture is not chopped or stretched.
+     */
+    private fun toSquareArtwork(src: Bitmap): Bitmap {
+        if (src.width <= 0 || src.height <= 0) return src
+        val ratio = src.width.toFloat() / src.height
+        val out = Bitmap.createBitmap(ART_SIZE, ART_SIZE, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+        val dest = Rect(0, 0, ART_SIZE, ART_SIZE)
+        if (ratio < 1.6f) {
+            // Centre-crop to a square.
+            val side = minOf(src.width, src.height)
+            val left = (src.width - side) / 2
+            val top = (src.height - side) / 2
+            canvas.drawBitmap(src, Rect(left, top, left + side, top + side), dest, paint)
+            return out
+        }
+        // Cheap blur: shrink hard, stretch back with filtering.
+        val tiny = Bitmap.createScaledBitmap(src, 16, 16, true)
+        canvas.drawBitmap(tiny, null, dest, paint)
+        canvas.drawColor(Color.argb(110, 0, 0, 0))
+        val inset = (ART_SIZE * 0.05f).toInt()
+        val cardW = ART_SIZE - inset * 2
+        val cardH = (cardW / ratio).toInt()
+        val top = (ART_SIZE - cardH) / 2
+        canvas.drawBitmap(src, null, Rect(inset, top, inset + cardW, top + cardH), paint)
+        return out
     }
 
     private fun buildNotification(): Notification {
@@ -346,7 +388,7 @@ class VyroPlaybackService : Service() {
         val stopPending = serviceActionPending(ACTION_STOP, 41095)
 
         val prevAction = Notification.Action.Builder(
-            Icon.createWithResource(this, android.R.drawable.ic_media_previous),
+            Icon.createWithResource(this, R.drawable.ic_vyro_prev),
             "Anterior",
             prevPending,
         ).build()
@@ -354,15 +396,15 @@ class VyroPlaybackService : Service() {
         val playPauseAction = Notification.Action.Builder(
             Icon.createWithResource(
                 this,
-                if (currentIsPlaying) android.R.drawable.ic_media_pause
-                else android.R.drawable.ic_media_play,
+                if (currentIsPlaying) R.drawable.ic_vyro_pause
+                else R.drawable.ic_vyro_play,
             ),
             if (currentIsPlaying) "Pausar" else "Reproducir",
             togglePending,
         ).build()
 
         val nextAction = Notification.Action.Builder(
-            Icon.createWithResource(this, android.R.drawable.ic_media_next),
+            Icon.createWithResource(this, R.drawable.ic_vyro_next),
             "Siguiente",
             nextPending,
         ).build()
@@ -390,10 +432,13 @@ class VyroPlaybackService : Service() {
         }
 
         return builder
-            .setSmallIcon(R.mipmap.ic_launcher)
+            // Monochrome VYRO glyph (the launcher icon is a full-colour mipmap,
+            // which the system flattens to a grey blob) tinted Mint Pulse.
+            .setSmallIcon(R.drawable.ic_vyro_notif_small)
+            .setColor(BRAND_MINT)
             .setContentTitle(currentTitle)
             .setContentText(currentArtist)
-            .setSubText(currentAlbum.ifBlank { "VYRO Música" })
+            .setSubText(currentAlbum.ifBlank { "Música" })
             .setContentIntent(contentPending)
             .setDeleteIntent(stopPending)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
