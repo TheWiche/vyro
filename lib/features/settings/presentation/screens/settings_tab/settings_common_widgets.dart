@@ -153,7 +153,12 @@ abstract class SettingsSectionWidget extends StatelessWidget {
   ];
 }
 
+/// Fixed 40 dp leading badge shared by every settings row, so the icon and the
+/// text start at the same x whatever the row type (switch, dropdown, folder,
+/// plain tile).
 class SettingsIconBadge extends StatelessWidget {
+  static const double size = 40;
+
   final IconData icon;
   final Color color;
 
@@ -162,7 +167,9 @@ class SettingsIconBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(8),
+      width: size,
+      height: size,
+      alignment: Alignment.center,
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(12),
@@ -260,6 +267,8 @@ class SettingsDropdownRow<T> extends StatelessWidget
     final stacked = MediaQuery.textScalerOf(context).scale(14) > 19;
 
     final labels = Column(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
@@ -295,39 +304,51 @@ class SettingsDropdownRow<T> extends StatelessWidget
       ),
     );
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: VyroDimensions.space4,
-        vertical: 10,
+    // Same geometry as a two-line ListTile (16 dp sides, 40 dp badge, 16 dp
+    // gap, 72 dp minimum height) so it lines up with the switch rows.
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 72),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: VyroDimensions.space4,
+          vertical: 8,
+        ),
+        child: stacked
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      SettingsIconBadge(icon: icon, color: iconColor),
+                      const SizedBox(width: VyroDimensions.space4),
+                      Expanded(child: labels),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      left: SettingsIconBadge.size + VyroDimensions.space4,
+                    ),
+                    child: dropdown(expanded: true),
+                  ),
+                ],
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  SettingsIconBadge(icon: icon, color: iconColor),
+                  const SizedBox(width: VyroDimensions.space4),
+                  Expanded(child: labels),
+                  const SizedBox(width: VyroDimensions.space2),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: dropdown(expanded: false),
+                  ),
+                ],
+              ),
       ),
-      child: stacked
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SettingsIconBadge(icon: icon, color: iconColor),
-                    const SizedBox(width: VyroDimensions.space4),
-                    Expanded(child: labels),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Padding(
-                  padding: const EdgeInsets.only(left: 52),
-                  child: dropdown(expanded: true),
-                ),
-              ],
-            )
-          : Row(
-              children: [
-                SettingsIconBadge(icon: icon, color: iconColor),
-                const SizedBox(width: VyroDimensions.space4),
-                Expanded(child: labels),
-                const SizedBox(width: VyroDimensions.space2),
-                dropdown(expanded: false),
-              ],
-            ),
     );
   }
 }

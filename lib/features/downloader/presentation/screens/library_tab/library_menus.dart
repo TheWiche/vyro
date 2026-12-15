@@ -239,6 +239,12 @@ class LibrarySortButton extends StatelessWidget {
     LibrarySort.size => 'Tamaño',
   };
 
+  static IconData _icon(LibrarySort s) => switch (s) {
+    LibrarySort.recent => Icons.schedule_rounded,
+    LibrarySort.name => Icons.sort_by_alpha_rounded,
+    LibrarySort.size => Icons.data_usage_rounded,
+  };
+
   @override
   Widget build(BuildContext context) {
     final size = vyroTvMinTarget(48);
@@ -248,16 +254,71 @@ class LibrarySortButton extends StatelessWidget {
         tooltip: 'Ordenar: ${_label(value)}',
         initialValue: value,
         onSelected: onChanged,
+        position: PopupMenuPosition.under,
+        offset: const Offset(0, 6),
+        elevation: 12,
         color: tokens.elevated,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        surfaceTintColor: Colors.transparent,
+        shadowColor: Colors.black.withValues(alpha: 0.5),
+        constraints: const BoxConstraints(minWidth: 210),
+        menuPadding: const EdgeInsets.all(8),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(color: tokens.border),
+        ),
         itemBuilder: (_) => [
+          PopupMenuItem<LibrarySort>(
+            enabled: false,
+            height: 32,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              'ORDENAR POR',
+              style: VyroTypography.label.copyWith(
+                fontSize: 11,
+                letterSpacing: 1.1,
+                color: tokens.textSecondary,
+              ),
+            ),
+          ),
           for (final s in LibrarySort.values)
-            PopupMenuItem(
+            PopupMenuItem<LibrarySort>(
               value: s,
-              child: Text(
-                _label(s),
-                style: VyroTypography.label.copyWith(
-                  color: s == value ? tokens.primary : tokens.textPrimary,
+              height: 48,
+              padding: EdgeInsets.zero,
+              child: Container(
+                height: 44,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: s == value
+                      ? tokens.primary.withValues(alpha: 0.14)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      _icon(s),
+                      size: 20,
+                      color: s == value ? tokens.primary : tokens.textSecondary,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        _label(s),
+                        style: VyroTypography.label.copyWith(
+                          color: s == value
+                              ? tokens.primary
+                              : tokens.textPrimary,
+                        ),
+                      ),
+                    ),
+                    if (s == value)
+                      Icon(
+                        Icons.check_rounded,
+                        size: 20,
+                        color: tokens.primary,
+                      ),
+                  ],
                 ),
               ),
             ),
