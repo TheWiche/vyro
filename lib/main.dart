@@ -35,6 +35,7 @@ void main() async {
 
   await VyroDevice.initialize();
   if (VyroDevice.isTv) {
+    VyroDevice.tvMargin = SettingsService.instance.getTvMargin();
     // TV boxes have little RAM: Flutter's default image cache (100 MiB of
     // decoded bitmaps, 1000 images) is too generous there.
     PaintingBinding.instance.imageCache

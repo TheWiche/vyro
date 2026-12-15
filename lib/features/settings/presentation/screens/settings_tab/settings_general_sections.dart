@@ -67,6 +67,28 @@ class SettingsAppearanceSection extends SettingsSectionWidget {
             },
           ),
         ),
+        if (VyroDevice.isTv)
+          SettingsEntry.row(
+            id: 'appearance.tv_margin',
+            keywords:
+                'margen margenes bordes pantalla completa overscan tv '
+                'televisor recorte',
+            row: SettingsDropdownRow<VyroTvMargin>(
+              icon: Icons.fit_screen_rounded,
+              iconColor: tokens.primary,
+              title: 'Márgenes de pantalla',
+              subtitle: 'Espacio libre en los bordes de tu TV',
+              value: VyroDevice.tvMargin,
+              items: [
+                for (final m in VyroTvMargin.values)
+                  DropdownMenuItem(value: m, child: Text(m.label)),
+              ],
+              onChanged: (val) async {
+                if (val == null) return;
+                await SettingsService.instance.setTvMargin(val);
+              },
+            ),
+          ),
       ],
     );
   }

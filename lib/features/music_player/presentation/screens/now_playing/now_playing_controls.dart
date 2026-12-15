@@ -40,8 +40,8 @@ class VyroQuietIcon extends StatelessWidget {
       onPressed: onTap,
       tooltip: tooltip,
       constraints: BoxConstraints(
-        minWidth: tv ? 56 : 44,
-        minHeight: tv ? 56 : 44,
+        minWidth: tv ? 48 : 44,
+        minHeight: tv ? 48 : 44,
       ),
       padding: EdgeInsets.zero,
       style: nowPlayingTvIconStyle(tokens),
@@ -50,7 +50,7 @@ class VyroQuietIcon extends StatelessWidget {
         child: Icon(
           icon,
           key: ValueKey('$icon$active'),
-          size: tv ? size * 1.15 : size,
+          size: tv ? size * 1.05 : size,
           color: color,
         ),
       ),
@@ -165,7 +165,7 @@ class VyroChoicePill extends StatelessWidget {
       child: AnimatedContainer(
         duration: nowPlayingMotion(tokens, VyroMotion.base),
         curve: VyroMotion.snap,
-        constraints: BoxConstraints(minHeight: tv ? 56 : 44),
+        constraints: BoxConstraints(minHeight: tv ? 48 : 44),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
         decoration: BoxDecoration(
           color: selected ? tokens.primary : tokens.elevated,

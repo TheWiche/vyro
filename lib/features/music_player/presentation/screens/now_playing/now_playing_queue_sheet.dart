@@ -10,6 +10,7 @@ import '../../../../../shared/widgets/vyro_pulse.dart';
 import '../../bloc/music_player_cubit.dart';
 import '../../bloc/music_player_state.dart';
 import 'now_playing_controls.dart';
+import 'now_playing_queue.dart';
 import 'now_playing_queue_lift.dart';
 import 'now_playing_styles.dart';
 
@@ -92,28 +93,38 @@ class _QueueSheetBodyState extends State<_QueueSheetBody> {
             const VyroSheetHandle(),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 18, 16, 10),
-              child: Row(
-                children: [
-                  Flexible(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'A continuación',
-                          style: nowPlayingSheetTitle(tokens),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${liveState.queue.length} canciones en la cola',
-                          style: VyroTypography.bodyMedium.copyWith(
-                            color: tokens.textSecondary,
+              child: LayoutBuilder(
+                builder: (context, c) => Row(
+                  children: [
+                    // The title never wraps letter by letter: it takes what
+                    // the toggle leaves and the toggle shrinks to "Auto" on
+                    // narrow screens.
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'A continuación',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: nowPlayingSheetTitle(tokens),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 2),
+                          Text(
+                            '${liveState.queue.length} canciones en la cola',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: VyroTypography.bodyMedium.copyWith(
+                              color: tokens.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const Flexible(flex: 2, child: VyroAutoplayToggle()),
-                ],
+                    const SizedBox(width: 12),
+                    VyroAutoplayToggle(compact: c.maxWidth < 520),
+                  ],
+                ),
               ),
             ),
             if (liveState.isLoadingRadio)
@@ -239,6 +250,24 @@ class _QueueSheetBodyState extends State<_QueueSheetBody> {
     void playAndClose() {
       cubit.playQueueIndex(index);
       Navigator.of(widget.sheetContext).pop();
+    }
+
+    if (tv) {
+      // TV: same row as the in-player queue (D-pad reachable Mover / Quitar).
+      return NowPlayingQueueRow(
+        key: ValueKey('q_${index}_${item.path}'),
+        tokens: tokens,
+        index: index,
+        item: item,
+        isCurrent: isCurrent,
+        isPlaying: liveState.isPlaying,
+        onPlay: playAndClose,
+        onRemove: () => cubit.removeFromQueue(index),
+        onLift: () => lift.toggle(index),
+        lifted: lifted,
+        focusNode: lift.rowNode(index),
+        autofocus: isCurrent,
+      );
     }
 
     final tile = ListTile(

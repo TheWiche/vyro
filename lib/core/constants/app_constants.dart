@@ -84,6 +84,7 @@ class AppConstants {
   static const String prefCrossfadeSeconds = 'pref_vyro_crossfade_seconds_v1';
   // Skip long dead air between songs (default ON).
   static const String prefSkipSilence = 'pref_vyro_skip_silence_v1';
+  static const String prefTvMargin = 'pref_vyro_tv_margin_v1';
   static const String prefStreamingQuality = 'pref_vyro_streaming_quality_v1';
   static const String prefCachedYtMusicTracks =
       'pref_vyro_cached_yt_music_tracks_v1';

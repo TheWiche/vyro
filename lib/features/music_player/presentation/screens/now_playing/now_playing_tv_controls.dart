@@ -125,7 +125,7 @@ bool _isSelectKey(LogicalKeyboardKey k) =>
     k == LogicalKeyboardKey.numpadEnter ||
     k == LogicalKeyboardKey.gameButtonA;
 
-/// TV "-10 s" / "+10 s" button (56 dp). One step per press; while the OK key
+/// TV "-10 s" / "+10 s" button (48 dp). One step per press; while the OK key
 /// stays held it repeats every [kNowPlayingTvSkipRepeat], accelerating up to
 /// [kNowPlayingTvSkipMaxSeconds].
 class NowPlayingTvSkipButton extends StatefulWidget {
@@ -192,8 +192,8 @@ class _NowPlayingTvSkipButtonState extends State<NowPlayingTvSkipButton> {
             behavior: HitTestBehavior.opaque,
             onTap: () => _step(kNowPlayingTvSkipSeconds),
             child: Container(
-              width: 56,
-              height: 56,
+              width: 48,
+              height: 48,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
@@ -209,7 +209,7 @@ class _NowPlayingTvSkipButtonState extends State<NowPlayingTvSkipButton> {
                 widget.forward
                     ? Icons.forward_10_rounded
                     : Icons.replay_10_rounded,
-                size: 34,
+                size: 28,
                 color: tokens.textPrimary,
               ),
             ),
@@ -252,7 +252,7 @@ class NowPlayingTvControls extends StatelessWidget {
             icon: Icons.skip_previous_rounded,
             active: false,
             plain: true,
-            size: 34,
+            size: 28,
             tooltip: 'Anterior',
             onTap: cubit.previousTrack,
           ),
@@ -263,7 +263,7 @@ class NowPlayingTvControls extends StatelessWidget {
             tokens: tokens,
             isPlaying: state.isPlaying,
             onTap: cubit.togglePlayPause,
-            size: 72,
+            size: 60,
             focusNode: playNode,
           ),
           gap,
@@ -274,16 +274,16 @@ class NowPlayingTvControls extends StatelessWidget {
             icon: Icons.skip_next_rounded,
             active: false,
             plain: true,
-            size: 34,
+            size: 28,
             tooltip: 'Siguiente',
             onTap: cubit.nextTrack,
           ),
-          const SizedBox(width: 20),
+          const SizedBox(width: 16),
           VyroQuietIcon(
             tokens: tokens,
             icon: moreOpen ? Icons.expand_less_rounded : Icons.tune_rounded,
             active: moreOpen,
-            size: 26,
+            size: 22,
             tooltip: moreOpen ? 'Ocultar opciones' : 'Más opciones',
             onTap: onToggleMore,
           ),
@@ -377,7 +377,7 @@ class NowPlayingTvTools extends StatelessWidget {
             tooltip: 'Detalles de la canción',
             onTap: () => showNowPlayingTrackInfo(context, tokens, track),
           ),
-          const VyroAutoplayToggle(),
+          const VyroAutoplayToggle(compact: true),
         ],
       ),
     );

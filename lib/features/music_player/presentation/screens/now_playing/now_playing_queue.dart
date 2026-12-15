@@ -70,25 +70,27 @@ class _NowPlayingDesktopQueueState extends State<NowPlayingDesktopQueue> {
           builder: (context, lift) => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      state.isLoadingRadio
-                          ? 'Buscando canciones similares...'
-                          : '${state.queue.length} canciones en la cola',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: VyroTypography.bodyMedium.copyWith(
-                        color: state.isLoadingRadio
-                            ? tokens.primary
-                            : tokens.textSecondary,
+              LayoutBuilder(
+                builder: (context, c) => Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        state.isLoadingRadio
+                            ? 'Buscando canciones similares...'
+                            : '${state.queue.length} canciones en la cola',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: VyroTypography.bodyMedium.copyWith(
+                          color: state.isLoadingRadio
+                              ? tokens.primary
+                              : tokens.textSecondary,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Flexible(flex: 2, child: VyroAutoplayToggle()),
-                ],
+                    const SizedBox(width: 8),
+                    VyroAutoplayToggle(compact: c.maxWidth < 420),
+                  ],
+                ),
               ),
               const SizedBox(height: 6),
               if (lift.isLifted) VyroQueueLiftHint(tokens: tokens),
@@ -120,7 +122,7 @@ class _NowPlayingDesktopQueueState extends State<NowPlayingDesktopQueue> {
                             isPlaying: state.isPlaying,
                             onPlay: () => cubit.playQueueIndex(index),
                             onRemove: () => cubit.removeFromQueue(index),
-                            onActivate: tv ? () => lift.toggle(index) : null,
+                            onLift: tv ? () => lift.toggle(index) : null,
                             lifted: lift.liftedIndex == index,
                             focusNode: tv ? lift.rowNode(index) : null,
                           );
@@ -144,12 +146,14 @@ class NowPlayingQueueRow extends StatefulWidget {
   final VoidCallback onPlay;
   final VoidCallback onRemove;
 
-  /// TV only: Select action (lifts / drops the row). Falls back to [onPlay].
-  final VoidCallback? onActivate;
+  /// TV only: picks the row up / drops it for D-pad reordering. Shown as its
+  /// own "Mover" button next to the row; Select on the row itself plays it.
+  final VoidCallback? onLift;
 
   /// TV only: the row is picked up and being moved with the D-pad.
   final bool lifted;
   final FocusNode? focusNode;
+  final bool autofocus;
 
   const NowPlayingQueueRow({
     super.key,
@@ -160,9 +164,10 @@ class NowPlayingQueueRow extends StatefulWidget {
     required this.isPlaying,
     required this.onPlay,
     required this.onRemove,
-    this.onActivate,
+    this.onLift,
     this.lifted = false,
     this.focusNode,
+    this.autofocus = false,
   });
 
   @override
@@ -217,7 +222,7 @@ class _NowPlayingQueueRowState extends State<NowPlayingQueueRow> {
     }
 
     final tv = VyroDevice.isTv;
-    final onTap = widget.onActivate ?? widget.onPlay;
+    final onTap = widget.onPlay;
     Widget row = MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hover = true),
@@ -295,63 +300,110 @@ class _NowPlayingQueueRowState extends State<NowPlayingQueueRow> {
                     color: tokens.primary,
                   ),
                 ),
-              if (tv && !isCurrent)
-                IconButton(
-                  onPressed: widget.onPlay,
-                  tooltip: 'Reproducir esta canción',
-                  constraints: const BoxConstraints(
-                    minWidth: 40,
-                    minHeight: 40,
-                  ),
-                  padding: EdgeInsets.zero,
-                  style: nowPlayingTvIconStyle(tokens),
-                  icon: Icon(
-                    Icons.play_arrow_rounded,
-                    size: 22,
-                    color: tokens.textSecondary,
-                  ),
-                ),
-              Visibility(
-                visible: _hover || tv,
-                maintainSize: true,
-                maintainState: true,
-                maintainAnimation: true,
-                child: IconButton(
-                  onPressed: widget.onRemove,
-                  tooltip: 'Quitar de la cola',
-                  constraints: const BoxConstraints(
-                    minWidth: 40,
-                    minHeight: 40,
-                  ),
-                  padding: EdgeInsets.zero,
-                  style: nowPlayingTvIconStyle(tokens),
-                  icon: Icon(
-                    Icons.close_rounded,
-                    size: 20,
-                    color: tokens.textSecondary,
+              // On TV the actions live OUTSIDE the focus target (see below): a
+              // button nested in the row can never be reached with the D-pad
+              // because directional focus only looks for targets beside the
+              // current one, not inside it.
+              if (!tv)
+                Visibility(
+                  visible: _hover,
+                  maintainSize: true,
+                  maintainState: true,
+                  maintainAnimation: true,
+                  child: IconButton(
+                    onPressed: widget.onRemove,
+                    tooltip: 'Quitar de la cola',
+                    constraints: const BoxConstraints(
+                      minWidth: 40,
+                      minHeight: 40,
+                    ),
+                    padding: EdgeInsets.zero,
+                    style: nowPlayingTvIconStyle(tokens),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 20,
+                      color: tokens.textSecondary,
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ),
       ),
     );
     if (tv) {
-      row = VyroFocusable(
-        focusNode: widget.focusNode,
-        onTap: onTap,
-        onLongPress: widget.onRemove,
-        borderRadius: 16,
-        focusScale: 1.0,
-        ringWidth: 2,
-        semanticLabel: item.title,
-        child: row,
+      row = Row(
+        children: [
+          Expanded(
+            child: VyroFocusable(
+              focusNode: widget.focusNode,
+              autofocus: widget.autofocus,
+              onTap: onTap,
+              borderRadius: 16,
+              focusScale: 1.0,
+              ringWidth: 2,
+              semanticLabel: item.title,
+              child: row,
+            ),
+          ),
+          const SizedBox(width: 6),
+          if (widget.onLift != null)
+            NowPlayingQueueRowAction(
+              tokens: tokens,
+              icon: widget.lifted
+                  ? Icons.check_rounded
+                  : Icons.swap_vert_rounded,
+              label: widget.lifted ? 'Soltar aquí' : 'Mover de lugar',
+              onTap: widget.onLift!,
+            ),
+          NowPlayingQueueRowAction(
+            tokens: tokens,
+            icon: Icons.close_rounded,
+            label: 'Quitar de la cola',
+            onTap: widget.onRemove,
+          ),
+        ],
       );
     }
     return VyroQueueLiftVisible(
       lifted: lifted,
       child: Padding(padding: const EdgeInsets.only(bottom: 4), child: row),
+    );
+  }
+}
+
+/// Small round D-pad target that sits beside a TV queue row (Mover / Quitar).
+/// 48 dp, same double focus ring as every other TV control.
+class NowPlayingQueueRowAction extends StatelessWidget {
+  final VyroThemeTokens tokens;
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const NowPlayingQueueRowAction({
+    super.key,
+    required this.tokens,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return VyroFocusable(
+      onTap: onTap,
+      borderRadius: 24,
+      focusScale: 1.0,
+      ringWidth: 2,
+      semanticLabel: label,
+      child: Tooltip(
+        message: label,
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Icon(icon, size: 22, color: tokens.textSecondary),
+        ),
+      ),
     );
   }
 }

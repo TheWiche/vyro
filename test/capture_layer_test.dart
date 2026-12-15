@@ -17,6 +17,8 @@ class _HostState extends State<_Host> {
   bool tickers = true;
   int taps = 0;
 
+  void update(VoidCallback fn) => setState(fn);
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -54,9 +56,9 @@ void main() {
     await tester.pumpWidget(app());
     final state = tester.state<_HostState>(find.byType(_Host));
 
-    state.setState(() => state.open = true);
+    state.update(() => state.open = true);
     await tester.pumpAndSettle();
-    state.setState(() => state.open = false);
+    state.update(() => state.open = false);
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('behind')));
@@ -70,16 +72,16 @@ void main() {
     await tester.pumpWidget(app());
     final state = tester.state<_HostState>(find.byType(_Host));
 
-    state.setState(() => state.open = true);
+    state.update(() => state.open = true);
     await tester.pumpAndSettle();
 
     // Another route covers the screen right as the layer closes.
-    state.setState(() {
+    state.update(() {
       state.tickers = false;
       state.open = false;
     });
     await tester.pump();
-    state.setState(() => state.tickers = true);
+    state.update(() => state.tickers = true);
     await tester.pump();
 
     await tester.tap(find.byKey(const Key('behind')));
@@ -93,13 +95,13 @@ void main() {
     await tester.pumpWidget(app());
     final state = tester.state<_HostState>(find.byType(_Host));
 
-    state.setState(() => state.open = true);
+    state.update(() => state.open = true);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('field')));
     await tester.pump();
     expect(FocusManager.instance.primaryFocus?.hasPrimaryFocus, isTrue);
 
-    state.setState(() => state.open = false);
+    state.update(() => state.open = false);
     await tester.pumpAndSettle();
 
     final focusedContext = FocusManager.instance.primaryFocus?.context;

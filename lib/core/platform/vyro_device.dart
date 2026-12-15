@@ -7,6 +7,26 @@ import '../services/native_platform_service.dart';
 /// Form factor the UI is laid out for.
 enum VyroFormFactor { phone, desktop, tv }
 
+/// How much of the TV edge is kept clear of content (overscan margin).
+/// Backgrounds always paint edge to edge; only content respects it.
+enum VyroTvMargin {
+  none(0, 0, 'Sin márgenes'),
+  normal(0.02, 0.025, 'Normal'),
+  wide(0.05, 0.05, 'Amplio');
+
+  const VyroTvMargin(this.horizontal, this.vertical, this.label);
+
+  /// Fraction of the screen width / height kept clear on each side.
+  final double horizontal;
+  final double vertical;
+  final String label;
+
+  static VyroTvMargin parse(String? raw) => VyroTvMargin.values.firstWhere(
+    (m) => m.name == raw,
+    orElse: () => VyroTvMargin.normal,
+  );
+}
+
 /// Resolves what kind of device VYRO runs on.
 ///
 /// TV is detected natively (UiModeManager / leanback feature) once at startup
@@ -50,13 +70,18 @@ class VyroDevice {
         : VyroFormFactor.phone;
   }
 
-  /// Action-safe margins for TV overscan (5% of each axis, per Android TV guidance).
+  /// User-chosen TV margin (Ajustes > Márgenes de pantalla). Modern TVs show
+  /// the whole panel, so the default is small; "Amplio" is the classic 5%
+  /// for sets that still overscan.
+  static VyroTvMargin tvMargin = VyroTvMargin.normal;
+
+  /// Margins that keep TV content clear of the screen edge (see [tvMargin]).
   static EdgeInsets tvSafeInsets(BuildContext context) {
     if (!_isTv) return EdgeInsets.zero;
     final size = MediaQuery.sizeOf(context);
     return EdgeInsets.symmetric(
-      horizontal: size.width * 0.05,
-      vertical: size.height * 0.05,
+      horizontal: size.width * tvMargin.horizontal,
+      vertical: size.height * tvMargin.vertical,
     );
   }
 }

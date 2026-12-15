@@ -18,6 +18,9 @@ import 'now_playing_queue_lift.dart';
 import 'now_playing_styles.dart';
 import 'now_playing_tv_controls.dart';
 
+/// Height reserved under the progress line for the "Siguiente" card.
+const double _nextUpSlot = 92;
+
 /// Idle time after which the revealed TV controls fade away again.
 const Duration kNowPlayingTvAutoHide = Duration(seconds: 6);
 
@@ -189,6 +192,10 @@ class _NowPlayingTvLayoutState extends State<NowPlayingTvLayout>
         child: Focus(
           focusNode: _calmNode,
           autofocus: true,
+          // It owns the keys while the controls are hidden, but it spans the
+          // whole screen: left in the traversal order it became the closest
+          // "target below / beside" of every button and stole D-pad focus.
+          skipTraversal: true,
           onKeyEvent: _onCalmKey,
           child: GestureDetector(
             behavior: HitTestBehavior.translucent,
@@ -196,23 +203,44 @@ class _NowPlayingTvLayoutState extends State<NowPlayingTvLayout>
             // does not swallow the labels of everything inside.
             excludeFromSemantics: true,
             onTap: _controls ? null : _reveal,
-            child: AnimatedContainer(
-              duration: nowPlayingMotion(tokens, VyroMotion.slow),
-              curve: VyroMotion.settle,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [widget.wash, tokens.background],
-                  stops: const [0.0, 0.9],
+            // Backdrop and content are separate layers: the gradient repaints
+            // on its own while it cross-fades between songs, and never drags
+            // the (heavier) content with it.
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                RepaintBoundary(
+                  child: AnimatedContainer(
+                    duration: nowPlayingMotion(
+                      tokens,
+                      const Duration(milliseconds: 600),
+                    ),
+                    curve: VyroMotion.settle,
+                    decoration: BoxDecoration(
+                      // Cover colour washes in from the top-left and settles
+                      // into the app background.
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          widget.wash,
+                          Color.lerp(widget.wash, tokens.background, 0.6)!,
+                          tokens.background,
+                        ],
+                        stops: const [0.0, 0.5, 1.0],
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-              child: SafeArea(
-                minimum: insets,
-                child: LayoutBuilder(
-                  builder: (context, c) => _buildBody(context, c, track),
+                RepaintBoundary(
+                  child: SafeArea(
+                    minimum: insets,
+                    child: LayoutBuilder(
+                      builder: (context, c) => _buildBody(context, c, track),
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ),
@@ -232,7 +260,12 @@ class _NowPlayingTvLayoutState extends State<NowPlayingTvLayout>
     final artistSize = (titleSize * 0.55).clamp(18.0, 30.0);
     // Space the (title + artist + progress) block can take, so the revealed
     // controls fit below it without overflowing.
-    final blockReserve = (titleSize * 2.2 + artistSize * 1.3 + 21) * scale + 96;
+    // Roomy screens reserve a slot for "Siguiente" under the progress line;
+    // short screens / big text float it over the corner instead.
+    final inlineNext = c.maxHeight >= 640 && scale < 1.3;
+    final slot = inlineNext ? _nextUpSlot : 0.0;
+    final blockReserve =
+        (titleSize * 2.2 + artistSize * 1.3 + 21) * scale + 96 + slot;
     // Always room for the transport row (18 + 72 + 10) plus a sliver of queue.
     final lowerHeight = (c.maxHeight - blockReserve).clamp(120.0, 560.0);
     final rightWidth = math.max(0.0, c.maxWidth - cover - 48);
@@ -255,21 +288,36 @@ class _NowPlayingTvLayoutState extends State<NowPlayingTvLayout>
                   _buildHeader(track, titleSize, artistSize),
                   const SizedBox(height: 22),
                   NowPlayingTvProgress(tokens: tokens),
+                  // "Siguiente" sits right under the progress line, in a slot
+                  // that is always reserved so the block never jumps when the
+                  // card slides in, and that stays visible with controls on.
+                  if (inlineNext)
+                    SizedBox(
+                      height: slot,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: NowPlayingNextUp(
+                          tokens: tokens,
+                          maxWidth: math.min(480.0, rightWidth),
+                        ),
+                      ),
+                    ),
                   _buildLower(track, lowerHeight),
                 ],
               ),
-              Positioned(
-                left: 0,
-                bottom: 0,
-                child: AnimatedOpacity(
-                  duration: nowPlayingMotion(tokens, VyroMotion.fast),
-                  opacity: _controls ? 0 : 1,
-                  child: NowPlayingNextUp(
-                    tokens: tokens,
-                    maxWidth: math.min(440.0, rightWidth),
+              if (!inlineNext)
+                Positioned(
+                  left: 0,
+                  bottom: 0,
+                  child: AnimatedOpacity(
+                    duration: nowPlayingMotion(tokens, VyroMotion.fast),
+                    opacity: _controls ? 0 : 1,
+                    child: NowPlayingNextUp(
+                      tokens: tokens,
+                      maxWidth: math.min(440.0, rightWidth),
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ),

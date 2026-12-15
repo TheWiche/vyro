@@ -143,7 +143,9 @@ class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
               return LayoutBuilder(
                 builder: (context, outer) {
                   final desktop = outer.maxWidth >= 820 || VyroDevice.isTv;
-                  final wash = tint == null
+                  final wash = VyroDevice.isTv
+                      ? nowPlayingBackdrop(tint, tokens.background, 0.62)
+                      : tint == null
                       ? tokens.background
                       : Color.lerp(
                           tokens.background,

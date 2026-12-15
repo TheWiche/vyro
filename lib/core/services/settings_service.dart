@@ -15,6 +15,7 @@ part 'settings_service/onboarding_settings.dart';
 part 'settings_service/playback_settings.dart';
 part 'settings_service/recognition_settings.dart';
 part 'settings_service/skip_silence_settings.dart';
+part 'settings_service/tv_settings.dart';
 
 /// SettingsService — singleton wrapper around SharedPreferences.
 /// Stores and retrieves user-facing app preferences across isolates.

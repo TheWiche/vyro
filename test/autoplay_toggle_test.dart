@@ -286,7 +286,7 @@ void main() {
       );
       await tester.pump();
       final toggle = find.byType(VyroAutoplayToggle);
-      expect(tester.getSize(toggle).height, greaterThanOrEqualTo(56));
+      expect(tester.getSize(toggle).height, greaterThanOrEqualTo(48));
       expect(find.text('Reproducción automática'), findsOneWidget);
       expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
       final sem = tester.getSemantics(find.byType(VyroAutoplaySwitch));

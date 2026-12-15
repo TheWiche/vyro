@@ -39,9 +39,7 @@ List<Widget> nowPlayingTrackInfoRows(
     _infoRow(
       'Origen',
       track.isStreamTrack
-          ? (track.isCachedOffline
-                ? 'En caché offline'
-                : 'En streaming')
+          ? (track.isCachedOffline ? 'En caché offline' : 'En streaming')
           : 'Archivo guardado en el dispositivo',
       tokens,
     ),

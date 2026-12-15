@@ -12,16 +12,27 @@ import 'vyro_focusable.dart';
 /// Visible label of the autoplay feature ("Reproducción automática").
 const String kAutoplayLabel = 'Reproducción automática';
 
+/// Short visible label for tight headers (the full label stays the semantics
+/// label, so screen readers always hear "Reproducción automática").
+const String kAutoplayShortLabel = 'Auto';
+
 /// Small labeled switch that turns autoplay on/off from the Now Playing queue
 /// area. Bound to the [MusicPlayerCubit] found in the widget tree; use
 /// [VyroAutoplaySwitch] for a cubit-free version.
 ///
-/// D-pad focusable (VyroFocusable), >= 48 dp (56 dp on TV), one Semantics node
+/// D-pad focusable (VyroFocusable), >= 48 dp, one Semantics node
 /// announcing the label and toggled state.
 class VyroAutoplayToggle extends StatelessWidget {
-  const VyroAutoplayToggle({super.key, this.autofocus = false});
+  const VyroAutoplayToggle({
+    super.key,
+    this.autofocus = false,
+    this.compact = false,
+  });
 
   final bool autofocus;
+
+  /// Shows the short "Auto" label (phone queue header, TV tools).
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -31,6 +42,7 @@ class VyroAutoplayToggle extends StatelessWidget {
       builder: (context, enabled) => VyroAutoplaySwitch(
         value: enabled,
         autofocus: autofocus,
+        compact: compact,
         onChanged: cubit.setAutoplayEnabled,
       ),
     );
@@ -44,11 +56,13 @@ class VyroAutoplaySwitch extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.autofocus = false,
+    this.compact = false,
   });
 
   final bool value;
   final ValueChanged<bool> onChanged;
   final bool autofocus;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -57,8 +71,8 @@ class VyroAutoplaySwitch extends StatelessWidget {
     void toggle() => onChanged(!value);
 
     final body = Container(
-      constraints: BoxConstraints(minHeight: tv ? 56 : 48),
-      padding: const EdgeInsets.only(left: 16, right: 8),
+      constraints: BoxConstraints(minHeight: 48),
+      padding: EdgeInsets.only(left: compact ? 14 : 16, right: 8),
       decoration: BoxDecoration(
         color: tokens.elevated,
         borderRadius: VyroDimensions.radiusLarge,
@@ -68,11 +82,11 @@ class VyroAutoplaySwitch extends StatelessWidget {
         children: [
           Flexible(
             child: Text(
-              kAutoplayLabel,
-              maxLines: 2,
+              compact ? kAutoplayShortLabel : kAutoplayLabel,
+              maxLines: compact ? 1 : 2,
               overflow: TextOverflow.ellipsis,
               style: VyroTypography.label.copyWith(
-                fontSize: tv ? 16 : 14,
+                fontSize: tv ? 15 : 14,
                 color: value ? tokens.textPrimary : tokens.textSecondary,
               ),
             ),
@@ -100,7 +114,7 @@ class VyroAutoplaySwitch extends StatelessWidget {
         autofocus: autofocus,
         onTap: toggle,
         borderRadius: 18,
-        focusScale: tv ? 1.04 : 1.0,
+        focusScale: 1.0,
         child: body,
       ),
     );

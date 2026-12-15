@@ -192,8 +192,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       await _key(tester, LogicalKeyboardKey.select);
 
-      // Lift a queue row (Select on it): focus now lives in the queue.
-      await tester.tap(find.text('Segunda').first);
+      // Lift a queue row (its "Mover" button): focus now lives in the queue.
+      await tester.tap(find.byTooltip('Mover de lugar').at(1));
       await _settle(tester, 300);
       expect(find.textContaining('Sube o baja'), findsWidgets);
       await tester.pump(const Duration(seconds: 8));
@@ -207,6 +207,57 @@ void main() {
       await _dispose(tester);
     });
 
+    testWidgets('Right from Play stays on the transport row', (tester) async {
+      _view(tester, const Size(1280, 720));
+      final cubit = await _cubit();
+      await tester.pumpWidget(_app(cubit));
+      await tester.pump(const Duration(milliseconds: 600));
+      await _key(tester, LogicalKeyboardKey.select); // reveal on Play
+      expect(_focusIn<VyroPlayMorphButton>(), isTrue);
+
+      await _key(tester, LogicalKeyboardKey.arrowRight);
+      expect(_focusIn<NowPlayingTvSkipButton>(), isTrue, reason: '+10 s');
+      expect(_focusIn<NowPlayingDesktopQueue>(), isFalse);
+      await _key(tester, LogicalKeyboardKey.arrowLeft);
+      expect(_focusIn<VyroPlayMorphButton>(), isTrue, reason: 'back on Play');
+      await _dispose(tester);
+    });
+
+    testWidgets('queue row actions are reachable with Right / Left', (
+      tester,
+    ) async {
+      _view(tester, const Size(1280, 720));
+      final cubit = await _cubit();
+      await tester.pumpWidget(_app(cubit));
+      await tester.pump(const Duration(milliseconds: 600));
+      await _key(tester, LogicalKeyboardKey.select); // reveal on Play
+
+      await _key(tester, LogicalKeyboardKey.arrowDown); // into the queue
+      String? focusedLabel() {
+        final ctx = FocusManager.instance.primaryFocus?.context;
+        if (ctx == null) return null;
+        String? label;
+        ctx.visitAncestorElements((e) {
+          final w = e.widget;
+          if (w is Semantics && w.properties.label != null) {
+            label = w.properties.label;
+            return false;
+          }
+          return true;
+        });
+        return label;
+      }
+
+      expect(focusedLabel(), isNot('Mover de lugar'));
+      await _key(tester, LogicalKeyboardKey.arrowRight);
+      expect(focusedLabel(), 'Mover de lugar');
+      await _key(tester, LogicalKeyboardKey.arrowRight);
+      expect(focusedLabel(), 'Quitar de la cola');
+      await _key(tester, LogicalKeyboardKey.arrowLeft);
+      expect(focusedLabel(), 'Mover de lugar');
+      await _dispose(tester);
+    });
+
     testWidgets('+10 s / -10 s buttons seek through the player', (
       tester,
     ) async {
@@ -217,8 +268,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       await _key(tester, LogicalKeyboardKey.select);
 
-      expect(tester.getSize(_skipForward), const Size(56, 56));
-      expect(tester.getSize(_skipBack), const Size(56, 56));
+      expect(tester.getSize(_skipForward), const Size(48, 48));
+      expect(tester.getSize(_skipBack), const Size(48, 48));
 
       await tester.tap(_skipForward);
       await tester.pump();
@@ -364,7 +415,7 @@ void main() {
       await _key(tester, LogicalKeyboardKey.select);
 
       // Lift a row; Back cancels the move and keeps the controls.
-      await tester.tap(find.text('Segunda').first);
+      await tester.tap(find.byTooltip('Mover de lugar').at(1));
       await _settle(tester, 300);
       await tester.binding.handlePopRoute();
       await _settle(tester, 300);
@@ -380,7 +431,7 @@ void main() {
       await _dispose(tester);
     });
 
-    testWidgets('revealed controls pass the a11y audit (56 dp targets)', (
+    testWidgets('revealed controls pass the a11y audit (48 dp targets)', (
       tester,
     ) async {
       _view(tester, const Size(1280, 720));
@@ -403,8 +454,8 @@ void main() {
         _skipForward,
       ]) {
         final size = tester.getSize(f.first);
-        expect(size.width, greaterThanOrEqualTo(56), reason: '$f');
-        expect(size.height, greaterThanOrEqualTo(56), reason: '$f');
+        expect(size.width, greaterThanOrEqualTo(48), reason: '$f');
+        expect(size.height, greaterThanOrEqualTo(48), reason: '$f');
       }
       expect(find.bySemanticsLabel('Retroceder 10 segundos'), findsOneWidget);
       expect(find.bySemanticsLabel('Adelantar 10 segundos'), findsOneWidget);
