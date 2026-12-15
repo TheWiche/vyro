@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-15T21:50:47.483Z",
+  "generatedAt": "2026-12-15T21:51:52.790Z",
   "repo": "TheWiche/vyro",
   "channels": {
     "android": {
@@ -204,23 +204,31 @@
       ]
     },
     "windows": {
-      "version": "3.9.0",
-      "tag": "windows-v3.9.0",
-      "title": "VYRO v3.9.0 (Windows)",
-      "notes": "Reproducción automática, silencios recortados y un reproductor con tarjeta \"Siguiente\".\n\n## Novedades\n- \"Radio similar\" ahora se llama \"Reproducción automática\" y se puede activar o desactivar en Ajustes y desde la cola\n- Tarjeta \"Siguiente\" con portada y nombre en los últimos segundos de cada canción, en la vista grande del reproductor\n- Nuevo ajuste \"Omitir silencios entre canciones\" para recortar silencios largos al inicio y al final\n- Cambio de título y artista con transición suave al pasar de canción\n\n## Mejoras\n- Se quitaron las menciones a YouTube Music en textos de la app\n- Mensajes de error y estados vacíos más claros",
-      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/windows-v3.9.0",
-      "publishedAt": "2026-12-12T09:24:19Z",
+      "version": "3.10.0",
+      "tag": "windows-v3.10.0",
+      "title": "VYRO v3.10.0 (Windows)",
+      "notes": "Reproductor grande más limpio, confirmación al cerrar y menos errores de audio.\n\n## Novedades\n- Al cerrar la ventana (X o Alt+F4) VYRO pregunta antes y avisa si hay música o descargas activas; se puede desactivar en Ajustes\n- Reproductor grande simplificado: portada, título, progreso y controles. La cola y la información se abren aparte con \"A continuación\"\n- Menú \"…\" con ecualizador, velocidad, temporizador, playlist, compartir y detalles\n- Las carátulas se ven más nítidas y las de video se muestran completas\n\n## Mejoras\n- Negro puro (AMOLED) activado por defecto en instalaciones nuevas\n- Los ajustes quedan alineados, incluida la fila del formato MP3\n- Nuevo menú para ordenar la biblioteca por Recientes, Nombre o Tamaño\n- El instalador incluye la información completa del editor\n\n## Correcciones\n- Se acabó el error rojo \"Audio filter initialization failed\": VYRO sigue reproduciendo sin el filtro y no muestra direcciones largas\n- Se corrigió un posible bloqueo de la pantalla después de \"Guardar por enlace\"",
+      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/windows-v3.10.0",
+      "publishedAt": "2026-12-15T21:51:20Z",
       "assets": [
         {
-          "name": "vyro_v3.9.0_windows_x64_setup.exe",
-          "url": "https://github.com/TheWiche/vyro/releases/download/windows-v3.9.0/vyro_v3.9.0_windows_x64_setup.exe",
-          "size": 47396506,
-          "sha256": "e9ebc9107021382dc6ea67cafe88da643e31f7e690530881675f0d39450dcb46",
+          "name": "vyro_v3.10.0_windows_x64_setup.exe",
+          "url": "https://github.com/TheWiche/vyro/releases/download/windows-v3.10.0/vyro_v3.10.0_windows_x64_setup.exe",
+          "size": 47424774,
+          "sha256": "0a4b4c48666f6fd802b44ce6520157846b30249ccad4103237cdac1765833a56",
           "abi": "x64",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/windows-latest/vyro_windows_x64_setup.exe"
         }
       ],
       "history": [
+        {
+          "version": "3.9.0",
+          "tag": "windows-v3.9.0",
+          "title": "VYRO v3.9.0 (Windows)",
+          "notes": "Reproducción automática, silencios recortados y un reproductor con tarjeta \"Siguiente\".\n\n## Novedades\n- \"Radio similar\" ahora se llama \"Reproducción automática\" y se puede activar o desactivar en Ajustes y desde la cola\n- Tarjeta \"Siguiente\" con portada y nombre en los últimos segundos de cada canción, en la vista grande del reproductor\n- Nuevo ajuste \"Omitir silencios entre canciones\" para recortar silencios largos al inicio y al final\n- Cambio de título y artista con transición suave al pasar de canción\n\n## Mejoras\n- Se quitaron las menciones a YouTube Music en textos de la app\n- Mensajes de error y estados vacíos más claros",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/windows-v3.9.0",
+          "publishedAt": "2026-12-12T09:24:19Z"
+        },
         {
           "version": "3.8.0",
           "tag": "windows-v3.8.0",
