@@ -43,8 +43,8 @@ class VyroNowPlayingScreen extends StatefulWidget {
     return Navigator.of(context, rootNavigator: true).push<void>(
       PageRouteBuilder<void>(
         opaque: true,
-        transitionDuration: const Duration(milliseconds: 260),
-        reverseTransitionDuration: const Duration(milliseconds: 220),
+        transitionDuration: VyroMotion.base,
+        reverseTransitionDuration: VyroMotion.fast + const Duration(milliseconds: 40),
         pageBuilder: (_, _, _) {
           Widget child = const VyroNowPlayingScreen();
           if (downloadBloc != null) {
@@ -64,15 +64,21 @@ class VyroNowPlayingScreen extends StatefulWidget {
           return child;
         },
         transitionsBuilder: (_, animation, _, child) {
-          final slide =
-              Tween<Offset>(
-                begin: const Offset(0, 0.14),
-                end: Offset.zero,
-              ).animate(
-                CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
-              );
+          // Arrives fast and settles slowly; leaves quicker than it came.
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: VyroMotion.settle,
+            reverseCurve: Curves.easeInCubic,
+          );
+          final slide = Tween<Offset>(
+            begin: const Offset(0, 0.1),
+            end: Offset.zero,
+          ).animate(curved);
           return FadeTransition(
-            opacity: animation,
+            opacity: CurvedAnimation(
+              parent: animation,
+              curve: const Interval(0.0, 0.7, curve: Curves.easeOut),
+            ),
             child: SlideTransition(position: slide, child: child),
           );
         },

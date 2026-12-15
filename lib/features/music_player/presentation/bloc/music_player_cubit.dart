@@ -63,11 +63,12 @@ abstract class _MusicPlayerCubitBase extends Cubit<MusicPlayerState> {
   int _radioRetryGeneration = 0;
 
   /// Waits between retries when an autoplay fetch comes back empty (network
-  /// hiccup, all duplicates). Tests shorten it.
-  List<Duration> radioRetryDelays = const [
-    Duration(seconds: 4),
-    Duration(seconds: 12),
-  ];
+  /// hiccup, all duplicates). Off under `flutter test` (a pending retry timer
+  /// would fail every widget test); tests that cover retries set it.
+  List<Duration> radioRetryDelays =
+      Platform.environment.containsKey('FLUTTER_TEST')
+      ? const []
+      : const [Duration(seconds: 4), Duration(seconds: 12)];
   bool _discoveryInFlight = false;
   DateTime? _discoveryFetchedAt;
 
