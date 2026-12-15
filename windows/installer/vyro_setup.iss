@@ -13,9 +13,19 @@ AppId=VYRO.Desktop.App
 AppName=VYRO
 AppVersion={#AppVersion}
 AppPublisher=VYRO
-AppPublisherURL=https://github.com/TheWiche/vyro
-AppSupportURL=https://github.com/TheWiche/vyro/releases
-AppUpdatesURL=https://github.com/TheWiche/vyro/releases
+AppPublisherURL=https://thewiche.github.io/vyro/
+AppSupportURL=https://github.com/TheWiche/vyro/issues
+AppUpdatesURL=https://thewiche.github.io/vyro/
+AppCopyright=Copyright (C) 2026 VYRO. All rights reserved.
+; Same identity as the app's own version resource (windows/runner/Runner.rc):
+; a consistent, complete publisher block is what SmartScreen and antivirus
+; heuristics look at when there is no code-signing certificate.
+VersionInfoCompany=VYRO
+VersionInfoDescription=VYRO Setup
+VersionInfoProductName=VYRO
+VersionInfoVersion={#AppVersion}.0
+VersionInfoProductVersion={#AppVersion}.0
+VersionInfoCopyright=Copyright (C) 2026 VYRO. All rights reserved.
 DefaultDirName={localappdata}\Programs\VYRO
 DefaultGroupName=VYRO
 PrivilegesRequired=lowest

@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VYRO — Busca, guarda y reproduce tu música</title>
+<meta name="description" content="VYRO descarga audio y video, reproduce y reconoce música. Para Android, Android TV y Windows. Descarga la versión que corresponde a tu dispositivo.">
+<meta name="theme-color" content="#0C1117">
+<meta property="og:title" content="VYRO — Busca, guarda y reproduce tu música">
+<meta property="og:description" content="Descarga audio y video, escucha sin conexión y reconoce canciones. Android, Android TV y Windows.">
+<meta property="og:type" content="website">
+<link rel="icon" href="assets/vyro-icon.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@600;800&display=swap">
+<link rel="stylesheet" href="styles.css">
+<script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+
+<header class="nav" id="top">
+  <a class="brand" href="#inicio" aria-label="VYRO, inicio">
+    <img src="assets/vyro-mark.png" width="36" height="36" alt="">
+    <span>VYRO</span>
+  </a>
+  <nav class="nav-links" aria-label="Principal">
+    <a href="#funciones">Qué hace</a>
+    <a href="#tv">Android TV</a>
+    <a href="#windows">Windows</a>
+    <a href="#versiones">Versiones</a>
+  </nav>
+  <a class="btn btn-small" href="#descargar">Descargar</a>
+</header>
+
+<main>
+  <!-- Hero -->
+  <section class="hero" id="inicio">
+    <div class="hero-copy">
+      <h1 class="rise">Busca, guarda y reproduce.</h1>
+      <p class="lead rise">Descarga audio y video, escucha tu música sin conexión y reconoce lo que está sonando. En Android, Android TV y Windows.</p>
+      <div class="actions rise">
+        <a class="btn" id="hero-cta" href="#descargar">Descargar VYRO</a>
+        <a class="link" href="#versiones">Ver todas las versiones</a>
+      </div>
+      <p class="note rise" id="hero-note">Detectando tu dispositivo…</p>
+    </div>
+
+    <div class="hero-art rise" aria-hidden="true">
+      <div class="ui player" data-ui>
+        <div class="player-top">
+          <span class="ui-dot"></span><span class="ui-status">Reproduciendo ahora</span>
+        </div>
+        <div class="cover">
+          <img src="assets/vyro-mark.png" alt="" width="180" height="180">
+        </div>
+        <div class="player-meta">
+          <div>
+            <strong>Lost in Dreams</strong>
+            <span>The Midnight</span>
+          </div>
+          <svg viewBox="0 0 24 24" class="ico" width="26" height="26"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 5 6.4 5c2 0 3.5 1.1 4.3 2.4h.6C12.1 6.1 13.6 5 15.6 5 19 5 21.1 8.4 19.6 11.8 17.5 16.4 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+        </div>
+        <div class="bar"><i style="width:38%"></i></div>
+        <div class="times"><span>1:24</span><span>3:52</span></div>
+        <div class="controls">
+          <svg viewBox="0 0 24 24" class="ico" width="24" height="24"><path d="M3 7h3.5c2.6 0 3.8 1.4 5.2 4l1.6 3c1.4 2.6 2.6 4 5.2 4H21M3 17h3.5c1.4 0 2.4-.5 3.2-1.4M21 7h-2.5c-1.4 0-2.4.5-3.2 1.4M18.5 4.5 21 7l-2.5 2.5M18.5 14.5 21 17l-2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg viewBox="0 0 24 24" class="ico" width="30" height="30"><path d="M6 6h2v12H6zM9.5 12l8.5 6V6z" fill="currentColor"/></svg>
+          <span class="play"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span>
+          <svg viewBox="0 0 24 24" class="ico" width="30" height="30"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" fill="currentColor"/></svg>
+          <svg viewBox="0 0 24 24" class="ico" width="24" height="24"><path d="M4 11V9a3 3 0 0 1 3-3h11l-2.5-2.5M20 13v2a3 3 0 0 1-3 3H6l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="upnext">
+          <div class="row"><i class="thumb t1"></i><span><b>Sunset</b><em>Parallels</em></span></div>
+          <div class="row"><i class="thumb t2"></i><span><b>Gunship</b><em>Fly for Your Life</em></span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Qué hace -->
+  <section class="features" id="funciones">
+    <h2 class="rise">Tu música, en un solo lugar.</h2>
+
+    <div class="feature rise">
+      <div class="feature-text">
+        <h3>Pega un enlace y guárdalo.</h3>
+        <p>Elige audio MP3 o video MP4 y VYRO lo descarga en segundo plano, con cola, pausa y reanudación. Todo queda guardado en tu dispositivo.</p>
+      </div>
+      <div class="ui sheet" data-ui aria-hidden="true">
+        <div class="sheet-name">Descargar contenido</div>
+        <div class="field">youtube.com/watch?v=…</div>
+        <div class="choices">
+          <span class="choice on">MP3 · 320 kbps</span>
+          <span class="choice">MP4 · 1080p</span>
+        </div>
+        <div class="sheet-btn">Descargar</div>
+        <div class="dl"><span>Faded — Alan Walker</span><b>72 %</b></div>
+        <div class="bar"><i style="width:72%"></i></div>
+      </div>
+    </div>
+
+    <div class="feature flip rise">
+      <div class="feature-text">
+        <h3>Descubre y reproduce al instante.</h3>
+        <p>Busca cualquier canción y empieza a escucharla sin esperar. Cuando termina, la reproducción automática sigue con música parecida. Ecualizador, temporizador de sueño y carátulas en alta calidad.</p>
+      </div>
+      <div class="ui tiles" data-ui aria-hidden="true">
+        <div class="tile"><i class="thumb t1"></i><b>Sunset</b><em>Parallels</em></div>
+        <div class="tile"><i class="thumb t2"></i><b>Night Drive</b><em>Gunship</em></div>
+        <div class="tile"><i class="thumb t3"></i><b>Neon Rain</b><em>Timecop1983</em></div>
+        <div class="tile"><i class="thumb t4"></i><b>Dreams</b><em>Kavinsky</em></div>
+      </div>
+    </div>
+
+    <div class="feature rise">
+      <div class="feature-text">
+        <h3>Reconoce lo que está sonando.</h3>
+        <p>Acerca el dispositivo a la música y VYRO te dice qué canción es. Guárdala o añádela a una playlist con un toque.</p>
+      </div>
+      <div class="ui listen" data-ui aria-hidden="true">
+        <div class="ring"><span></span><span></span><span></span></div>
+        <strong>Escuchando…</strong>
+        <em>Acerca tu dispositivo a la fuente de sonido</em>
+      </div>
+    </div>
+  </section>
+
+  <!-- Descargas -->
+  <section class="downloads" id="descargar">
+    <div class="section-head">
+      <h2 class="rise">Descarga la versión para tu dispositivo.</h2>
+      <p class="lead rise" id="detect-line">VYRO tiene una versión por plataforma. Detectamos la tuya y la ponemos primero.</p>
+    </div>
+    <div id="bands" class="bands" aria-live="polite">
+      <noscript>
+        <p class="lead">Activa JavaScript para ver las versiones, o descárgalas directamente desde <a class="link" href="https://github.com/TheWiche/vyro/releases">GitHub Releases</a>.</p>
+      </noscript>
+    </div>
+  </section>
+
+  <!-- TV -->
+  <section class="tv" id="tv">
+    <div class="tv-copy">
+      <h2 class="rise">Instálala en tu TV en un minuto.</h2>
+      <p class="lead rise">Sirve para Android TV, Google TV y Fire TV. Instala la app gratuita Downloader desde la tienda de tu TV, ábrela y escribe esta dirección. Siempre descarga la versión más reciente.</p>
+      <ol class="steps rise">
+        <li>Instala <b>Downloader</b> en tu TV (tienda de apps, gratis).</li>
+        <li>Ábrela y pega o escribe la dirección de abajo.</li>
+        <li>Pulsa <b>Go</b>, espera la descarga y elige <b>Instalar</b>.</li>
+      </ol>
+    </div>
+    <div class="tv-url rise">
+      <p class="url-label">Dirección para Downloader</p>
+      <p class="url" id="tv-url" data-fallback="https://github.com/TheWiche/vyro/releases/download/tv-latest/vyro_tv_arm64.apk">github.com/<wbr>TheWiche/<wbr>vyro/<wbr>releases/<wbr>download/<wbr>tv-latest/<wbr>vyro_tv_arm64.apk</p>
+      <div class="actions">
+        <button class="btn" type="button" id="copy-tv">Copiar dirección</button>
+        <a class="link" id="tv-universal" href="https://github.com/TheWiche/vyro/releases/download/tv-latest/vyro_tv_universal.apk">TV antiguo: versión universal</a>
+      </div>
+      <p class="note">Si tu TV es muy antiguo y la primera no instala, usa la versión universal.</p>
+    </div>
+  </section>
+
+  <!-- Windows -->
+  <section class="windows" id="windows">
+    <div class="win-copy">
+      <h2 class="rise">Si Windows avisa al abrir el instalador.</h2>
+      <p class="lead rise">VYRO es un proyecto independiente y todavía no lleva firma de código de pago, así que SmartScreen puede mostrar «Windows protegió su PC» la primera vez que lo descargas en el navegador. No es un virus: puedes comprobarlo.</p>
+    </div>
+    <div class="win-steps rise">
+      <ol class="steps">
+        <li>En el aviso azul pulsa <b>Más información</b>.</li>
+        <li>Pulsa <b>Ejecutar de todas formas</b>.</li>
+        <li>Para estar seguro, compara la huella SHA-256 del archivo con la de abajo: en PowerShell, <code>Get-FileHash vyro_…_setup.exe</code>.</li>
+      </ol>
+      <p class="note">Las actualizaciones que haces desde dentro de la app no muestran este aviso.</p>
+      <p class="hash-line">Huella del instalador actual: <code id="win-hash">—</code></p>
+    </div>
+  </section>
+
+  <!-- Historial -->
+  <section class="history" id="versiones">
+    <h2 class="rise">Versiones anteriores.</h2>
+    <p class="lead rise">Cada plataforma se actualiza por separado. Aquí está lo que cambió en las últimas versiones.</p>
+    <div id="history-list" class="history-list"></div>
+  </section>
+</main>
+
+<footer class="footer">
+  <p class="footer-name" aria-hidden="true"></p>
+  <div class="footer-row">
+    <p>Find it. Save it. Play it.</p>
+    <nav aria-label="Enlaces del proyecto">
+      <a href="https://github.com/TheWiche/vyro">Código en GitHub</a>
+      <a href="https://github.com/TheWiche/vyro/releases">Todas las versiones</a>
+      <a href="https://github.com/TheWiche/vyro/issues">Reportar un problema</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="app.js" defer></script>
+</body>
+</html>

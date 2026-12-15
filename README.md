@@ -42,6 +42,10 @@
 
 ---
 
+## 🌐 Sitio del proyecto
+
+**https://thewiche.github.io/vyro/** detecta tu dispositivo (Android, Android TV o Windows) y recomienda la versión adecuada, con novedades, huellas SHA-256 e historial. Para instalar en un TV con Downloader usa siempre el enlace fijo `https://github.com/TheWiche/vyro/releases/download/tv-latest/vyro_tv_arm64.apk`.
+
 ## 📱 Descarga e instalación (APK ARM64)
 
 Descarga el APK más reciente desde [Releases](https://github.com/TheWiche/vyro/releases/latest) e instálalo en Android ARM64.

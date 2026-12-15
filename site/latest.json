@@ -1,0 +1,259 @@
+{
+  "schema": 1,
+  "generatedAt": "2026-12-15T21:25:58.220Z",
+  "repo": "TheWiche/vyro",
+  "channels": {
+    "android": {
+      "version": "3.9.0",
+      "tag": "android-v3.9.0",
+      "title": "VYRO v3.9.0 (Android)",
+      "notes": "Reproducción automática, silencios recortados y un reproductor con tarjeta \"Siguiente\".\n\n## Novedades\n- \"Radio similar\" ahora se llama \"Reproducción automática\" y se puede activar o desactivar en Ajustes y desde la cola\n- Tarjeta \"Siguiente\" con portada y nombre en los últimos segundos de cada canción, en la vista grande del reproductor\n- Nuevo ajuste \"Omitir silencios entre canciones\" para recortar silencios largos al inicio y al final\n- Cambio de título y artista con transición suave al pasar de canción\n\n## Mejoras\n- Se quitaron las menciones a YouTube Music en textos de la app\n- Mensajes de error y estados vacíos más claros",
+      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/android-v3.9.0",
+      "publishedAt": "2026-12-12T09:23:22Z",
+      "assets": [
+        {
+          "name": "vyro_v3.9.0_arm64.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.9.0/vyro_v3.9.0_arm64.apk",
+          "size": 24587788,
+          "sha256": "a0a8ca3c39bb64c292aba6c9dcea85bc69143be8a83718a5c6bff6a6b1170ab4",
+          "abi": "arm64-v8a",
+          "stableUrl": "https://github.com/TheWiche/vyro/releases/download/android-latest/vyro_android_arm64.apk"
+        },
+        {
+          "name": "vyro_v3.9.0_armeabi-v7a.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.9.0/vyro_v3.9.0_armeabi-v7a.apk",
+          "size": 22393716,
+          "sha256": "d2b6bb5872b92e36112c36f22f0ad2bcd686b11070f92e26bfa2b52260e73578",
+          "abi": "armeabi-v7a",
+          "stableUrl": "https://github.com/TheWiche/vyro/releases/download/android-latest/vyro_android_armeabi-v7a.apk"
+        },
+        {
+          "name": "vyro_v3.9.0_universal.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.9.0/vyro_v3.9.0_universal.apk",
+          "size": 65662046,
+          "sha256": "77052ed54c87cef79485389c45180783a6538726dcb074a9bef1e9071e9dc546",
+          "abi": "universal",
+          "stableUrl": "https://github.com/TheWiche/vyro/releases/download/android-latest/vyro_android_universal.apk"
+        },
+        {
+          "name": "vyro_v3.9.0_x86_64.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.9.0/vyro_v3.9.0_x86_64.apk",
+          "size": 26110456,
+          "sha256": "1bb6c78658324b917029251dfc8eecfe232a603c75e978fd030293496dbd8ffa",
+          "abi": "x86_64",
+          "stableUrl": "https://github.com/TheWiche/vyro/releases/download/android-latest/vyro_android_x86_64.apk"
+        }
+      ],
+      "history": [
+        {
+          "version": "3.8.0",
+          "tag": "android-v3.8.0",
+          "title": "VYRO v3.8.0 (Android)",
+          "notes": "Las canciones ahora pasan sin esperas y las portadas se ven más nítidas.\n\n## Novedades\n- Transición sin espera entre canciones: la siguiente se prepara antes de que termine la actual\n- Nuevo ajuste \"Transición entre canciones\" para añadir un fundido de 3 a 12 segundos\n- Portadas más nítidas, pedidas y dibujadas al tamaño real en que se muestran\n\n## Mejoras\n- Siguiente y anterior responden más rápido cuando la canción ya está preparada\n- Si falla la canción preparada, VYRO la reintenta sola con un enlace nuevo",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/android-v3.8.0",
+          "publishedAt": "2026-12-12T08:03:06Z"
+        },
+        {
+          "version": "3.7.0",
+          "tag": "android-v3.7.0",
+          "title": "VYRO v3.7.0 (Android)",
+          "notes": "Búsqueda unificada, Descubrir instantáneo y descargas que se reintentan solas.\n\n## Novedades\n- Búsqueda unificada: una sola caja muestra lo que tienes en el dispositivo, la cola y los resultados en línea\n- Forma de onda real de tus canciones guardadas en la barra de reproducción\n- Chip \"Enlace copiado\": si copiaste un enlace compatible, VYRO te ofrece guardarlo\n- Buscador dentro de Ajustes\n- Pantalla de bienvenida la primera vez que abres VYRO (puedes volver a verla desde Ajustes)\n- Opción \"Usar caché de canciones\" en Ajustes para activar o desactivar el guardado de canciones en caché\n\n## Mejoras\n- Descubrir se abre al instante con el último contenido y se actualiza en segundo plano\n- Las descargas que fallan por red o servidor se reintentan solas hasta 3 veces, con espera creciente\n- Botones y chips más fáciles de tocar, con etiquetas para lectores de pantalla\n- Mejor contraste del color de acento en el modo claro\n- Ajustes se ve bien con textos de sistema muy grandes\n- Código reorganizado en módulos más pequeños\n\n## Correcciones\n- El buscador de Descubrir ya no se aplasta en pantallas angostas\n- El estado vacío de Offline ya no se desborda en pantallas bajas\n- Una descarga con error del servidor ya no guarda la página de error como si fuera el archivo",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/android-v3.7.0",
+          "publishedAt": "2026-12-12T06:22:59Z"
+        },
+        {
+          "version": "3.6.0",
+          "tag": "v3.6.0",
+          "title": "VYRO v3.6.0 (Android + Windows)",
+          "notes": "VYRO ya funciona en Android TV y cada plataforma se actualiza por separado.\n\n## Novedades\n- Compatible con Android TV, Google TV y Fire TV: riel lateral, barra de reproducción y foco visible con el control remoto\n- Barra de progreso del reproductor con ←/→ para adelantar o retroceder 5 segundos\n- Teclas multimedia (play, pausa, siguiente, anterior) en toda la app\n- Actualizaciones independientes por plataforma: Windows, Android y TV tienen su propia versión\n- Notas de cada actualización agrupadas en Novedades, Mejoras y Correcciones, con el resumen de todas las versiones que te saltaste\n\n## Mejoras\n- El actualizador muestra velocidad y tiempo restante, y comprueba que el archivo esté íntegro antes de instalar\n- Mensajes de error más claros cuando GitHub limita las consultas\n- Ajustes: \"Novedades\" disponible cuando ya estás al día\n\n## Correcciones\n- El buscador de Descubrir ya no se aplasta en ventanas angostas\n- El estado vacío de Offline ya no se desborda en pantallas bajas",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/v3.6.0",
+          "publishedAt": "2026-12-12T02:18:33Z"
+        },
+        {
+          "version": "3.5.0",
+          "tag": "v3.5.0",
+          "title": "VYRO v3.5.0 (Android + Windows .exe)",
+          "notes": "## VYRO 3.5.0: rediseño centrado en la música\n\n**Móvil**\n- Nuevo dock flotante con mini-player integrado y tres secciones: Descubrir, Colección y Offline.\n- Guardar por enlace y la cola de descargas pasan a una capa secundaria (\"Capture\"), accesible desde el chip de la barra superior. Al compartir un enlace a VYRO se abre sola.\n- La forma de onda es ahora la barra de progreso y el scrubber en todo el app.\n- Player con fondo tomado de la portada, portada grande y deslizable para cambiar de canción.\n- Pestañas tipográficas, superficies tonales sin bordes, pantalla de reconocimiento y Ajustes rediseñadas.\n\n**Escritorio (Windows)**\n- Barra lateral (compacta en ventanas estrechas) y panel \"Ahora suena\" fijo en ventanas anchas.\n- Capture como panel lateral derecho. Atajos: Ctrl+1/2/3, Ctrl+L, Esc.\n- Rejillas y tablas adaptativas, carruseles con flechas, estados hover y menú con clic derecho.\n- Sala de escucha a pantalla completa con atajos (Espacio, flechas, N, P, Esc).\n\n**Archivos**\n- Android: `arm64`, `armeabi-v7a`, `x86_64` y `universal`.\n- Windows: instalador `vyro_v3.5.0_windows_x64_setup.exe`.",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/v3.5.0",
+          "publishedAt": "2026-12-11T22:05:46Z"
+        },
+        {
+          "version": "3.4.0",
+          "tag": "v3.4.0",
+          "title": "VYRO v3.4.0 (Android + Windows .exe)",
+          "notes": "## Novedades en VYRO v3.4.0\n\n### Nueva versión nativa para Windows Escritorio (.exe)\n- **Instalador Windows 64 bits (`vyro_v3.4.0_windows_x64_setup.exe`):** versión nativa para PC con todas las funciones principales de VYRO.\n- **Diseño adaptable de escritorio:** barra lateral fija (`Inicio`, `Música`, `Descargas`, `Biblioteca` y `Ajustes`), grids multi-columna, barra inferior completa de reproducción con scrubbing en vivo y reproductor amplio de 2 columnas en ventanas de 840 px o más.\n- **Motor multimedia completo en PC:**\n  - Reproducción streaming y offline con `media_kit` (`libmpv`), caché automática LRU, velocidad y filtros de ecualizador / graves / volumen.\n  - Descargas HD con unión de video y audio / conversión usando `ffmpeg.exe` incluido en el instalador.\n  - Reconocimiento musical (Shazam) nativo en Windows mediante captura de micrófono Win32 (`waveIn`) con medidor de amplitud en vivo.\n  - Selector nativo de carpetas de Windows, apertura en Explorador y actualizador OTA desde GitHub Releases para `.exe`.\n- Incluye también las novedades de **v3.3.0** (radio automática/infinita `RDAMVM` de canciones similares en YouTube Music y control en **Cola**).\n\n---\n\n### Qué archivo descargar según tu dispositivo\n| Archivo | Para qué dispositivo sirve | Tamaño aprox. |\n| --- | --- | --- |\n| `vyro_v3.4.0_windows_x64_setup.exe` | **PC con Windows 10 / 11 (64 bits)** — instalador completo con FFmpeg y motor de audio incluidos. | ~44.9 MB |\n| `vyro_v3.4.0_arm64.apk` | **Android (recomendado):** mayoría de teléfonos modernos de 64 bits (Snapdragon, Dimensity, Exynos, Tensor). | ~22.8 MB |\n| `vyro_v3.4.0_armeabi-v7a.apk` | **Android:** teléfonos antiguos o gama básica ARM de 32 bits. | ~20.6 MB |\n| `vyro_v3.4.0_x86_64.apk` | **Android:** emuladores en PC (Android Studio, BlueStacks, WSA) o tablets x86_64. | ~24.3 MB |\n| `vyro_v3.4.0_universal.apk` | **Android:** incluye todas las arquitecturas móviles en un solo APK. | ~60.6 MB |",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/v3.4.0",
+          "publishedAt": "2026-12-08T21:47:18Z"
+        },
+        {
+          "version": "3.3.0",
+          "tag": "v3.3.0",
+          "title": "VYRO v3.3.0",
+          "notes": "## Novedades en VYRO v3.3.0\n\n### Radio automática de canciones similares (\"A continuación / Infinita\")\n- **Recomendaciones reales desde YouTube Music (`RDAMVM`):** al buscar y tocar una canción (con **Radio similar** activo), VYRO reproduce el tema elegido al instante y genera una cola real de canciones similares desde el endpoint `/next` de YouTube Music.\n- **Cola infinita sin cortes:** al acercarte al final de una cola online o terminar la última canción, carga automáticamente la siguiente tanda mediante `continuationToken` (o resembrado automático) manteniendo la precarga de los siguientes temas para transiciones fluidas.\n- **Control en la app:** nuevo interruptor **Radio similar** y botón **+ Similares** dentro de la hoja **Cola**, además de **Iniciar radio similar** en el menú contextual de cualquier canción.\n\n### Qué APK descargar según tu dispositivo\n| Archivo APK | Para qué dispositivos sirve | Tamaño aprox. |\n| --- | --- | --- |\n| `vyro_v3.3.0_arm64.apk` | Recomendado para la mayoría de teléfonos Android modernos de 64 bits (Snapdragon, Dimensity, Exynos, Tensor). | ~22.6 MB |\n| `vyro_v3.3.0_armeabi-v7a.apk` | Teléfonos Android antiguos o de gama básica con procesador ARM de 32 bits. | ~20.4 MB |\n| `vyro_v3.3.0_x86_64.apk` | Emuladores Android en PC (Android Studio, BlueStacks, WSA) y tablets x86_64. | ~24.1 MB |\n| `vyro_v3.3.0_universal.apk` | Incluye todas las arquitecturas en un solo archivo por si no sabes cuál usar. | ~60.3 MB |",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/v3.3.0",
+          "publishedAt": "2026-12-08T18:35:27Z"
+        },
+        {
+          "version": "3.2.0",
+          "tag": "v3.2.0",
+          "title": "VYRO v3.2.0",
+          "notes": "## Novedades en VYRO v3.2.0\n\n### Sistema de actualizaciones con GitHub Releases\n- **Detección automática al iniciar:** consulta las releases oficiales en GitHub (`TheWiche/vyro`) y avisa con un diálogo cuando hay una nueva versión disponible, seleccionando automáticamente el APK compatible con la arquitectura del dispositivo (`arm64-v8a`, `armeabi-v7a`, `x86_64` o `universal`).\n- **Descarga e instalación integrada:** barra de progreso en vivo, cancelación segura, limpieza de caché previa y manejo guiado del permiso **Instalar aplicaciones desconocidas** en Android 8+.\n- **Sección unificada en Ajustes (`Acerca de y actualizaciones`):** muestra la versión instalada y arquitectura detectada, permite activar/desactivar la búsqueda automática al iniciar, buscar actualizaciones manualmente y elegir si descargar ahora, posponer u omitir una versión.\n\n### Qué APK descargar según tu dispositivo\n| Archivo APK | Para qué dispositivos sirve | Tamaño aprox. |\n| --- | --- | --- |\n| `vyro_v3.2.0_arm64.apk` | Recomendado para la mayoría de teléfonos Android modernos de 64 bits (Snapdragon, Dimensity, Exynos, Tensor). | ~22.6 MB |\n| `vyro_v3.2.0_armeabi-v7a.apk` | Teléfonos Android antiguos o de gama básica con procesador ARM de 32 bits. | ~20.4 MB |\n| `vyro_v3.2.0_x86_64.apk` | Emuladores Android en PC (Android Studio, BlueStacks, WSA) y tablets x86_64. | ~24.1 MB |\n| `vyro_v3.2.0_universal.apk` | Incluye todas las arquitecturas en un solo archivo por si no sabes cuál usar. | ~60.3 MB |",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/v3.2.0",
+          "publishedAt": "2026-12-07T18:43:47Z"
+        },
+        {
+          "version": "3.1.1",
+          "tag": "v3.1.1",
+          "title": "VYRO v3.1.1",
+          "notes": "### Limpieza de redundancias UI (v3.1.1)\n\n- **Reproductor inmersivo sin botones repetidos**: Eliminado el botón duplicado de descarga arriba a la derecha (`Guardar` queda una sola vez en la barra inferior) e ícono único `library_add` para guardar en playlist + `Compartir` arriba.\n- **Música sin botones redundantes**: Eliminados la píldora superior `Reproductor` (el mini-reproductor inferior ya abre el reproductor completo) y el acceso directo duplicado a `Biblioteca` en la cabecera.\n- **Inicio y AppBar más limpios**: Eliminados los atajos/tarjetas duplicadas hacia pestañas ya visibles en la barra inferior.\n\n### ¿Qué APK descargar?\n\n- **`vyro_v3.1.1_arm64.apk`** *(Recomendado · ARM 64-bit / `arm64-v8a` · ~22.6 MB)*: Para la **gran mayoría de teléfonos Android modernos** (64 bits, dispositivos desde ~2016 en adelante). Más liviano y rápido.\n- **`vyro_v3.1.1_armeabi-v7a.apk`** *(ARM 32-bit / `armeabi-v7a` · ~20.4 MB)*: Para **teléfonos Android antiguos o de gama básica de 32 bits** (o si `arm64` falla al instalar).\n- **`vyro_v3.1.1_x86_64.apk`** *(Intel/AMD 64-bit / `x86_64` · ~24.0 MB)*: Para **emuladores de Android en PC** (BlueStacks, LDPlayer, Android Studio), **WSA** y **Chromebooks/tablets x86_64**.\n- **`vyro_v3.1.1_universal.apk`** *(Universal · Todas las arquitecturas · ~60.1 MB)*: Incluye `arm64-v8a`, `armeabi-v7a` y `x86_64` en un solo archivo compatible con cualquier dispositivo Android.",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/v3.1.1",
+          "publishedAt": "2026-12-07T18:01:29Z"
+        },
+        {
+          "version": "3.1.0",
+          "tag": "v3.1.0",
+          "title": "VYRO v3.1.0",
+          "notes": "### Rediseño total de VYRO (v3.1.0) — Práctico, didáctico y sin redundancias\n\n- **Navegación clara en 4 pestañas sin duplicados**:\n  - **Inicio**: Descargador paso a paso + Reconocimiento musical (Shazam) + acceso directo a Música y Cola activa.\n  - **Música (Hub Metrolist)**: Feed inicial con tendencias, álbumes/singles nuevos y playlists populares; búsqueda progresiva por Canciones, Videos, Álbumes, Artistas y Playlists; Favoritos y Playlists locales personalizadas.\n  - **Descargas**: Monitor puro para descargas en curso y fallidas con puente directo a Biblioteca.\n  - **Biblioteca**: Único hogar unificado para Audio, Video guardado y Caché offline (con gestión directa).\n- **Álbumes, Artistas y Playlists interactivas**: Abre álbumes, artistas o playlists de YT Music para reproducir todo, mezclar, guardar como playlist local o **descargar en lote** directo a tu cola de VYRO.\n- **Playlists locales y cola reordenable**: Crea y gestiona playlists propias combinando streaming y descargas locales, y arrastra pistas en la cola de reproducción para reordenarlas en vivo.\n- **Reproductor inmersivo mejorado**: Fondo dinámico extraído automáticamente de la carátula, deslizamiento horizontal sobre la carátula para cambiar de canción y acceso directo a playlists, ecualizador DSP, velocidad y temporizador.\n\n### ¿Qué APK descargar?\n\n- **`vyro_v3.1.0_arm64.apk`** *(Recomendado · ARM 64-bit / `arm64-v8a` · ~22.6 MB)*: Para la **gran mayoría de teléfonos Android modernos** (64 bits, dispositivos desde ~2016 en adelante). Más liviano y rápido.\n- **`vyro_v3.1.0_armeabi-v7a.apk`** *(ARM 32-bit / `armeabi-v7a` · ~20.4 MB)*: Para **teléfonos Android antiguos o de gama básica de 32 bits** (o si `arm64` falla al instalar).\n- **`vyro_v3.1.0_x86_64.apk`** *(Intel/AMD 64-bit / `x86_64` · ~24.0 MB)*: Para **emuladores de Android en PC** (BlueStacks, LDPlayer, Android Studio), **WSA** y **Chromebooks/tablets x86_64**.\n- **`vyro_v3.1.0_universal.apk`** *(Universal · Todas las arquitecturas · ~60.1 MB)*: Incluye `arm64-v8a`, `armeabi-v7a` y `x86_64` en un solo archivo compatible con cualquier dispositivo Android.",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/v3.1.0",
+          "publishedAt": "2026-12-07T16:51:42Z"
+        },
+        {
+          "version": "3.0.7",
+          "tag": "v3.0.7",
+          "title": "VYRO v3.0.7",
+          "notes": "Búsqueda progresiva en YT Music: primeros resultados al instante en la primera oleada sin bloquear por la segunda página/filtro, búsqueda en vivo al escribir con debounce de 380 ms, caché de consultas de 5 min, parsing en Isolate en segundo plano y precalentamiento TLS.\n\n### ¿Qué APK descargar?\n\n- **`vyro_v3.0.7_arm64.apk`** *(Recomendado · ARM 64-bit / `arm64-v8a` · ~22.7 MB)*: Para la **gran mayoría de teléfonos Android modernos** (64 bits, dispositivos desde ~2016 en adelante). Es la opción óptima y más liviana.\n- **`vyro_v3.0.7_armeabi-v7a.apk`** *(ARM 32-bit / `armeabi-v7a` · ~20.2 MB)*: Para **teléfonos Android antiguos o de gama básica con sistema operativo de 32 bits**. Úsalo si el APK `arm64` muestra error de incompatibilidad o *\"No se pudo instalar la app\"*.\n- **`vyro_v3.0.7_x86_64.apk`** *(Intel/AMD 64-bit / `x86_64` · ~23.9 MB)*: Para **emuladores de Android en PC** (Android Studio, BlueStacks, LDPlayer, etc.), **Windows Subsystem for Android (WSA)**, **Chromebooks** o tablets con CPU Intel/AMD de 64 bits.\n- **`vyro_v3.0.7_universal.apk`** *(Universal · Todas las arquitecturas · ~59.8 MB)*: Contiene `arm64-v8a`, `armeabi-v7a` y `x86_64` en un solo instalador. Úsalo si **no sabes qué procesador/arquitectura usa tu dispositivo** o quieres compartir un único archivo compatible con casi cualquier Android.",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/v3.0.7",
+          "publishedAt": "2026-12-04T16:45:38Z"
+        },
+        {
+          "version": "3.0.6",
+          "tag": "v3.0.6",
+          "title": "VYRO v3.0.6",
+          "notes": "Fix definitivo contra corrupción/cortes de audio alrededor de los ~17 segundos: validación de firma (itag/clen) por caché de canción, caché offline estrictamente completo, transferencia HTTP continua sin cortes intermedios por chunk y fallback automático de decodificador en ExoPlayer.",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/v3.0.6",
+          "publishedAt": "2026-12-04T16:13:17Z"
+        },
+        {
+          "version": "3.0.5",
+          "tag": "v3.0.5",
+          "title": "VYRO v3.0.5 — Estabilidad de Audio, Biblioteca Limpia y Botón Cerrar (✕)",
+          "notes": "Correcciones en **VYRO v3.0.5**:\n- **Biblioteca limpia sin elementos",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/v3.0.5",
+          "publishedAt": "2026-12-04T15:51:42Z"
+        }
+      ]
+    },
+    "tv": {
+      "version": "3.9.0",
+      "tag": "tv-v3.9.0",
+      "title": "VYRO v3.9.0 (Android TV)",
+      "notes": "Reproductor de TV rediseñado, foco del control más visible y desplazamiento corregido.\n\n## Novedades\n- Reproductor limpio: solo portada, nombre y línea de progreso. Al pulsar Aceptar o Abajo aparecen los botones\n- Botones de -10 s y +10 s en lugar de mover la barra de progreso\n- Tarjeta \"Siguiente\" con portada y nombre en los últimos segundos de cada canción\n- Al reproducir desde la búsqueda se abre de inmediato el reproductor grande\n- \"Radio similar\" ahora es \"Reproducción automática\", con interruptor en Ajustes y en las opciones del reproductor\n- Nuevo ajuste \"Omitir silencios entre canciones\"\n\n## Mejoras\n- El cursor del control se ve en cualquier botón, con un doble borde claro y oscuro\n- Se quitó de TV lo que no hace falta: borrar archivos, compartir, escribir nombres de playlist y el filtro de video\n- Las playlists nuevas se nombran solas en TV\n- Se quitaron las menciones a YouTube Music\n\n## Correcciones\n- Al bajar en Descubrir y en la cola, la vista ya sigue a la selección",
+      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/tv-v3.9.0",
+      "publishedAt": "2026-12-12T09:23:58Z",
+      "assets": [
+        {
+          "name": "vyro_tv_v3.9.0_arm64.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.9.0/vyro_tv_v3.9.0_arm64.apk",
+          "size": 24587788,
+          "sha256": "a0a8ca3c39bb64c292aba6c9dcea85bc69143be8a83718a5c6bff6a6b1170ab4",
+          "abi": "arm64-v8a",
+          "stableUrl": "https://github.com/TheWiche/vyro/releases/download/tv-latest/vyro_tv_arm64.apk"
+        },
+        {
+          "name": "vyro_tv_v3.9.0_armeabi-v7a.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.9.0/vyro_tv_v3.9.0_armeabi-v7a.apk",
+          "size": 22393716,
+          "sha256": "d2b6bb5872b92e36112c36f22f0ad2bcd686b11070f92e26bfa2b52260e73578",
+          "abi": "armeabi-v7a",
+          "stableUrl": "https://github.com/TheWiche/vyro/releases/download/tv-latest/vyro_tv_armeabi-v7a.apk"
+        },
+        {
+          "name": "vyro_tv_v3.9.0_universal.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.9.0/vyro_tv_v3.9.0_universal.apk",
+          "size": 65662046,
+          "sha256": "77052ed54c87cef79485389c45180783a6538726dcb074a9bef1e9071e9dc546",
+          "abi": "universal",
+          "stableUrl": "https://github.com/TheWiche/vyro/releases/download/tv-latest/vyro_tv_universal.apk"
+        }
+      ],
+      "history": [
+        {
+          "version": "3.8.0",
+          "tag": "tv-v3.8.0",
+          "title": "VYRO v3.8.0 (Android TV)",
+          "notes": "Control remoto más fiable, salida con confirmación y arreglos para TV box.\n\n## Novedades\n- Al pulsar Atrás en Descubrir aparece \"¿Salir de VYRO?\", con \"Quedarme\" seleccionado por defecto\n- Transición sin espera entre canciones y ajuste opcional de fundido de 3 a 12 segundos\n- Portadas más nítidas sin gastar memoria de más\n\n## Mejoras\n- Buscador pensado para el control: Aceptar abre el campo y Atrás lo cierra sin salir de la app\n- Rail, contenido y barra de reproducción se recorren con el control sin perder el foco\n- Atrás vuelve a Descubrir antes de ofrecer salir\n- Menos animaciones continuas para aliviar la GPU del TV box\n\n## Correcciones\n- La TV ya no se apaga sola por inactividad mientras suena música: VYRO mantiene la pantalla encendida solo mientras hay reproducción\n- Al retroceder desde el buscador ya no queda el foco atrapado en el campo\n- Menor uso de memoria de imágenes en TV\n- En TV se usa un renderizador gráfico más compatible, para evitar parpadeos y cortes de imagen en algunos TV box",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/tv-v3.8.0",
+          "publishedAt": "2026-12-12T08:03:36Z"
+        },
+        {
+          "version": "3.7.0",
+          "tag": "tv-v3.7.0",
+          "title": "VYRO v3.7.0 (Android TV)",
+          "notes": "VYRO en la TV: música con control remoto, cola reordenable y forma de onda real.\n\n## Novedades\n- Reordena la cola con el control: pulsa Aceptar sobre una canción para levantarla, súbela o bájala con ↑/↓ y vuelve a pulsar Aceptar para soltarla. Atrás cancela\n- Botón para reproducir una canción de la cola sin levantarla\n- Forma de onda real de tus canciones guardadas\n- Pantalla de bienvenida pensada para el control remoto\n- Nueva opción \"Usar caché de canciones\", desactivada por defecto en TV para ahorrar almacenamiento; actívala en Ajustes si quieres escuchar canciones sin conexión\n\n## Mejoras\n- Descubrir se abre al instante con el último contenido y se actualiza en segundo plano\n- Se quitó lo que no sirve en TV: guardar por enlace, descargas, reconocimiento por micrófono y video\n- Ajustes muestra solo apariencia, música offline, caché y actualizaciones\n- Objetivos táctiles y etiquetas de accesibilidad más grandes y claras\n\n## Correcciones\n- El buscador de Descubrir ya no se aplasta en pantallas angostas\n- Textos grandes ya no se desbordan en Ajustes",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/tv-v3.7.0",
+          "publishedAt": "2026-12-12T06:23:30Z"
+        }
+      ]
+    },
+    "windows": {
+      "version": "3.9.0",
+      "tag": "windows-v3.9.0",
+      "title": "VYRO v3.9.0 (Windows)",
+      "notes": "Reproducción automática, silencios recortados y un reproductor con tarjeta \"Siguiente\".\n\n## Novedades\n- \"Radio similar\" ahora se llama \"Reproducción automática\" y se puede activar o desactivar en Ajustes y desde la cola\n- Tarjeta \"Siguiente\" con portada y nombre en los últimos segundos de cada canción, en la vista grande del reproductor\n- Nuevo ajuste \"Omitir silencios entre canciones\" para recortar silencios largos al inicio y al final\n- Cambio de título y artista con transición suave al pasar de canción\n\n## Mejoras\n- Se quitaron las menciones a YouTube Music en textos de la app\n- Mensajes de error y estados vacíos más claros",
+      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/windows-v3.9.0",
+      "publishedAt": "2026-12-12T09:24:19Z",
+      "assets": [
+        {
+          "name": "vyro_v3.9.0_windows_x64_setup.exe",
+          "url": "https://github.com/TheWiche/vyro/releases/download/windows-v3.9.0/vyro_v3.9.0_windows_x64_setup.exe",
+          "size": 47396506,
+          "sha256": "e9ebc9107021382dc6ea67cafe88da643e31f7e690530881675f0d39450dcb46",
+          "abi": "x64",
+          "stableUrl": "https://github.com/TheWiche/vyro/releases/download/windows-latest/vyro_windows_x64_setup.exe"
+        }
+      ],
+      "history": [
+        {
+          "version": "3.8.0",
+          "tag": "windows-v3.8.0",
+          "title": "VYRO v3.8.0 (Windows)",
+          "notes": "Las canciones ahora pasan sin esperas y las portadas se ven más nítidas.\n\n## Novedades\n- Transición sin espera entre canciones: la siguiente se prepara antes de que termine la actual\n- Nuevo ajuste \"Transición entre canciones\" para añadir un fundido de 3 a 12 segundos\n- Portadas más nítidas, pedidas y dibujadas al tamaño real en que se muestran\n\n## Mejoras\n- Siguiente y anterior responden más rápido cuando la canción ya está preparada\n- Si falla la canción preparada, VYRO la reintenta sola con un enlace nuevo",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/windows-v3.8.0",
+          "publishedAt": "2026-12-12T08:03:52Z"
+        },
+        {
+          "version": "3.7.0",
+          "tag": "windows-v3.7.0",
+          "title": "VYRO v3.7.0 (Windows)",
+          "notes": "Búsqueda unificada, arrastrar enlaces y la ventana recuerda dónde la dejaste.\n\n## Novedades\n- La ventana recuerda su tamaño, posición y si estaba maximizada\n- Arrastra un acceso directo de enlace (.url) a la ventana para guardarlo\n- Búsqueda unificada: una sola caja muestra lo que tienes en el equipo, la cola y los resultados en línea\n- Forma de onda real de tus canciones guardadas en la barra de reproducción\n- Chip \"Enlace copiado\": si copiaste un enlace compatible, VYRO te ofrece guardarlo\n- Buscador dentro de Ajustes\n- Pantalla de bienvenida la primera vez que abres VYRO\n\n## Mejoras\n- Descubrir se abre al instante con el último contenido y se actualiza en segundo plano\n- Las descargas que fallan por red o servidor se reintentan solas hasta 3 veces\n- Botones y chips más fáciles de tocar, con etiquetas para lectores de pantalla\n- Mejor contraste del color de acento en el modo claro\n\n## Correcciones\n- El buscador de Descubrir ya no se aplasta en ventanas angostas\n- Una descarga con error del servidor ya no guarda la página de error como si fuera el archivo",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/windows-v3.7.0",
+          "publishedAt": "2026-12-12T06:23:49Z"
+        },
+        {
+          "version": "3.6.0",
+          "tag": "v3.6.0",
+          "title": "VYRO v3.6.0 (Android + Windows)",
+          "notes": "VYRO ya funciona en Android TV y cada plataforma se actualiza por separado.\n\n## Novedades\n- Compatible con Android TV, Google TV y Fire TV: riel lateral, barra de reproducción y foco visible con el control remoto\n- Barra de progreso del reproductor con ←/→ para adelantar o retroceder 5 segundos\n- Teclas multimedia (play, pausa, siguiente, anterior) en toda la app\n- Actualizaciones independientes por plataforma: Windows, Android y TV tienen su propia versión\n- Notas de cada actualización agrupadas en Novedades, Mejoras y Correcciones, con el resumen de todas las versiones que te saltaste\n\n## Mejoras\n- El actualizador muestra velocidad y tiempo restante, y comprueba que el archivo esté íntegro antes de instalar\n- Mensajes de error más claros cuando GitHub limita las consultas\n- Ajustes: \"Novedades\" disponible cuando ya estás al día\n\n## Correcciones\n- El buscador de Descubrir ya no se aplasta en ventanas angostas\n- El estado vacío de Offline ya no se desborda en pantallas bajas",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/v3.6.0",
+          "publishedAt": "2026-12-12T02:18:33Z"
+        },
+        {
+          "version": "3.5.0",
+          "tag": "v3.5.0",
+          "title": "VYRO v3.5.0 (Android + Windows .exe)",
+          "notes": "## VYRO 3.5.0: rediseño centrado en la música\n\n**Móvil**\n- Nuevo dock flotante con mini-player integrado y tres secciones: Descubrir, Colección y Offline.\n- Guardar por enlace y la cola de descargas pasan a una capa secundaria (\"Capture\"), accesible desde el chip de la barra superior. Al compartir un enlace a VYRO se abre sola.\n- La forma de onda es ahora la barra de progreso y el scrubber en todo el app.\n- Player con fondo tomado de la portada, portada grande y deslizable para cambiar de canción.\n- Pestañas tipográficas, superficies tonales sin bordes, pantalla de reconocimiento y Ajustes rediseñadas.\n\n**Escritorio (Windows)**\n- Barra lateral (compacta en ventanas estrechas) y panel \"Ahora suena\" fijo en ventanas anchas.\n- Capture como panel lateral derecho. Atajos: Ctrl+1/2/3, Ctrl+L, Esc.\n- Rejillas y tablas adaptativas, carruseles con flechas, estados hover y menú con clic derecho.\n- Sala de escucha a pantalla completa con atajos (Espacio, flechas, N, P, Esc).\n\n**Archivos**\n- Android: `arm64`, `armeabi-v7a`, `x86_64` y `universal`.\n- Windows: instalador `vyro_v3.5.0_windows_x64_setup.exe`.",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/v3.5.0",
+          "publishedAt": "2026-12-11T22:05:46Z"
+        },
+        {
+          "version": "3.4.0",
+          "tag": "v3.4.0",
+          "title": "VYRO v3.4.0 (Android + Windows .exe)",
+          "notes": "## Novedades en VYRO v3.4.0\n\n### Nueva versión nativa para Windows Escritorio (.exe)\n- **Instalador Windows 64 bits (`vyro_v3.4.0_windows_x64_setup.exe`):** versión nativa para PC con todas las funciones principales de VYRO.\n- **Diseño adaptable de escritorio:** barra lateral fija (`Inicio`, `Música`, `Descargas`, `Biblioteca` y `Ajustes`), grids multi-columna, barra inferior completa de reproducción con scrubbing en vivo y reproductor amplio de 2 columnas en ventanas de 840 px o más.\n- **Motor multimedia completo en PC:**\n  - Reproducción streaming y offline con `media_kit` (`libmpv`), caché automática LRU, velocidad y filtros de ecualizador / graves / volumen.\n  - Descargas HD con unión de video y audio / conversión usando `ffmpeg.exe` incluido en el instalador.\n  - Reconocimiento musical (Shazam) nativo en Windows mediante captura de micrófono Win32 (`waveIn`) con medidor de amplitud en vivo.\n  - Selector nativo de carpetas de Windows, apertura en Explorador y actualizador OTA desde GitHub Releases para `.exe`.\n- Incluye también las novedades de **v3.3.0** (radio automática/infinita `RDAMVM` de canciones similares en YouTube Music y control en **Cola**).\n\n---\n\n### Qué archivo descargar según tu dispositivo\n| Archivo | Para qué dispositivo sirve | Tamaño aprox. |\n| --- | --- | --- |\n| `vyro_v3.4.0_windows_x64_setup.exe` | **PC con Windows 10 / 11 (64 bits)** — instalador completo con FFmpeg y motor de audio incluidos. | ~44.9 MB |\n| `vyro_v3.4.0_arm64.apk` | **Android (recomendado):** mayoría de teléfonos modernos de 64 bits (Snapdragon, Dimensity, Exynos, Tensor). | ~22.8 MB |\n| `vyro_v3.4.0_armeabi-v7a.apk` | **Android:** teléfonos antiguos o gama básica ARM de 32 bits. | ~20.6 MB |\n| `vyro_v3.4.0_x86_64.apk` | **Android:** emuladores en PC (Android Studio, BlueStacks, WSA) o tablets x86_64. | ~24.3 MB |\n| `vyro_v3.4.0_universal.apk` | **Android:** incluye todas las arquitecturas móviles en un solo APK. | ~60.6 MB |",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/v3.4.0",
+          "publishedAt": "2026-12-08T21:47:18Z"
+        }
+      ]
+    }
+  }
+}

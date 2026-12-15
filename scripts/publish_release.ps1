@@ -9,13 +9,24 @@
 # Build first:  scripts\build_all_releases.ps1 -Platform <p>
 # Notes live in release_notes\<platform>-<version>.md (all: <version>.md).
 # Push your commits before publishing: the tag is created on origin/main.
+#
+# After the versioned release this script also:
+#   1. refreshes the rolling release "<platform>-latest" with stable file names
+#      (vyro_tv_arm64.apk, vyro_android_universal.apk, vyro_windows_x64_setup.exe)
+#      so links such as
+#      https://github.com/TheWiche/vyro/releases/download/tv-latest/vyro_tv_arm64.apk
+#      never change (type it once in Downloader on a TV);
+#   2. regenerates site/latest.json (scripts/build_site_manifest.mjs), commits
+#      and pushes it: that feeds the project site and the in-app updater.
 param(
   [Parameter(Mandatory = $true)]
   [ValidateSet("android", "tv", "windows", "all")]
   [string]$Platform,
   [string]$Version = "",
   [string]$NotesFile = "",
-  [switch]$Draft
+  [switch]$Draft,
+  # Skip the rolling "<platform>-latest" release and the site manifest.
+  [switch]$SkipSite
 )
 
 $ErrorActionPreference = "Stop"
@@ -82,3 +93,48 @@ Write-Host "==> Publishing $Tag ($($Files.Count) assets)..."
 & gh @ghArgs
 if ($LASTEXITCODE -ne 0) { throw "gh release create failed" }
 Write-Host "==> Done: https://github.com/$Repo/releases/tag/$Tag"
+
+if ($Platform -eq "all" -or $SkipSite -or $Draft) { return }
+
+# --- Rolling release with permanent file names ---------------------------------
+$RollTag = "$Platform-latest"
+$Stage = Join-Path $env:TEMP "vyro_rolling_$Platform"
+if (Test-Path $Stage) { Remove-Item $Stage -Recurse -Force }
+New-Item -ItemType Directory -Force -Path $Stage | Out-Null
+foreach ($f in $Files) {
+  $name = Split-Path $f -Leaf
+  if ($name.EndsWith(".exe")) { $stable = "vyro_windows_x64_setup.exe" }
+  else {
+    $rest = $name -replace "^vyro_(tv_)?v$([regex]::Escape($Version))_", ""
+    $stable = "vyro_${Platform}_$rest"
+  }
+  Copy-Item $f (Join-Path $Stage $stable) -Force
+}
+
+$RollNotes = "Enlace permanente: este release siempre contiene la version mas reciente ($Version) con nombres de archivo fijos. Las notas de cada version estan en su release con numero."
+$ErrorActionPreference = "Continue"
+gh release view $RollTag --repo $Repo *> $null
+$rollExists = ($LASTEXITCODE -eq 0)
+$ErrorActionPreference = "Stop"
+if ($rollExists) {
+  gh release edit $RollTag --repo $Repo --title "VYRO ($Platform) - enlace permanente" --notes $RollNotes --prerelease --latest=false
+} else {
+  gh release create $RollTag --repo $Repo --target main --title "VYRO ($Platform) - enlace permanente" --notes $RollNotes --prerelease --latest=false
+}
+if ($LASTEXITCODE -ne 0) { throw "Could not create/update $RollTag" }
+Write-Host "==> Updating rolling release $RollTag..."
+gh release upload $RollTag (Get-ChildItem $Stage).FullName --repo $Repo --clobber
+if ($LASTEXITCODE -ne 0) { throw "Could not upload rolling assets to $RollTag" }
+
+# --- Site manifest -------------------------------------------------------------
+Write-Host "==> Regenerating site/latest.json..."
+node scripts/build_site_manifest.mjs
+if ($LASTEXITCODE -ne 0) { Write-Warning "Manifest generation failed; run it manually."; return }
+git add site/latest.json
+git diff --cached --quiet
+if ($LASTEXITCODE -ne 0) {
+  git commit -m "chore(site): latest.json for $Tag" --quiet
+  git push origin main --quiet
+  if ($LASTEXITCODE -ne 0) { Write-Warning "Could not push site/latest.json; push it manually." }
+  else { Write-Host "==> Site manifest pushed. Pages redeploys in about a minute." }
+}
