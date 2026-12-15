@@ -82,7 +82,12 @@ class _VyroArtState extends State<VyroArt> {
       form: form,
       explicit: widget.cacheSize,
     );
-    final quality = px >= 240 ? FilterQuality.medium : FilterQuality.low;
+    // Big covers (player) get the sharpest resampling; TV boxes stay lighter.
+    final quality = px >= 600 && form != VyroFormFactor.tv
+        ? FilterQuality.high
+        : px >= 240
+        ? FilterQuality.medium
+        : FilterQuality.low;
     final reduceMotion =
         tokens.reduceAnimations || MediaQuery.disableAnimationsOf(context);
     final iconSize = widget.size != null ? widget.size! * 0.4 : 28.0;

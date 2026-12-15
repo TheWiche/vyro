@@ -11,10 +11,11 @@ import '../../../downloader/presentation/bloc/download_bloc.dart';
 import '../../data/models/vyro_audio_track.dart';
 import '../bloc/music_player_cubit.dart';
 import '../bloc/music_player_state.dart';
-import '../widgets/vyro_playlist_picker_sheet.dart';
+import '../widgets/vyro_player_cover.dart';
 import '../widgets/vyro_timeline_bar.dart';
 import 'now_playing/now_playing_controls.dart';
 import 'now_playing/now_playing_desktop_keys.dart';
+import 'now_playing/now_playing_desktop_more.dart';
 import 'now_playing/now_playing_details.dart';
 import 'now_playing/now_playing_info.dart';
 import 'now_playing/now_playing_next_up.dart';
@@ -97,6 +98,7 @@ class VyroNowPlayingScreen extends StatefulWidget {
 class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
   double _swipeDragDx = 0.0;
   int _desktopTab = 0;
+  bool _desktopPanelOpen = false;
 
   @override
   Widget build(BuildContext context) {
@@ -219,8 +221,10 @@ class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
     );
   }
 
-  /// Immersive desktop "listening room": giant artwork on the left, track
-  /// details, waveform scrubber, transport and queue/info tabs on the right.
+  /// Desktop "listening room", as calm as the TV player: big cover on the
+  /// left; on the right title, progress, transport and one row of actions
+  /// (favourite, "…", queue). Queue and track info live in a side panel that
+  /// stays closed until asked for.
   Widget _buildDesktop(
     BuildContext context,
     BoxConstraints constraints,
@@ -232,211 +236,190 @@ class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
   ) {
     final cubit = context.read<MusicPlayerCubit>();
     final compact = constraints.maxHeight < 760;
-    final tv = VyroDevice.isTv;
-    final tvInsets = VyroDevice.tvSafeInsets(context);
-    final usableHeight = constraints.maxHeight - tvInsets.vertical;
-    final leftWidth =
-        (constraints.maxWidth - tvInsets.horizontal) * (tv ? 0.42 : 0.55);
+    final open = _desktopPanelOpen;
+    final leftWidth = constraints.maxWidth * (open ? 0.5 : 0.52);
     final artSize = math
         .min(
           math.min(
-            leftWidth - (tv ? 48 : 112),
-            usableHeight - (compact ? 152 : 160),
+            leftWidth - 112,
+            constraints.maxHeight - (compact ? 152 : 160),
           ),
-          560.0,
+          600.0,
         )
-        .clamp(220.0, 560.0);
+        .clamp(220.0, 600.0);
     final isFav = state.favoritePaths.contains(track.path);
-    final speedActive = (state.playbackSpeed - 1.0).abs() > 0.01;
+
+    final heading = NowPlayingSwap(
+      id: track.path,
+      tokens: tokens,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            track.title,
+            maxLines: compact ? 1 : 2,
+            overflow: TextOverflow.ellipsis,
+            style: VyroTypography.headingLarge.copyWith(
+              fontSize: compact ? 34 : 40,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -1.2,
+              height: 1.08,
+              color: tokens.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            track.displayArtist,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: VyroTypography.bodyLarge.copyWith(
+              fontSize: 18,
+              color: tokens.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final transport = Center(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          VyroQuietIcon(
+            tokens: tokens,
+            icon: Icons.shuffle_rounded,
+            active: state.shuffleEnabled,
+            tooltip: 'Aleatorio',
+            onTap: cubit.toggleShuffle,
+          ),
+          const SizedBox(width: 6),
+          VyroQuietIcon(
+            tokens: tokens,
+            icon: Icons.skip_previous_rounded,
+            active: false,
+            size: 38,
+            plain: true,
+            tooltip: 'Anterior (P)',
+            onTap: cubit.previousTrack,
+          ),
+          const SizedBox(width: 6),
+          VyroPlayMorphButton(
+            tokens: tokens,
+            isPlaying: state.isPlaying,
+            onTap: cubit.togglePlayPause,
+            size: compact ? 68 : 76,
+            tooltip: state.isPlaying
+                ? 'Pausar (Espacio)'
+                : 'Reproducir (Espacio)',
+          ),
+          const SizedBox(width: 6),
+          VyroQuietIcon(
+            tokens: tokens,
+            icon: Icons.skip_next_rounded,
+            active: false,
+            size: 38,
+            plain: true,
+            tooltip: 'Siguiente (N)',
+            onTap: cubit.nextTrack,
+          ),
+          const SizedBox(width: 6),
+          VyroQuietIcon(
+            tokens: tokens,
+            icon: state.repeatMode == VyroRepeatMode.one
+                ? Icons.repeat_one_rounded
+                : Icons.repeat_rounded,
+            active: state.repeatMode != VyroRepeatMode.off,
+            tooltip: 'Repetir',
+            onTap: cubit.cycleRepeatMode,
+          ),
+        ],
+      ),
+    );
+
+    final actions = Row(
+      children: [
+        VyroQuietIcon(
+          tokens: tokens,
+          icon: isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+          active: isFav,
+          size: 24,
+          tooltip: isFav ? 'Quitar de favoritos' : 'Añadir a favoritos',
+          onTap: () => cubit.toggleFavorite(track.path),
+        ),
+        const SizedBox(width: 6),
+        NowPlayingDesktopMore(track: track, state: state, tokens: tokens),
+        const Spacer(),
+        TextButton.icon(
+          onPressed: () => setState(() => _desktopPanelOpen = !open),
+          style: TextButton.styleFrom(
+            foregroundColor: open ? tokens.primary : tokens.textSecondary,
+            minimumSize: const Size(48, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            shape: const StadiumBorder(),
+          ),
+          icon: Icon(
+            open ? Icons.chevron_right_rounded : Icons.queue_music_rounded,
+            size: 22,
+          ),
+          label: Text(
+            open ? 'Ocultar' : 'A continuación',
+            style: VyroTypography.label.copyWith(fontSize: 14),
+          ),
+        ),
+      ],
+    );
+
+    final core = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        heading,
+        SizedBox(height: compact ? 14 : 24),
+        VyroTimelineBar(tokens: tokens, waveHeight: compact ? 40 : 48),
+        SizedBox(height: compact ? 8 : 16),
+        transport,
+        SizedBox(height: compact ? 8 : 16),
+        actions,
+      ],
+    );
 
     final panel = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         NowPlayingDesktopTopRow(track: track, state: state, tokens: tokens),
-        SizedBox(height: compact ? 10 : 24),
-        NowPlayingSwap(
-          id: track.path,
-          tokens: tokens,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                track.title,
-                maxLines: compact ? 1 : 2,
-                overflow: TextOverflow.ellipsis,
-                style: VyroTypography.headingLarge.copyWith(
-                  fontSize: (compact ? 34 : 40) * (tv ? 1.1 : 1.0),
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -1.2,
-                  height: 1.08,
-                  color: tokens.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                track.displayArtist,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: VyroTypography.bodyLarge.copyWith(
-                  fontSize: tv ? 21 : 18,
-                  color: tokens.textSecondary,
-                ),
-              ),
-            ],
+        if (!open)
+          Expanded(child: Center(child: core))
+        else ...[
+          SizedBox(height: compact ? 10 : 20),
+          core,
+          SizedBox(height: compact ? 8 : 14),
+          VyroEditorialTabs(
+            labels: const ['A continuación', 'Información'],
+            index: _desktopTab,
+            onChanged: (i) => setState(() => _desktopTab = i),
+            padding: EdgeInsets.zero,
+            activeSize: compact ? 24 : 28,
+            idleSize: 16,
           ),
-        ),
-        SizedBox(height: compact ? 12 : 22),
-        VyroTimelineBar(tokens: tokens, waveHeight: compact ? 56 : 72),
-        SizedBox(height: compact ? 6 : 14),
-        Center(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              VyroQuietIcon(
-                tokens: tokens,
-                icon: Icons.shuffle_rounded,
-                active: state.shuffleEnabled,
-                tooltip: 'Aleatorio',
-                onTap: cubit.toggleShuffle,
-              ),
-              const SizedBox(width: 6),
-              VyroQuietIcon(
-                tokens: tokens,
-                icon: Icons.skip_previous_rounded,
-                active: false,
-                size: 38,
-                plain: true,
-                tooltip: 'Anterior (P)',
-                onTap: cubit.previousTrack,
-              ),
-              const SizedBox(width: 6),
-              VyroPlayMorphButton(
-                tokens: tokens,
-                isPlaying: state.isPlaying,
-                onTap: cubit.togglePlayPause,
-                size: compact ? 72 : 84,
-                autofocus: tv,
-                tooltip: state.isPlaying
-                    ? 'Pausar (Espacio)'
-                    : 'Reproducir (Espacio)',
-              ),
-              const SizedBox(width: 6),
-              VyroQuietIcon(
-                tokens: tokens,
-                icon: Icons.skip_next_rounded,
-                active: false,
-                size: 38,
-                plain: true,
-                tooltip: 'Siguiente (N)',
-                onTap: cubit.nextTrack,
-              ),
-              const SizedBox(width: 6),
-              VyroQuietIcon(
-                tokens: tokens,
-                icon: state.repeatMode == VyroRepeatMode.one
-                    ? Icons.repeat_one_rounded
-                    : Icons.repeat_rounded,
-                active: state.repeatMode != VyroRepeatMode.off,
-                tooltip: 'Repetir',
-                onTap: cubit.cycleRepeatMode,
-              ),
-            ],
+          const SizedBox(height: 6),
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: nowPlayingMotion(tokens, VyroMotion.base),
+              switchInCurve: VyroMotion.settle,
+              child: _desktopTab == 0
+                  ? NowPlayingDesktopQueue(
+                      key: const ValueKey('dq'),
+                      tokens: tokens,
+                    )
+                  : NowPlayingInfoPanel(
+                      key: const ValueKey('di'),
+                      track: track,
+                      tokens: tokens,
+                    ),
+            ),
           ),
-        ),
-        SizedBox(height: compact ? 4 : 12),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            VyroQuietIcon(
-              tokens: tokens,
-              icon: isFav
-                  ? Icons.favorite_rounded
-                  : Icons.favorite_border_rounded,
-              active: isFav,
-              size: 22,
-              tooltip: isFav ? 'Quitar de favoritos' : 'Añadir a favoritos',
-              onTap: () => cubit.toggleFavorite(track.path),
-            ),
-            VyroQuietIcon(
-              tokens: tokens,
-              icon: Icons.equalizer_rounded,
-              active: state.equalizerEnabled,
-              size: 22,
-              tooltip: 'Ecualizador',
-              onTap: () => showNowPlayingEqualizerSheet(context),
-            ),
-            VyroQuietIcon(
-              tokens: tokens,
-              icon: Icons.speed_rounded,
-              active: speedActive,
-              size: 22,
-              tooltip: 'Velocidad ${nowPlayingSpeedLabel(state)}',
-              onTap: () => showNowPlayingSpeedSheet(context, tokens, state),
-            ),
-            VyroQuietIcon(
-              tokens: tokens,
-              icon: Icons.bedtime_outlined,
-              active: state.hasSleepTimerActive,
-              size: 22,
-              tooltip: nowPlayingSleepLabel(state),
-              onTap: () =>
-                  showNowPlayingSleepTimerSheet(context, tokens, state),
-            ),
-            VyroQuietIcon(
-              tokens: tokens,
-              icon: Icons.library_add_outlined,
-              active: false,
-              size: 22,
-              tooltip: 'Guardar en playlist',
-              onTap: () => VyroPlaylistPickerSheet.show(context, track),
-            ),
-            VyroQuietIcon(
-              tokens: tokens,
-              icon: Icons.share_outlined,
-              active: false,
-              size: 22,
-              tooltip: 'Compartir',
-              onTap: () => shareNowPlayingTrack(track),
-            ),
-            // TV is a music player only: no saving tracks as downloads.
-            if (!tv && track.isStreamTrack && track.shareableUrl != null)
-              VyroQuietIcon(
-                tokens: tokens,
-                icon: Icons.download_rounded,
-                active: false,
-                size: 22,
-                tooltip: 'Guardar en el dispositivo',
-                onTap: () => downloadNowPlayingTrack(context, track, tokens),
-              ),
-          ],
-        ),
-        SizedBox(height: compact ? 6 : 14),
-        VyroEditorialTabs(
-          labels: const ['A continuación', 'Información'],
-          index: _desktopTab,
-          onChanged: (i) => setState(() => _desktopTab = i),
-          padding: EdgeInsets.zero,
-          activeSize: compact ? 24 : 28,
-          idleSize: 16,
-        ),
-        const SizedBox(height: 6),
-        Expanded(
-          child: AnimatedSwitcher(
-            duration: nowPlayingMotion(tokens, VyroMotion.base),
-            switchInCurve: VyroMotion.settle,
-            child: _desktopTab == 0
-                ? NowPlayingDesktopQueue(
-                    key: const ValueKey('dq'),
-                    tokens: tokens,
-                  )
-                : NowPlayingInfoPanel(
-                    key: const ValueKey('di'),
-                    track: track,
-                    tokens: tokens,
-                  ),
-          ),
-        ),
+        ],
       ],
     );
 
@@ -455,11 +438,10 @@ class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
           ),
         ),
         child: SafeArea(
-          minimum: tvInsets,
           child: Row(
             children: [
               Expanded(
-                flex: tv ? 42 : 55,
+                flex: open ? 50 : 52,
                 child: Stack(
                   children: [
                     Center(
@@ -489,21 +471,21 @@ class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
                 ),
               ),
               Expanded(
-                flex: tv ? 58 : 45,
+                flex: open ? 50 : 48,
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(
                     8,
                     compact ? 10 : 20,
-                    tv ? 8 : 40,
+                    40,
                     compact ? 14 : 28,
                   ),
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 640),
+                      constraints: const BoxConstraints(maxWidth: 600),
                       child: LayoutBuilder(
                         builder: (context, rc) {
-                          final minH = tv ? 720.0 : 600.0;
+                          final minH = open ? 600.0 : 420.0;
                           if (rc.maxHeight >= minH) return panel;
                           return SingleChildScrollView(
                             child: SizedBox(height: minH, child: panel),
@@ -641,15 +623,14 @@ class _VyroNowPlayingScreenState extends State<VyroNowPlayingScreen> {
             ),
             child: AnimatedSwitcher(
               duration: nowPlayingMotion(tokens, VyroMotion.base),
-              child: VyroArt(
+              child: VyroPlayerCover(
                 key: ValueKey('art_${track.path}'),
                 artworkPath: track.artworkPath,
                 thumbnailUrl: track.thumbnailUrl,
                 size: size,
                 radius: radius,
-                // Full-screen cover: the only TV cover allowed above 720 px.
-                cacheSize: VyroDevice.isTv ? 1080 : 900,
-                fallbackIcon: Icons.music_note_rounded,
+                // Full-screen cover: sharp at the biggest bucket (1080 px).
+                cacheSize: 1080,
               ),
             ),
           ),

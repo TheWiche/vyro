@@ -183,8 +183,8 @@ void main() {
     expect(find.text('Cancion B'), findsWidgets);
     const hint = 'Sube o baja la canción';
 
-    // Lift B (select on the row).
-    await tester.tap(find.text('Cancion B').first);
+    // Lift B (its "Mover de lugar" button; Select on the row plays it).
+    await tester.tap(find.byTooltip('Mover de lugar').at(1));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.textContaining(hint), findsWidgets);
 
@@ -197,7 +197,7 @@ void main() {
     expect(find.textContaining(hint), findsNothing);
 
     // Lift again, move up, then cancel: the original order is restored.
-    await tester.tap(find.text('Cancion B').first);
+    await tester.tap(find.byTooltip('Mover de lugar').at(2));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     await tester.pump(const Duration(milliseconds: 300));
