@@ -182,6 +182,11 @@ class VyroUpdateCheckResult {
           status == VyroUpdateCheckStatus.skippedByUser);
 }
 
+class _UpdateHttpException implements Exception {
+  final String message;
+  const _UpdateHttpException(this.message);
+}
+
 class AppUpdateCancelledException implements Exception {
   const AppUpdateCancelledException();
 }
@@ -335,7 +340,9 @@ class AppUpdateService {
     VyroUpdateChannel channel,
   ) {
     final out = releases.where((r) {
-      if (r.isDraft || r.isPrerelease || r.version.isEmpty) return false;
+      if (r.isDraft || r.isPrerelease) return false;
+      // Rolling "android-latest"-style tags carry no version: never offered.
+      if (!RegExp(r'^\d+(\.\d+)*$').hasMatch(r.version)) return false;
       if (r.recommendedAsset == null) return false;
       return r.channel == null || r.channel == channel;
     }).toList();
@@ -350,6 +357,135 @@ class AppUpdateService {
       if (ad != null && bd != null) return bd.compareTo(ad);
       return 0;
     });
+    return out;
+  }
+
+  /// Parses the project site's `latest.json` into releases for [channel],
+  /// newest first: the latest build (with its packages) followed by older
+  /// entries used only for the combined changelog. Returns `null` when the
+  /// document is malformed or the latest build has no package for this device,
+  /// so the caller falls back to the GitHub API.
+  static List<VyroUpdateRelease>? parseManifest(
+    dynamic decoded,
+    VyroUpdateChannel channel, {
+    List<String> supportedAbis = const [],
+  }) {
+    if (decoded is! Map) return null;
+    final channels = decoded['channels'];
+    if (channels is! Map) return null;
+    final entry = channels[channel.tagPrefix];
+    if (entry is! Map) return null;
+
+    VyroUpdateRelease? build(Map m) {
+      final version = normalizeVersion((m['version'] ?? '').toString());
+      if (version.isEmpty) return null;
+      final tag = (m['tag'] ?? '${channel.tagPrefix}-v$version').toString();
+      final assets = <Map<String, dynamic>>[];
+      final rawAssets = m['assets'];
+      if (rawAssets is List) {
+        for (final a in rawAssets.whereType<Map>()) {
+          final sha = (a['sha256'] ?? '').toString().trim().toLowerCase();
+          assets.add({
+            'name': (a['name'] ?? '').toString(),
+            'browser_download_url': (a['url'] ?? '').toString(),
+            'size': a['size'],
+            if (sha.isNotEmpty) 'digest': 'sha256:$sha',
+          });
+        }
+      }
+      return VyroUpdateRelease.fromGitHubJson({
+        'tag_name': tag,
+        'name': m['title'],
+        'body': m['notes'],
+        'html_url': m['htmlUrl'],
+        'published_at': m['publishedAt'],
+        'assets': assets,
+      }, supportedAbis: supportedAbis);
+    }
+
+    final latest = build(entry);
+    if (latest == null || latest.recommendedAsset == null) return null;
+    final history = <VyroUpdateRelease>[];
+    final rawHistory = entry['history'];
+    if (rawHistory is List) {
+      for (final h in rawHistory.whereType<Map>()) {
+        final r = build(h);
+        if (r != null && compareVersions(r.version, latest.version) < 0) {
+          history.add(r);
+        }
+      }
+    }
+    history.sort((a, b) => compareVersions(b.version, a.version));
+    return [latest, ...history];
+  }
+
+  /// Downloads and parses the project site's manifest. `null` on any problem
+  /// (offline, 404 before the site is published, bad JSON).
+  Future<List<VyroUpdateRelease>?> _fetchManifest(
+    http.Client client,
+    VyroUpdateChannel channel,
+    List<String> supportedAbis,
+  ) async {
+    try {
+      // Pages sits behind a CDN that caches for minutes; a per-minute query
+      // string keeps checks fresh without hammering it.
+      final stamp = DateTime.now().millisecondsSinceEpoch ~/ 60000;
+      final response = await client
+          .get(
+            Uri.parse('${AppConstants.updateManifestUrl}?t=$stamp'),
+            headers: const {
+              'Accept': 'application/json',
+              'User-Agent': 'VYRO-Updater',
+              'Cache-Control': 'no-cache',
+            },
+          )
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode != 200) return null;
+      return parseManifest(
+        jsonDecode(utf8.decode(response.bodyBytes)),
+        channel,
+        supportedAbis: supportedAbis,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Every release from the GitHub API, following pages (100 each, up to 3) so
+  /// the newest build is found however many releases exist.
+  Future<List<dynamic>> _fetchAllReleases(http.Client client) async {
+    final out = <dynamic>[];
+    for (var page = 1; page <= 3; page++) {
+      final uri = Uri.parse(
+        '${AppConstants.githubReleasesListApiUrl}&page=$page',
+      );
+      final response = await client
+          .get(
+            uri,
+            headers: const {
+              'Accept': 'application/vnd.github+json',
+              'User-Agent': 'VYRO-Updater',
+            },
+          )
+          .timeout(const Duration(seconds: 12));
+      if (response.statusCode != 200) {
+        if (page > 1) break; // keep what we already have
+        throw _UpdateHttpException(_httpErrorMessage(response));
+      }
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic>) {
+        out.add(decoded);
+        break;
+      }
+      if (decoded is! List) {
+        if (page > 1) break;
+        throw const _UpdateHttpException(
+          'Respuesta inválida de GitHub Releases',
+        );
+      }
+      out.addAll(decoded);
+      if (decoded.length < 100) break;
+    }
     return out;
   }
 
@@ -412,38 +548,23 @@ class AppUpdateService {
           await NativePlatformService.instance.getSupportedAbis();
       abiLabel = primaryAbiLabel(supportedAbis);
 
-      final response = await httpClient
-          .get(
-            Uri.parse(AppConstants.githubReleasesListApiUrl),
-            headers: const {
-              'Accept': 'application/vnd.github+json',
-              'User-Agent': 'VYRO-Updater',
-            },
-          )
-          .timeout(const Duration(seconds: 12));
-
-      if (response.statusCode != 200) {
-        return failure(_httpErrorMessage(response));
+      // 1) The project site's latest.json; 2) the GitHub API, paginated.
+      var candidates =
+          await _fetchManifest(httpClient, channel, supportedAbis) ??
+          const <VyroUpdateRelease>[];
+      if (candidates.isEmpty) {
+        final rawReleases = await _fetchAllReleases(httpClient);
+        final parsed = rawReleases
+            .whereType<Map>()
+            .map(
+              (m) => VyroUpdateRelease.fromGitHubJson(
+                Map<String, dynamic>.from(m),
+                supportedAbis: supportedAbis,
+              ),
+            )
+            .toList();
+        candidates = candidatesForChannel(parsed, channel);
       }
-
-      final decoded = jsonDecode(response.body);
-      final rawReleases = decoded is List
-          ? decoded
-          : (decoded is Map<String, dynamic> ? [decoded] : null);
-      if (rawReleases == null) {
-        return failure('Respuesta inválida de GitHub Releases');
-      }
-
-      final parsed = rawReleases
-          .whereType<Map>()
-          .map(
-            (m) => VyroUpdateRelease.fromGitHubJson(
-              Map<String, dynamic>.from(m),
-              supportedAbis: supportedAbis,
-            ),
-          )
-          .toList();
-      final candidates = candidatesForChannel(parsed, channel);
 
       if (candidates.isEmpty) {
         return publish(
@@ -492,6 +613,8 @@ class AppUpdateService {
           changelog: changelog,
         ),
       );
+    } on _UpdateHttpException catch (e) {
+      return failure(e.message);
     } on TimeoutException {
       return failure('Tiempo de espera agotado al conectar con GitHub');
     } catch (_) {

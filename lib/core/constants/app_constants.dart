@@ -9,7 +9,13 @@ class AppConstants {
   static const String githubLatestReleaseApiUrl =
       'https://api.github.com/repos/$githubOwner/$githubRepo/releases/latest';
   static const String githubReleasesListApiUrl =
-      'https://api.github.com/repos/$githubOwner/$githubRepo/releases?per_page=30';
+      'https://api.github.com/repos/$githubOwner/$githubRepo/releases?per_page=100';
+  // One small static file (published with the project site) listing the newest
+  // build per platform. First choice for update checks: a single request, no
+  // GitHub API rate limit, and always the newest even with hundreds of releases.
+  static const String updateManifestUrl =
+      'https://$githubOwner'
+      '.github.io/$githubRepo/latest.json';
   static const String githubReleasesUrl =
       'https://github.com/$githubOwner/$githubRepo/releases';
 
@@ -92,6 +98,7 @@ class AppConstants {
       'pref_vyro_cached_yt_music_tracks_v1';
   static const String prefLocalPlaylists = 'pref_vyro_local_playlists_v1';
   static const String prefAutoRadioSimilar = 'pref_vyro_auto_radio_similar_v1';
+
   /// "Reproducción automática" (same key as the legacy auto-radio flag so
   /// existing installs keep their choice).
   static const String prefAutoplayEnabled = prefAutoRadioSimilar;
