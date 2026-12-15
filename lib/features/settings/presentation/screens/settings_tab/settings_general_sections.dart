@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import '../../../../../core/platform/vyro_device.dart';
 import '../../../../../core/services/settings_service.dart';
@@ -86,6 +88,23 @@ class SettingsAppearanceSection extends SettingsSectionWidget {
               onChanged: (val) async {
                 if (val == null) return;
                 await SettingsService.instance.setTvMargin(val);
+              },
+            ),
+          ),
+        if (Platform.isWindows)
+          SettingsEntry.row(
+            id: 'appearance.confirm_close',
+            keywords:
+                'cerrar confirmar ventana salir preguntar pregunta x alt f4 '
+                'escritorio pc windows',
+            row: SettingsSwitchTile(
+              icon: Icons.close_fullscreen_rounded,
+              iconColor: tokens.primary,
+              title: 'Confirmar al cerrar',
+              subtitle: 'Preguntar antes de cerrar la ventana de VYRO',
+              value: SettingsService.instance.getConfirmClose(),
+              onChanged: (val) async {
+                await SettingsService.instance.setConfirmClose(val);
               },
             ),
           ),

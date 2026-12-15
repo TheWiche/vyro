@@ -27,6 +27,7 @@ class NativePlatformService {
   void Function(String action)? _onQuickActionCallback;
   void Function(double amplitude)? _onAudioAmplitudeCallback;
   void Function(Map<String, dynamic> payload)? _onFloatingCaptureCallback;
+  Future<bool> Function()? _onCloseRequestedCallback;
   bool _handlerRegistered = false;
 
   /// True on Android TV / Google TV / Fire TV (UiModeManager or leanback feature).
@@ -78,6 +79,16 @@ class NativePlatformService {
         if (raw is num) {
           _onAudioAmplitudeCallback?.call(raw.toDouble().clamp(0.0, 1.0));
         }
+      } else if (call.method == 'onCloseRequested') {
+        // Windows: the user hit X / Alt+F4. Native waits for this answer; any
+        // failure here means "close", so a bug can never trap the window.
+        final handler = _onCloseRequestedCallback;
+        if (handler == null) return true;
+        try {
+          return await handler();
+        } catch (_) {
+          return true;
+        }
       } else if (call.method == 'onFloatingCaptureReady') {
         final raw = call.arguments;
         if (raw is Map) {
@@ -85,6 +96,24 @@ class NativePlatformService {
         }
       }
     });
+  }
+
+  /// Windows only. While [enabled], closing the window asks [handler] first;
+  /// it resolves to true to let the window close. Safe no-op elsewhere.
+  Future<void> setCloseGuard({
+    required bool enabled,
+    Future<bool> Function()? handler,
+  }) async {
+    if (!Platform.isWindows) return;
+    _onCloseRequestedCallback = handler;
+    _ensureMethodCallHandler();
+    try {
+      await _channel.invokeMethod<bool>('setCloseGuard', {'enabled': enabled});
+    } on PlatformException {
+      // Best effort: without the guard the window simply closes.
+    } on MissingPluginException {
+      // Best effort.
+    }
   }
 
   /// Listen for audio clips captured while the floating Pop-Up VYRO bubble was tapped.

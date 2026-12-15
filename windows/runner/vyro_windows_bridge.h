@@ -17,6 +17,8 @@
 
 constexpr UINT WM_VYRO_AMPLITUDE = WM_APP + 101;
 constexpr UINT WM_VYRO_WAVEFORM_DONE = WM_APP + 102;
+// Posted when Dart answered the close prompt: wparam 1 = close, 0 = stay.
+constexpr UINT WM_VYRO_CLOSE_ANSWER = WM_APP + 103;
 
 // State shared with detached waveform worker threads. Workers only touch this
 // (never the bridge), so they stay safe if the bridge is destroyed first.
@@ -43,6 +45,12 @@ class VyroWindowsBridge {
   // Platform thread: replies to finished computeWaveform calls.
   void OnWaveformMessage();
 
+  // WM_CLOSE hook. Returns true when the close was swallowed because Dart is
+  // being asked to confirm; the window then closes via OnCloseAnswer(true).
+  bool OnCloseRequested();
+  // Platform thread: Dart answered. True lets the next WM_CLOSE through.
+  void OnCloseAnswer(bool close);
+
  private:
   void HandleMethodCall(
       const flutter::MethodCall<flutter::EncodableValue>& call,
@@ -68,6 +76,9 @@ class VyroWindowsBridge {
   static std::string WideToUtf8(const std::wstring& wide);
 
   HWND hwnd_;
+  bool close_guard_enabled_{false};
+  bool close_pending_{false};
+  bool close_allowed_{false};
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;
 
   std::shared_ptr<VyroWaveformShared> waveform_shared_ =

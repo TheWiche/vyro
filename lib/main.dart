@@ -4,8 +4,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:media_kit/media_kit.dart';
 import 'shared/widgets/vyro_tv_focus_layer.dart';
+import 'shared/navigation/vyro_tv_exit_dialog.dart';
 import 'shared/navigation/vyro_tv_keep_awake.dart';
 import 'core/services/background_service.dart';
+import 'core/services/native_platform_service.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/settings_service.dart';
 import 'core/theme/vyro_colors.dart';
@@ -90,6 +92,8 @@ class VyroApp extends StatefulWidget {
 class _VyroAppState extends State<VyroApp> {
   late ThemeMode _themeMode;
   late bool _amoledDark;
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+  bool? _closeGuardOn;
 
   @override
   void initState() {
@@ -97,6 +101,40 @@ class _VyroAppState extends State<VyroApp> {
     _themeMode = widget.initialThemeMode;
     _readAppearancePreferences();
     SettingsService.instance.changesNotifier.addListener(_onSettingsChanged);
+    _syncCloseGuard();
+  }
+
+  /// Windows: ask "¿Cerrar VYRO?" before the window closes (setting, default on).
+  void _syncCloseGuard() {
+    if (!Platform.isWindows) return;
+    final on = SettingsService.instance.getConfirmClose();
+    if (_closeGuardOn == on) return;
+    _closeGuardOn = on;
+    NativePlatformService.instance.setCloseGuard(
+      enabled: on,
+      handler: _confirmWindowClose,
+    );
+  }
+
+  Future<bool> _confirmWindowClose() async {
+    final context = _navigatorKey.currentContext;
+    if (context == null || !context.mounted) return true;
+    final playing = context.read<MusicPlayerCubit>().state.isPlaying;
+    final downloads = context
+        .read<DownloadBloc>()
+        .state
+        .tasks
+        .where((t) => t.isActive)
+        .length;
+    final choice = await showVyroCloseDialog(
+      context,
+      playing: playing,
+      activeDownloads: downloads,
+    );
+    if (choice.close && choice.dontAskAgain) {
+      await SettingsService.instance.setConfirmClose(false);
+    }
+    return choice.close;
   }
 
   void _readAppearancePreferences() {
@@ -110,6 +148,7 @@ class _VyroAppState extends State<VyroApp> {
       _themeMode = nextMode;
       _readAppearancePreferences();
     });
+    _syncCloseGuard();
   }
 
   @override
@@ -155,6 +194,7 @@ class _VyroAppState extends State<VyroApp> {
         BlocProvider(create: (_) => MusicPlayerCubit()),
       ],
       child: MaterialApp(
+        navigatorKey: _navigatorKey,
         title: 'VYRO',
         debugShowCheckedModeBanner: false,
         theme: VyroTheme.buildLight(),

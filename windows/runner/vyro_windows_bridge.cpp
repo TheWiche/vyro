@@ -2,6 +2,7 @@
 
 #include "vyro_waveform_decoder.h"
 
+#include <flutter/method_result_functions.h>
 #include <flutter/standard_method_codec.h>
 #include <shellapi.h>
 #include <shobjidl.h>
@@ -124,6 +125,46 @@ void VyroWindowsBridge::StartWaveform(
   }).detach();
 }
 
+bool VyroWindowsBridge::OnCloseRequested() {
+  if (close_allowed_) {
+    close_allowed_ = false;
+    return false;
+  }
+  // Fail open: no guard, no channel or a prompt already on screen must never
+  // leave the window impossible to close (except the prompt case, which
+  // just waits for the answer already on its way).
+  if (!close_guard_enabled_ || !channel_) return false;
+  if (close_pending_) return true;
+  close_pending_ = true;
+  const HWND hwnd = hwnd_;
+  auto post = [hwnd](bool close) {
+    if (::IsWindow(hwnd)) {
+      ::PostMessageW(hwnd, WM_VYRO_CLOSE_ANSWER, close ? 1 : 0, 0);
+    }
+  };
+  channel_->InvokeMethod(
+      "onCloseRequested", nullptr,
+      std::make_unique<flutter::MethodResultFunctions<flutter::EncodableValue>>(
+          [post](const flutter::EncodableValue* value) {
+            bool close = true;
+            if (value) {
+              if (const auto* b = std::get_if<bool>(value)) close = *b;
+            }
+            post(close);
+          },
+          [post](const std::string&, const std::string&,
+                 const flutter::EncodableValue*) { post(true); },
+          [post]() { post(true); }));
+  return true;
+}
+
+void VyroWindowsBridge::OnCloseAnswer(bool close) {
+  close_pending_ = false;
+  if (!close) return;
+  close_allowed_ = true;
+  if (hwnd_ && ::IsWindow(hwnd_)) ::PostMessageW(hwnd_, WM_CLOSE, 0, 0);
+}
+
 void VyroWindowsBridge::OnWaveformMessage() {
   std::vector<VyroWaveformShared::Done> finished;
   {
@@ -163,6 +204,19 @@ void VyroWindowsBridge::HandleMethodCall(
         "3.4.0+36";
 #endif
     result->Success(flutter::EncodableValue(version));
+    return;
+  }
+
+  if (method == "setCloseGuard") {
+    bool enabled = false;
+    if (args) {
+      auto it = args->find(flutter::EncodableValue("enabled"));
+      if (it != args->end()) {
+        if (const auto* b = std::get_if<bool>(&it->second)) enabled = *b;
+      }
+    }
+    close_guard_enabled_ = enabled;
+    result->Success(flutter::EncodableValue(true));
     return;
   }
 
