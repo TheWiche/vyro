@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-15T21:48:28.448Z",
+  "generatedAt": "2026-12-15T21:50:47.483Z",
   "repo": "TheWiche/vyro",
   "channels": {
     "android": {
@@ -144,39 +144,47 @@
       ]
     },
     "tv": {
-      "version": "3.9.0",
-      "tag": "tv-v3.9.0",
-      "title": "VYRO v3.9.0 (Android TV)",
-      "notes": "Reproductor de TV rediseñado, foco del control más visible y desplazamiento corregido.\n\n## Novedades\n- Reproductor limpio: solo portada, nombre y línea de progreso. Al pulsar Aceptar o Abajo aparecen los botones\n- Botones de -10 s y +10 s en lugar de mover la barra de progreso\n- Tarjeta \"Siguiente\" con portada y nombre en los últimos segundos de cada canción\n- Al reproducir desde la búsqueda se abre de inmediato el reproductor grande\n- \"Radio similar\" ahora es \"Reproducción automática\", con interruptor en Ajustes y en las opciones del reproductor\n- Nuevo ajuste \"Omitir silencios entre canciones\"\n\n## Mejoras\n- El cursor del control se ve en cualquier botón, con un doble borde claro y oscuro\n- Se quitó de TV lo que no hace falta: borrar archivos, compartir, escribir nombres de playlist y el filtro de video\n- Las playlists nuevas se nombran solas en TV\n- Se quitaron las menciones a YouTube Music\n\n## Correcciones\n- Al bajar en Descubrir y en la cola, la vista ya sigue a la selección",
-      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/tv-v3.9.0",
-      "publishedAt": "2026-12-12T09:23:58Z",
+      "version": "3.10.0",
+      "tag": "tv-v3.10.0",
+      "title": "VYRO v3.10.0 (Android TV)",
+      "notes": "Cola alcanzable con el control remoto, botones más pequeños y fondo con el color de la carátula.\n\n## Novedades\n- En la cola puedes llegar con el control a \"Mover de lugar\" y \"Quitar de la cola\" de cada canción\n- El fondo del reproductor toma los colores de la carátula y cambia con suavidad entre canciones\n- Nuevo ajuste \"Márgenes de pantalla\" para aprovechar toda la pantalla del TV\n\n## Mejoras\n- Botones del reproductor más pequeños y la tarjeta \"Siguiente\" bajo la línea de progreso\n- Al mostrar los controles el foco empieza en Pausa y la flecha derecha ya no salta a la cola\n- La cabecera \"A continuación\" y el interruptor de reproducción automática caben sin partirse\n- Animaciones más fluidas; ya no se pueden desactivar desde la app\n\n## Correcciones\n- Se arregló un bloqueo de animaciones que dejaba una capa semitransparente encima de la pantalla\n- La reproducción automática reintenta sola si falla la conexión",
+      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/tv-v3.10.0",
+      "publishedAt": "2026-12-15T21:49:44Z",
       "assets": [
         {
-          "name": "vyro_tv_v3.9.0_arm64.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.9.0/vyro_tv_v3.9.0_arm64.apk",
-          "size": 24587788,
-          "sha256": "a0a8ca3c39bb64c292aba6c9dcea85bc69143be8a83718a5c6bff6a6b1170ab4",
+          "name": "vyro_tv_v3.10.0_arm64.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.10.0/vyro_tv_v3.10.0_arm64.apk",
+          "size": 24656400,
+          "sha256": "c3f323650ad42a88d788c19827e0aad6f275345fc8ed88891ffc059bd6ebc0bd",
           "abi": "arm64-v8a",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/tv-latest/vyro_tv_arm64.apk"
         },
         {
-          "name": "vyro_tv_v3.9.0_armeabi-v7a.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.9.0/vyro_tv_v3.9.0_armeabi-v7a.apk",
-          "size": 22393716,
-          "sha256": "d2b6bb5872b92e36112c36f22f0ad2bcd686b11070f92e26bfa2b52260e73578",
+          "name": "vyro_tv_v3.10.0_armeabi-v7a.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.10.0/vyro_tv_v3.10.0_armeabi-v7a.apk",
+          "size": 22445936,
+          "sha256": "5ccb1530890f40533165e81bf2b1add18d55d16eef2e1f7bd98f3f78af486cc5",
           "abi": "armeabi-v7a",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/tv-latest/vyro_tv_armeabi-v7a.apk"
         },
         {
-          "name": "vyro_tv_v3.9.0_universal.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.9.0/vyro_tv_v3.9.0_universal.apk",
-          "size": 65662046,
-          "sha256": "77052ed54c87cef79485389c45180783a6538726dcb074a9bef1e9071e9dc546",
+          "name": "vyro_tv_v3.10.0_universal.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.10.0/vyro_tv_v3.10.0_universal.apk",
+          "size": 65845350,
+          "sha256": "fc9bc17260f427ae79c9bb9f2e799683f1f0151229f0a705c75e6b8adc0448cc",
           "abi": "universal",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/tv-latest/vyro_tv_universal.apk"
         }
       ],
       "history": [
+        {
+          "version": "3.9.0",
+          "tag": "tv-v3.9.0",
+          "title": "VYRO v3.9.0 (Android TV)",
+          "notes": "Reproductor de TV rediseñado, foco del control más visible y desplazamiento corregido.\n\n## Novedades\n- Reproductor limpio: solo portada, nombre y línea de progreso. Al pulsar Aceptar o Abajo aparecen los botones\n- Botones de -10 s y +10 s en lugar de mover la barra de progreso\n- Tarjeta \"Siguiente\" con portada y nombre en los últimos segundos de cada canción\n- Al reproducir desde la búsqueda se abre de inmediato el reproductor grande\n- \"Radio similar\" ahora es \"Reproducción automática\", con interruptor en Ajustes y en las opciones del reproductor\n- Nuevo ajuste \"Omitir silencios entre canciones\"\n\n## Mejoras\n- El cursor del control se ve en cualquier botón, con un doble borde claro y oscuro\n- Se quitó de TV lo que no hace falta: borrar archivos, compartir, escribir nombres de playlist y el filtro de video\n- Las playlists nuevas se nombran solas en TV\n- Se quitaron las menciones a YouTube Music\n\n## Correcciones\n- Al bajar en Descubrir y en la cola, la vista ya sigue a la selección",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/tv-v3.9.0",
+          "publishedAt": "2026-12-12T09:23:58Z"
+        },
         {
           "version": "3.8.0",
           "tag": "tv-v3.8.0",
