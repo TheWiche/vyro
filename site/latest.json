@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-16T16:39:30.577Z",
+  "generatedAt": "2026-12-16T16:40:52.824Z",
   "repo": "TheWiche/vyro",
   "channels": {
     "android": {
@@ -144,39 +144,47 @@
       ]
     },
     "tv": {
-      "version": "3.10.1",
-      "tag": "tv-v3.10.1",
-      "title": "VYRO v3.10.1 (Android TV)",
-      "notes": "La primera canción empieza más rápido y las canciones de Descubrir se preparan de antemano.\n\n## Mejoras\n- La primera canción que eliges ya no tarda tanto en cargar: VYRO prepara el reproductor y la caché al abrir la app\n- Las primeras canciones de Descubrir se precargan, así que al seleccionarlas empiezan casi al instante\n- Si una canción no abre por datos guardados antiguos (por ejemplo tras actualizar), VYRO limpia solo esa canción y lo reintenta sola\n- Tus favoritos, listas y ajustes no se tocan\n- La comprobación de actualizaciones consulta también GitHub, de modo que siempre te lleva directo a la versión más reciente",
-      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/tv-v3.10.1",
-      "publishedAt": "2026-12-16T00:35:38Z",
+      "version": "3.10.3",
+      "tag": "tv-v3.10.3",
+      "title": "VYRO v3.10.3 (Android TV)",
+      "notes": "La reproducción automática aprende de lo que saltas y los títulos vuelven a verse con su tipografía.\n\n## Novedades\n- Reproducción automática más inteligente: aprende de las canciones que saltas y de tus favoritos\n- Cuando se acaba la cola, mezcla canciones parecidas a una de tus favoritas y a lo que sonó hace poco\n\n## Mejoras\n- Los títulos y encabezados vuelven a usar la fuente Manrope\n- Ajustes respeta los márgenes de pantalla de la TV y ya no pega el título a la esquina",
+      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/tv-v3.10.3",
+      "publishedAt": "2026-12-16T16:40:17Z",
       "assets": [
         {
-          "name": "vyro_tv_v3.10.1_arm64.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.10.1/vyro_tv_v3.10.1_arm64.apk",
-          "size": 24656396,
-          "sha256": "9a681adc49cd0caa03550bfc204f0ed287c1819d025f1f2d9469c5eba9b9dc25",
+          "name": "vyro_tv_v3.10.3_arm64.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.10.3/vyro_tv_v3.10.3_arm64.apk",
+          "size": 24657328,
+          "sha256": "442ffd089df0964c5b2155ae34e2422c4c06d21850ffd1a40ddcd642eb4105d9",
           "abi": "arm64-v8a",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/tv-latest/vyro_tv_arm64.apk"
         },
         {
-          "name": "vyro_tv_v3.10.1_armeabi-v7a.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.10.1/vyro_tv_v3.10.1_armeabi-v7a.apk",
-          "size": 22462324,
-          "sha256": "b7395a8188c540811989c793d00d90b919397477bd9088e8cf67679ee0b37346",
+          "name": "vyro_tv_v3.10.3_armeabi-v7a.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.10.3/vyro_tv_v3.10.3_armeabi-v7a.apk",
+          "size": 22479636,
+          "sha256": "aef3ba217d2bab94456f27cfd9572bb539b02b4c15314add157d746e34e21baa",
           "abi": "armeabi-v7a",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/tv-latest/vyro_tv_armeabi-v7a.apk"
         },
         {
-          "name": "vyro_tv_v3.10.1_universal.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.10.1/vyro_tv_v3.10.1_universal.apk",
-          "size": 65861730,
-          "sha256": "70319e52d5ddfc34a238ad1296de4ba96da207c83030a398b71f821de8198fca",
+          "name": "vyro_tv_v3.10.3_universal.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.10.3/vyro_tv_v3.10.3_universal.apk",
+          "size": 65944578,
+          "sha256": "62866d99a716f6a3020ee11563edeba1759aa3e71c80f87921d47a85cfe29c8b",
           "abi": "universal",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/tv-latest/vyro_tv_universal.apk"
         }
       ],
       "history": [
+        {
+          "version": "3.10.1",
+          "tag": "tv-v3.10.1",
+          "title": "VYRO v3.10.1 (Android TV)",
+          "notes": "La primera canción empieza más rápido y las canciones de Descubrir se preparan de antemano.\n\n## Mejoras\n- La primera canción que eliges ya no tarda tanto en cargar: VYRO prepara el reproductor y la caché al abrir la app\n- Las primeras canciones de Descubrir se precargan, así que al seleccionarlas empiezan casi al instante\n- Si una canción no abre por datos guardados antiguos (por ejemplo tras actualizar), VYRO limpia solo esa canción y lo reintenta sola\n- Tus favoritos, listas y ajustes no se tocan\n- La comprobación de actualizaciones consulta también GitHub, de modo que siempre te lleva directo a la versión más reciente",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/tv-v3.10.1",
+          "publishedAt": "2026-12-16T00:35:38Z"
+        },
         {
           "version": "3.10.0",
           "tag": "tv-v3.10.0",
