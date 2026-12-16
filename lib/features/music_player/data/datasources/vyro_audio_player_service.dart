@@ -127,6 +127,18 @@ class EqualizerHardwareInfo {
   }
 }
 
+/// Optional engine capabilities. Kept apart from [VyroAudioPlayerService] so
+/// engines (and test fakes) that have nothing to warm up need not implement it.
+abstract interface class VyroPlayerWarmable {
+  /// Builds the expensive native pieces (song cache index, decoder/player
+  /// classes) ahead of the first tap, off the UI thread where possible.
+  Future<void> warmUp();
+
+  /// Drops every cached byte of [videoId] so the next attempt fetches it again
+  /// from scratch (used to self-heal a stale or corrupt cache entry).
+  Future<void> purgeStreamCache(String videoId);
+}
+
 abstract class VyroAudioPlayerService {
   Stream<NativePlayerStateEvent> get stateStream;
   Stream<String> get remoteCommandStream;
@@ -186,7 +198,7 @@ abstract class VyroAudioPlayerService {
 
 class NativeAndroidAudioPlayerService
     with NativeGaplessChannelMixin
-    implements VyroAudioPlayerService {
+    implements VyroAudioPlayerService, VyroPlayerWarmable {
   NativeAndroidAudioPlayerService() {
     _channel.setMethodCallHandler(_handleCallback);
   }
@@ -290,6 +302,24 @@ class NativeAndroidAudioPlayerService
     return res != null
         ? NativePlayerStateEvent.fromMap(res)
         : NativePlayerStateEvent(path: virtualPath);
+  }
+
+  @override
+  Future<void> warmUp() async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod<bool>('warmUp');
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> purgeStreamCache(String videoId) async {
+    if (!Platform.isAndroid || videoId.isEmpty) return;
+    try {
+      await _channel.invokeMethod<bool>('purgeStreamCache', {
+        'videoId': videoId,
+      });
+    } catch (_) {}
   }
 
   @override

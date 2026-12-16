@@ -47,6 +47,13 @@ class YoutubePlaybackResolver {
     return null;
   }
 
+  /// Forgets every cached URL of [vid] (all qualities), e.g. after the stream
+  /// failed to open because the URL expired or was rejected.
+  static void invalidate(String vid) {
+    _playbackUrlCache.removeWhere((key, _) => key.startsWith('${vid}_'));
+    _inflightPlayback.removeWhere((key, _) => key.startsWith('${vid}_'));
+  }
+
   /// Joins an in-flight resolution or starts a new one, caching the result.
   static Future<PlaybackStreamInfo> resolveAndCache(
     String videoIdStr,

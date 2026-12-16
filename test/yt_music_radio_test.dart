@@ -24,6 +24,8 @@ class _RadioFakePlayerService implements VyroAudioPlayerService {
   @override
   Stream<String> get errorStream => _errorController.stream;
 
+  void emitError(String message) => _errorController.add(message);
+
   void emitCompleted(String path) {
     _stateController.add(
       NativePlayerStateEvent(
@@ -580,4 +582,47 @@ void main() {
       },
     );
   });
+
+  group('MusicPlayerCubit stream error self-heal', () {
+  test('a stream that fails to open is retried once with a fresh URL', () async {
+    final fakePlayer = _RadioFakePlayerService();
+    var resolves = 0;
+    final cubit = MusicPlayerCubit(
+      playerService: fakePlayer,
+      ytMusicService: YtMusicService(
+        client: MockClient((_) async => http.Response('{}', 200)),
+      ),
+      streamResolver: (vid, _) async {
+        resolves++;
+        return PlaybackStreamInfo(
+          videoId: vid,
+          streamUrl: 'https://cdn.example.com/$vid.m4a?n=$resolves',
+          userAgent: 'TestUA',
+        );
+      },
+    );
+    const track = VyroAudioTrack(
+      path: 'ytm://heal_1',
+      videoId: 'heal_1',
+      title: 'Heal',
+      artist: 'A',
+      isOnlineTrack: true,
+    );
+    await cubit.playTrack(track, queue: const [track]);
+    expect(resolves, 1);
+
+    fakePlayer.emitError('Source error');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(resolves, 2, reason: 'stale URL must be re-resolved');
+    expect(cubit.state.errorMessage, isNull);
+    expect(cubit.state.isPlaying, isTrue);
+
+    // A second failure of the same song within a minute is shown to the user.
+    fakePlayer.emitError('Source error');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(resolves, 2);
+    expect(cubit.state.errorMessage, isNotNull);
+    await cubit.close();
+  });
+});
 }

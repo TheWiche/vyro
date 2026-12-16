@@ -576,6 +576,26 @@ object VyroAudioEngine {
                 val fade = call.argument<Boolean>("fade") ?: false
                 skipToPreloaded(context.applicationContext, fade, result)
             }
+            "warmUp" -> {
+                warmUpEngine(context.applicationContext)
+                result.success(true)
+            }
+            "purgeStreamCache" -> {
+                val videoId = call.argument<String>("videoId")?.trim()
+                if (videoId.isNullOrEmpty()) {
+                    result.success(false)
+                    return
+                }
+                Thread {
+                    try {
+                        val cache = getOrCreateCache(context.applicationContext)
+                        synchronized(streamCacheMetaLock) {
+                            cache.removeResource("$STREAM_CACHE_PREFIX$videoId")
+                        }
+                    } catch (_: Exception) {}
+                    mainHandler.post { result.success(true) }
+                }.start()
+            }
             "getCachedVideoIds" -> {
                 executor.execute {
                     val ids = getCachedVideoIds(context.applicationContext)
@@ -632,6 +652,33 @@ object VyroAudioEngine {
     private fun readConfiguredCacheLimitMb(context: Context): Int {
         val prefs = context.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
         return prefs.getInt(PREF_CACHE_LIMIT_MB, DEFAULT_CACHE_LIMIT_MB).coerceIn(100, 4096)
+    }
+
+    private var engineWarmed = false
+
+    /**
+     * First-song latency: the song-cache index (SQLite + cache folder scan), the
+     * Media3 classes and the audio decoders are all built lazily, so the first tap
+     * paid for them on the UI thread. Do the cache part on a worker thread and a
+     * throwaway player build on an idle main-thread tick, never while playing.
+     */
+    private fun warmUpEngine(context: Context) {
+        if (engineWarmed) return
+        engineWarmed = true
+        Thread {
+            try {
+                getOrCreateCache(context)
+            } catch (_: Exception) {}
+            mainHandler.post {
+                try {
+                    synchronized(lock) {
+                        if (exoPlayer != null) return@post
+                        val probe = createConfiguredExoPlayer(context)
+                        probe.release()
+                    }
+                } catch (_: Exception) {}
+            }
+        }.start()
     }
 
     private fun getOrCreateCache(context: Context): SimpleCache {

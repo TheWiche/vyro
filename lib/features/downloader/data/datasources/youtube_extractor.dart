@@ -666,6 +666,12 @@ class YoutubeExtractor {
     return YoutubePlaybackResolver.lookup(vid, quality);
   }
 
+  /// Drops the in-memory playback URL of a video (stale/rejected URL).
+  void invalidatePlaybackStream(String videoIdOrUrl) {
+    final vid = extractVideoId(videoIdOrUrl) ?? videoIdOrUrl.trim();
+    YoutubePlaybackResolver.invalidate(vid);
+  }
+
   /// Resolves a direct streamable audio URL + matching User-Agent for Media3
   /// ExoPlayer streaming & automatic offline caching.
   /// Uses a fast direct Innertube ANDROID_VR request (~350-450ms) with

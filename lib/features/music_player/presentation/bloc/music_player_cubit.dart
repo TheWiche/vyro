@@ -84,6 +84,9 @@ abstract class _MusicPlayerCubitBase extends Cubit<MusicPlayerState> {
   int _crossfadeSeconds = 0;
   DateTime? _lastAutoAdvanceAt;
   String? _preloadRecoveryPath;
+  /// Track whose stream already got one automatic cache-purge retry.
+  String? _streamRetryPath;
+  DateTime? _streamRetryAt;
 
   _MusicPlayerCubitBase(
     super.initialState,
@@ -106,7 +109,11 @@ abstract class _MusicPlayerCubitBase extends Cubit<MusicPlayerState> {
   Future<void> playTrack(VyroAudioTrack track, {List<VyroAudioTrack>? queue});
   Future<void> _startTrackAt(int index);
   Future<PlaybackStreamInfo> _resolveStreamInfo(String videoId);
-  void _warmTopExploreUrls(List<VyroAudioTrack> tracks);
+  void _warmTopExploreUrls(
+    List<VyroAudioTrack> tracks, {
+    int urlLimit,
+    int bytePrefetchLimit,
+  });
   void _scheduleNextTrackPrefetch(int currentIndex);
   void _scheduleCacheStatsRefresh();
   Future<void> _appendUpNextRadio(String seedVideoId);
@@ -174,6 +181,7 @@ class MusicPlayerCubit extends _MusicPlayerCubitBase
     unawaited(_syncPersistedAudioEffectsToEngine());
     unawaited(_syncCacheLimitOnStart());
     unawaited(_syncCrossfadeOnStart());
+    _scheduleEngineWarmUp();
   }
 
   Future<void> _syncCacheLimitOnStart() async {
@@ -188,6 +196,7 @@ class MusicPlayerCubit extends _MusicPlayerCubitBase
   void _onNativePlayerError(String message) {
     if (isClosed) return;
     if (_recoverFromPreloadError()) return;
+    if (_recoverFromStreamError(message)) return;
     emit(
       state.copyWith(
         isPlaying: false,

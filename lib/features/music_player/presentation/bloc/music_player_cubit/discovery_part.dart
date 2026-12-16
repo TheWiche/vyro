@@ -27,6 +27,7 @@ mixin _DiscoveryMixin on _MusicPlayerCubitBase {
               isLoadingDiscoveryFeed: false,
             ),
           );
+          _warmDiscoveryTracks();
         }
       }
 
@@ -35,7 +36,10 @@ mixin _DiscoveryMixin on _MusicPlayerCubitBase {
           fetchedAt != null &&
           state.discoveryShelves.isNotEmpty) {
         final age = _discoverFeedCache.now().difference(fetchedAt);
-        if (age < DiscoverFeedCache.freshFor) return;
+        if (age < DiscoverFeedCache.freshFor) {
+          _warmDiscoveryTracks();
+          return;
+        }
       }
 
       await _refreshDiscoveryFeed(forceRefresh: forceRefresh);
@@ -83,6 +87,31 @@ mixin _DiscoveryMixin on _MusicPlayerCubitBase {
       ),
     );
     unawaited(_discoverFeedCache.write(fresh));
+    _warmDiscoveryTracks();
+  }
+
+  /// Songs a user is most likely to tap first on Discover: the head of the
+  /// first shelves, in on-screen order. Their stream URLs are resolved ahead
+  /// of time (cheap, kept ~90 min) and the first bytes of the top two are
+  /// fetched, so a tap starts almost at once. Never competes with playback:
+  /// starting a track cancels the warm-up, and nothing is fetched while a
+  /// song is starting.
+  void _warmDiscoveryTracks() {
+    if (isClosed || state.discoveryShelves.isEmpty) return;
+    final seen = <String>{};
+    final tracks = <VyroAudioTrack>[];
+    for (final shelf in state.discoveryShelves) {
+      for (final t in shelf.tracks.take(3)) {
+        final vid = t.effectiveVideoId;
+        if (vid != null && vid.isNotEmpty && seen.add(vid)) tracks.add(t);
+      }
+      if (tracks.length >= 6) break;
+    }
+    _warmTopExploreUrls(
+      tracks,
+      urlLimit: 6,
+      bytePrefetchLimit: state.isPlaying ? 0 : 2,
+    );
   }
 
   List<YtMusicShelf> _hydrateShelves(List<YtMusicShelf> shelves) {

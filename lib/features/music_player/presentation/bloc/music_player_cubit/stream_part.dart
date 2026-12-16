@@ -92,6 +92,57 @@ mixin _StreamPrefetchMixin on _MusicPlayerCubitBase {
     }
   }
 
+  /// Builds the native song-cache index and player classes shortly after
+  /// start-up, once the first frames are out, so the first tap on a song does
+  /// not pay for them (this is why only the first song felt slow).
+  void _scheduleEngineWarmUp() {
+    final service = _playerService;
+    if (service is! VyroPlayerWarmable) return;
+    Timer(const Duration(milliseconds: 1500), () {
+      if (isClosed) return;
+      unawaited((service as VyroPlayerWarmable).warmUp());
+    });
+  }
+
+  /// A stream that fails to open usually has a stale cache entry or an expired
+  /// URL (typically right after an update). Purge both for that song and retry
+  /// once with a fresh URL before bothering the user. Saved data (favorites,
+  /// playlists, downloads, settings) is not touched.
+  bool _recoverFromStreamError(String message) {
+    final track = state.currentTrack;
+    if (track == null || !track.isStreamTrack || track.isCachedOffline) {
+      return false;
+    }
+    final vid = track.effectiveVideoId;
+    if (vid == null || vid.isEmpty) return false;
+    final now = DateTime.now();
+    final lastRetry = _streamRetryAt;
+    if (_streamRetryPath == track.path &&
+        lastRetry != null &&
+        now.difference(lastRetry) < const Duration(seconds: 60)) {
+      return false;
+    }
+    final lower = message.toLowerCase();
+    if (lower.contains('audio filter') || lower.contains('audio output')) {
+      return false;
+    }
+    _streamRetryPath = track.path;
+    _streamRetryAt = now;
+    final index = state.currentIndex;
+    _resolvedStreamCache.remove(vid);
+    _ownedExtractor?.invalidatePlaybackStream(vid);
+    _cachedVideoIdsSet.remove(vid);
+    unawaited(() async {
+      final service = _playerService;
+      if (service is VyroPlayerWarmable) {
+        await (service as VyroPlayerWarmable).purgeStreamCache(vid);
+      }
+      if (isClosed || state.currentIndex != index) return;
+      await _startTrackAt(index);
+    }());
+    return true;
+  }
+
   void prewarmConnections() {
     unawaited(_ytMusicService.warmUp());
     if (streamResolver != null) return;
