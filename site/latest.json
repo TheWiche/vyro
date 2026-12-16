@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-16T18:59:51.542Z",
+  "generatedAt": "2026-12-16T19:01:31.804Z",
   "repo": "TheWiche/vyro",
   "channels": {
     "android": {
@@ -144,39 +144,47 @@
       ]
     },
     "tv": {
-      "version": "3.10.3",
-      "tag": "tv-v3.10.3",
-      "title": "VYRO v3.10.3 (Android TV)",
-      "notes": "La reproducción automática aprende de lo que saltas y los títulos vuelven a verse con su tipografía.\n\n## Novedades\n- Reproducción automática más inteligente: aprende de las canciones que saltas y de tus favoritos\n- Cuando se acaba la cola, mezcla canciones parecidas a una de tus favoritas y a lo que sonó hace poco\n\n## Mejoras\n- Los títulos y encabezados vuelven a usar la fuente Manrope\n- Ajustes respeta los márgenes de pantalla de la TV y ya no pega el título a la esquina",
-      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/tv-v3.10.3",
-      "publishedAt": "2026-12-16T16:40:17Z",
+      "version": "3.11.0",
+      "tag": "tv-v3.11.0",
+      "title": "VYRO v3.11.0 (Android TV)",
+      "notes": "Tu música guardada ahora lleva su carátula dentro y VYRO sigue sonando sin internet.\n\n## Novedades\n- Las canciones que descargas guardan título, artista y carátula dentro del archivo: se ven sin internet\n- Sin internet, la reproducción automática continúa con tus canciones descargadas y en caché\n\n## Mejoras\n- Si se corta la conexión mientras descargas la actualización, se reintenta sola y sigue donde quedó\n- Los errores ahora se explican en una frase corta, sin enlaces ni texto técnico",
+      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/tv-v3.11.0",
+      "publishedAt": "2026-12-16T19:00:46Z",
       "assets": [
         {
-          "name": "vyro_tv_v3.10.3_arm64.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.10.3/vyro_tv_v3.10.3_arm64.apk",
-          "size": 24657328,
-          "sha256": "442ffd089df0964c5b2155ae34e2422c4c06d21850ffd1a40ddcd642eb4105d9",
+          "name": "vyro_tv_v3.11.0_arm64.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.11.0/vyro_tv_v3.11.0_arm64.apk",
+          "size": 24739248,
+          "sha256": "970a1258bf5aec5d5219107585ffb4d2fd27ab8ec551c61a43dea7d5d484de84",
           "abi": "arm64-v8a",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/tv-latest/vyro_tv_arm64.apk"
         },
         {
-          "name": "vyro_tv_v3.10.3_armeabi-v7a.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.10.3/vyro_tv_v3.10.3_armeabi-v7a.apk",
-          "size": 22479636,
-          "sha256": "aef3ba217d2bab94456f27cfd9572bb539b02b4c15314add157d746e34e21baa",
+          "name": "vyro_tv_v3.11.0_armeabi-v7a.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.11.0/vyro_tv_v3.11.0_armeabi-v7a.apk",
+          "size": 22561552,
+          "sha256": "12bf1589131f9b3866ae51ccf644aca3f9cb41c3a4d112c566f1463306e7e6c1",
           "abi": "armeabi-v7a",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/tv-latest/vyro_tv_armeabi-v7a.apk"
         },
         {
-          "name": "vyro_tv_v3.10.3_universal.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.10.3/vyro_tv_v3.10.3_universal.apk",
-          "size": 65944578,
-          "sha256": "62866d99a716f6a3020ee11563edeba1759aa3e71c80f87921d47a85cfe29c8b",
+          "name": "vyro_tv_v3.11.0_universal.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.11.0/vyro_tv_v3.11.0_universal.apk",
+          "size": 66092034,
+          "sha256": "5fd5add43278ba135c1bf4b4d698adbdb0cc107f6b9bf897ce0834638529c848",
           "abi": "universal",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/tv-latest/vyro_tv_universal.apk"
         }
       ],
       "history": [
+        {
+          "version": "3.10.3",
+          "tag": "tv-v3.10.3",
+          "title": "VYRO v3.10.3 (Android TV)",
+          "notes": "La reproducción automática aprende de lo que saltas y los títulos vuelven a verse con su tipografía.\n\n## Novedades\n- Reproducción automática más inteligente: aprende de las canciones que saltas y de tus favoritos\n- Cuando se acaba la cola, mezcla canciones parecidas a una de tus favoritas y a lo que sonó hace poco\n\n## Mejoras\n- Los títulos y encabezados vuelven a usar la fuente Manrope\n- Ajustes respeta los márgenes de pantalla de la TV y ya no pega el título a la esquina",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/tv-v3.10.3",
+          "publishedAt": "2026-12-16T16:40:17Z"
+        },
         {
           "version": "3.10.1",
           "tag": "tv-v3.10.1",
