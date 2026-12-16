@@ -11,4 +11,11 @@ extension SettingsAutoplayX on SettingsService {
     await _prefs!.setBool(AppConstants.prefAutoplayEnabled, enabled);
     _notifyChanged();
   }
+
+  String? getRadioTasteJson() => _pOrNull?.getString(AppConstants.prefRadioTaste);
+
+  Future<void> setRadioTasteJson(String json) async {
+    await initialize();
+    await _prefs!.setString(AppConstants.prefRadioTaste, json);
+  }
 }

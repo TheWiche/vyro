@@ -103,6 +103,9 @@ class AppConstants {
   /// existing installs keep their choice).
   static const String prefAutoplayEnabled = prefAutoRadioSimilar;
 
+  /// Per-artist taste scores learned from skips / listens / favourites.
+  static const String prefRadioTaste = 'pref_vyro_radio_taste_v1';
+
   // Music recognition (Shazam) keys
   static const String prefShazamProvider = 'pref_shazam_provider';
   static const String prefShazamRapidApiKey = 'pref_shazam_rapidapi_key';

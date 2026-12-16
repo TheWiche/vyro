@@ -584,45 +584,139 @@ void main() {
   });
 
   group('MusicPlayerCubit stream error self-heal', () {
-  test('a stream that fails to open is retried once with a fresh URL', () async {
-    final fakePlayer = _RadioFakePlayerService();
-    var resolves = 0;
-    final cubit = MusicPlayerCubit(
-      playerService: fakePlayer,
-      ytMusicService: YtMusicService(
-        client: MockClient((_) async => http.Response('{}', 200)),
-      ),
-      streamResolver: (vid, _) async {
-        resolves++;
-        return PlaybackStreamInfo(
-          videoId: vid,
-          streamUrl: 'https://cdn.example.com/$vid.m4a?n=$resolves',
-          userAgent: 'TestUA',
+    test(
+      'a stream that fails to open is retried once with a fresh URL',
+      () async {
+        final fakePlayer = _RadioFakePlayerService();
+        var resolves = 0;
+        final cubit = MusicPlayerCubit(
+          playerService: fakePlayer,
+          ytMusicService: YtMusicService(
+            client: MockClient((_) async => http.Response('{}', 200)),
+          ),
+          streamResolver: (vid, _) async {
+            resolves++;
+            return PlaybackStreamInfo(
+              videoId: vid,
+              streamUrl: 'https://cdn.example.com/$vid.m4a?n=$resolves',
+              userAgent: 'TestUA',
+            );
+          },
         );
+        const track = VyroAudioTrack(
+          path: 'ytm://heal_1',
+          videoId: 'heal_1',
+          title: 'Heal',
+          artist: 'A',
+          isOnlineTrack: true,
+        );
+        await cubit.playTrack(track, queue: const [track]);
+        expect(resolves, 1);
+
+        fakePlayer.emitError('Source error');
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(resolves, 2, reason: 'stale URL must be re-resolved');
+        expect(cubit.state.errorMessage, isNull);
+        expect(cubit.state.isPlaying, isTrue);
+
+        // A second failure of the same song within a minute is shown to the user.
+        fakePlayer.emitError('Source error');
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(resolves, 2);
+        expect(cubit.state.errorMessage, isNotNull);
+        await cubit.close();
       },
     );
-    const track = VyroAudioTrack(
-      path: 'ytm://heal_1',
-      videoId: 'heal_1',
-      title: 'Heal',
-      artist: 'A',
-      isOnlineTrack: true,
-    );
-    await cubit.playTrack(track, queue: const [track]);
-    expect(resolves, 1);
-
-    fakePlayer.emitError('Source error');
-    await Future<void>.delayed(const Duration(milliseconds: 50));
-    expect(resolves, 2, reason: 'stale URL must be re-resolved');
-    expect(cubit.state.errorMessage, isNull);
-    expect(cubit.state.isPlaying, isTrue);
-
-    // A second failure of the same song within a minute is shown to the user.
-    fakePlayer.emitError('Source error');
-    await Future<void>.delayed(const Duration(milliseconds: 50));
-    expect(resolves, 2);
-    expect(cubit.state.errorMessage, isNotNull);
-    await cubit.close();
   });
-});
+
+  group(
+    'MusicPlayerCubit blends favourite seeds into later autoplay fills',
+    () {
+      test('second fill also pulls a radio from a favourite song', () async {
+        SharedPreferences.setMockInitialValues({});
+        await SettingsService.instance.initialize();
+        await SettingsService.instance.reload();
+        if (!SettingsService.instance.getFavoriteTrackPaths().contains(
+          'ytm://fav_1',
+        )) {
+          await SettingsService.instance.toggleFavoriteTrackPath('ytm://fav_1');
+        }
+
+        final playlistIds = <String>[];
+        final mockHttp = MockClient((req) async {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          final playlistId = body['playlistId']?.toString() ?? '';
+          if (playlistId.isNotEmpty) playlistIds.add(playlistId);
+          if (playlistId == 'RDAMVMfav_1') {
+            return http.Response(
+              jsonEncode({
+                'contents': [
+                  _panelTrack('fav_1', 'Loved Song', 'Loved Artist'),
+                  _panelTrack('fav_x1', 'Fav Radio 1', 'Fav Artist A'),
+                  _panelTrack('fav_x2', 'Fav Radio 2', 'Fav Artist B'),
+                ],
+              }),
+              200,
+            );
+          }
+          if (body.containsKey('continuation')) {
+            return http.Response(
+              jsonEncode({
+                'contents': [
+                  _panelTrack('main_2', 'Main 2', 'Main Artist 2'),
+                  _panelTrack('main_3', 'Main 3', 'Main Artist 3'),
+                ],
+              }),
+              200,
+            );
+          }
+          return http.Response(
+            jsonEncode({
+              'contents': [
+                _panelTrack('seed_1', 'Seed Song', 'Seed Artist'),
+                _panelTrack('main_1', 'Main 1', 'Main Artist 1'),
+              ],
+              'continuations': [
+                {
+                  'nextRadioContinuationData': {'continuation': 'page_2'},
+                },
+              ],
+            }),
+            200,
+          );
+        });
+
+        final cubit = MusicPlayerCubit(
+          playerService: _RadioFakePlayerService(),
+          ytMusicService: YtMusicService(client: mockHttp),
+          streamResolver: (vid, _) async => PlaybackStreamInfo(
+            videoId: vid,
+            streamUrl: 'https://cdn.example.com/$vid.m4a',
+            userAgent: 'UA',
+          ),
+        );
+        const seed = VyroAudioTrack(
+          path: 'ytm://seed_1',
+          videoId: 'seed_1',
+          title: 'Seed Song',
+          artist: 'Seed Artist',
+          isOnlineTrack: true,
+        );
+        await cubit.startSimilarRadio(seed);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(
+          playlistIds,
+          isNot(contains('RDAMVMfav_1')),
+          reason: 'first fill stays close to the chosen song',
+        );
+
+        final added = await cubit.loadMoreRadioTracks();
+        expect(added, greaterThan(0));
+        expect(playlistIds, contains('RDAMVMfav_1'));
+        final ids = cubit.state.queue.map((t) => t.videoId).toList();
+        expect(ids, containsAll(['main_2', 'fav_x1']));
+        await cubit.close();
+      });
+    },
+  );
 }

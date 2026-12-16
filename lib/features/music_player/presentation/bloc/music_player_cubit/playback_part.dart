@@ -20,6 +20,8 @@ mixin _PlaybackMixin on _MusicPlayerCubitBase {
     if (idx < 0) return;
 
     _radioContinuationToken = null;
+    _radioFillCount = 0;
+    _radioUsedExtraSeeds.clear();
     _lastAutoRadioCheckedPath = null;
     _radioSeedVideoId = (track.isStreamTrack && workingQueue.length <= 2)
         ? track.effectiveVideoId
@@ -266,6 +268,11 @@ mixin _PlaybackMixin on _MusicPlayerCubitBase {
   @override
   Future<void> nextTrack({bool fromAutoComplete = false}) async {
     if (state.queue.isEmpty) return;
+    if (fromAutoComplete) {
+      _noteListened();
+    } else {
+      _noteManualSkip();
+    }
     int nextIndex;
     if (state.shuffleEnabled && state.queue.length > 1) {
       nextIndex = _pickShuffleNext();
@@ -309,8 +316,11 @@ mixin _PlaybackMixin on _MusicPlayerCubitBase {
   }
 
   Future<void> toggleFavorite(String path) async {
-    await SettingsService.instance.toggleFavoriteTrackPath(path);
+    final nowFavorite = await SettingsService.instance.toggleFavoriteTrackPath(
+      path,
+    );
     if (isClosed) return;
+    if (nowFavorite) _noteFavorited(path);
     emit(
       state.copyWith(
         favoritePaths: SettingsService.instance.getFavoriteTrackPaths().toSet(),

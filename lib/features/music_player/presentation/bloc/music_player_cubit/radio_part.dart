@@ -49,6 +49,18 @@ List<VyroAudioTrack> _spreadRadioArtists(
   return out;
 }
 
+/// Round-robin merge of several ranked lists (first list leads each round).
+List<VyroAudioTrack> _interleaveRadioLists(List<List<VyroAudioTrack>> lists) {
+  final out = <VyroAudioTrack>[];
+  final longest = lists.fold<int>(0, (m, l) => l.length > m ? l.length : m);
+  for (var i = 0; i < longest; i++) {
+    for (final l in lists) {
+      if (i < l.length) out.add(l[i]);
+    }
+  }
+  return out;
+}
+
 /// Autoplay ("Reproducción automática"): similar-songs queueing.
 mixin _RadioMixin on _MusicPlayerCubitBase {
   /// Plays a track tapped from online search results.
@@ -70,6 +82,8 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
   /// Starts playing [track] as a single-track queue and fills Up Next with
   /// similar tracks from YouTube Music Radio (`RDAMVM<videoId>`).
   Future<void> startSimilarRadio(VyroAudioTrack track) async {
+    _radioFillCount = 0;
+    _radioUsedExtraSeeds.clear();
     _radioContinuationToken = null;
     _lastAutoRadioCheckedPath = null;
     var seedVid = track.effectiveVideoId;
@@ -167,7 +181,7 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
     final tail = state.queue.length <= 2
         ? state.queue
         : state.queue.sublist(state.queue.length - 2);
-    return _spreadRadioArtists(tail, fresh);
+    return _spreadRadioArtists(tail, _taste.rank(fresh));
   }
 
   /// Fetches more songs and, if nothing came back, tries again after a short
@@ -236,7 +250,18 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
       final cachedIds = (await _playerService.getCachedVideoIds()).toSet();
       if (cancelled()) return 0;
 
-      var additions = _freshRadioTracks(page.tracks, cachedIds);
+      var pageTracks = page.tracks;
+      if (_radioFillCount > 0) {
+        final extras = await _extraSeedTracks(
+          mainSeed: seedVid,
+          current: state.currentTrack,
+        );
+        if (cancelled()) return 0;
+        if (extras.isNotEmpty) {
+          pageTracks = _interleaveRadioLists([page.tracks, ...extras]);
+        }
+      }
+      var additions = _freshRadioTracks(pageTracks, cachedIds);
 
       // A page of songs already queued: ask for the next ones (bounded).
       var pages = 1;
@@ -259,6 +284,7 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
 
       if (additions.isEmpty) return 0;
 
+      _radioFillCount++;
       emit(
         state.copyWith(
           queue: [...state.queue, ...additions],
@@ -367,6 +393,7 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
       if (cancelled()) return true;
       if (additions.isEmpty) return false;
 
+      _radioFillCount++;
       emit(
         state.copyWith(
           queue: [...state.queue, ...additions],
@@ -385,5 +412,114 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
         }
       }
     }
+  }
+
+  /// Radios of up to two other songs the listener likes (one favourite, one
+  /// recent), so later autoplay batches reflect their taste and not only the
+  /// song that started the radio. Each seed is used once per radio session.
+  Future<List<List<VyroAudioTrack>>> _extraSeedTracks({
+    required String? mainSeed,
+    required VyroAudioTrack? current,
+  }) async {
+    String? vidOf(String path) =>
+        path.startsWith('ytm://') ? path.substring(6) : null;
+    final meta = SettingsService.instance.getCachedYtMusicTracks();
+    final currentArtist = current == null
+        ? ''
+        : RadioTaste.keyOf(current.displayArtist);
+    final queued = state.queue
+        .map((t) => t.effectiveVideoId)
+        .whereType<String>()
+        .toSet();
+
+    String? pick(List<String> paths, int window) {
+      final candidates = <String>[];
+      for (final path in paths.take(window)) {
+        final vid = vidOf(path);
+        if (vid == null ||
+            vid == mainSeed ||
+            queued.contains(vid) ||
+            _radioUsedExtraSeeds.contains(vid)) {
+          continue;
+        }
+        final artist = meta[vid]?['artist']?.toString() ?? '';
+        if (artist.isNotEmpty &&
+            (RadioTaste.keyOf(artist) == currentArtist ||
+                _taste.scoreOf(artist) <= RadioTaste.dislikeAt)) {
+          continue;
+        }
+        candidates.add(vid);
+      }
+      if (candidates.isEmpty) return null;
+      return candidates[Random().nextInt(candidates.length)];
+    }
+
+    final favoriteSeed = pick(
+      SettingsService.instance.getFavoriteTrackPaths().reversed.toList(),
+      20,
+    );
+    final recentSeed = pick(SettingsService.instance.getRecentTrackPaths(), 10);
+    final seeds = <String>[
+      ?favoriteSeed,
+      if (recentSeed != null && recentSeed != favoriteSeed) recentSeed,
+    ];
+    if (seeds.isEmpty) return const [];
+    _radioUsedExtraSeeds.addAll(seeds);
+
+    final pages = await Future.wait(
+      seeds.map((vid) async {
+        try {
+          final page = await _ytMusicService
+              .getUpNextRadioPage(videoId: vid, limit: 25)
+              .timeout(const Duration(seconds: 6));
+          return page.tracks.take(10).toList();
+        } catch (_) {
+          return <VyroAudioTrack>[];
+        }
+      }),
+    );
+    return pages.where((p) => p.isNotEmpty).toList();
+  }
+
+  // ─── Taste learning ───────────────────────────────────────────────────────
+
+  void _saveTaste() {
+    unawaited(
+      SettingsService.instance.setRadioTasteJson(_taste.toJsonString()),
+    );
+  }
+
+  /// The listener moved on by hand: a quick skip counts against the artist; a
+  /// skip late in the song says nothing.
+  @override
+  void _noteManualSkip() {
+    final track = state.currentTrack;
+    if (track == null || !track.isStreamTrack) return;
+    if (state.position < const Duration(seconds: 30)) {
+      _taste.recordSkip(track.displayArtist);
+      _saveTaste();
+    }
+  }
+
+  /// The song played through (or the engine moved on by itself).
+  @override
+  void _noteListened() {
+    final track = state.currentTrack;
+    if (track == null || !track.isStreamTrack) return;
+    _taste.recordListen(track.displayArtist);
+    _saveTaste();
+  }
+
+  @override
+  void _noteFavorited(String path) {
+    final track = state.queue.firstWhere(
+      (t) => t.path == path,
+      orElse: () => state.currentTrack?.path == path
+          ? state.currentTrack!
+          : const VyroAudioTrack(path: '', title: ''),
+    );
+    if (track.path.isEmpty || !track.isStreamTrack) return;
+    _taste.recordFavorite(track.displayArtist);
+    _saveTaste();
   }
 }

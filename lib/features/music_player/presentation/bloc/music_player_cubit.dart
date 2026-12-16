@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/services/settings_service.dart';
 import '../../../downloader/data/datasources/youtube_extractor.dart';
@@ -11,6 +12,7 @@ import '../../data/datasources/windows_audio_player_service.dart';
 import '../../data/datasources/yt_music_service.dart';
 import '../../data/discover_feed_cache.dart';
 import '../../data/models/vyro_audio_track.dart';
+import '../../domain/radio_taste.dart';
 import 'music_player_state.dart';
 import 'vyro_eq_presets.dart';
 
@@ -88,6 +90,19 @@ abstract class _MusicPlayerCubitBase extends Cubit<MusicPlayerState> {
   /// Track whose stream already got one automatic cache-purge retry.
   String? _streamRetryPath;
   bool? _notificationFavorite;
+
+  /// What the listener likes, learned from skips / listens / favourites.
+  late final RadioTaste _taste = RadioTaste.fromJsonString(
+    SettingsService.instance.getRadioTasteJson(),
+  );
+
+  /// Autoplay fills done for the current radio; blending in other seeds starts
+  /// after the first, so the first songs stay close to the chosen one.
+  int _radioFillCount = 0;
+  final Set<String> _radioUsedExtraSeeds = <String>{};
+
+  @visibleForTesting
+  double radioTasteScore(String artist) => _taste.scoreOf(artist);
   DateTime? _streamRetryAt;
 
   _MusicPlayerCubitBase(
@@ -126,6 +141,9 @@ abstract class _MusicPlayerCubitBase extends Cubit<MusicPlayerState> {
   int _pickShuffleNext();
   Future<bool> _tryAdvanceToPreloaded(int nextIndex);
   Future<void> _handleTrackCompleted();
+  void _noteManualSkip();
+  void _noteListened();
+  void _noteFavorited(String path);
   void _onPlaybackReadyConfirmed(int generation);
 }
 

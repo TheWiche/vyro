@@ -272,6 +272,7 @@ mixin _PreloadMixin on _MusicPlayerCubitBase {
       return;
     }
     _lastAutoAdvanceAt = DateTime.now();
+    _noteListened();
     _adoptTrackAt(idx, event);
   }
 
