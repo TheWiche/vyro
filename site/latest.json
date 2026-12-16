@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-16T19:01:31.804Z",
+  "generatedAt": "2026-12-16T19:02:18.968Z",
   "repo": "TheWiche/vyro",
   "channels": {
     "android": {
@@ -228,23 +228,31 @@
       ]
     },
     "windows": {
-      "version": "3.10.3",
-      "tag": "windows-v3.10.3",
-      "title": "VYRO v3.10.3 (Windows)",
-      "notes": "La reproducción automática aprende de lo que saltas y los títulos vuelven a verse con su tipografía.\n\n## Novedades\n- Reproducción automática más inteligente: aprende de las canciones que saltas y de tus favoritos\n- Cuando se acaba la cola, mezcla canciones parecidas a una de tus favoritas y a lo que sonó hace poco\n\n## Mejoras\n- Los títulos y encabezados vuelven a usar la fuente Manrope\n- La cabecera \"Duración\" de la tabla de canciones ya no se parte en dos líneas\n- Ajustes ya no repite el título en la parte superior",
-      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/windows-v3.10.3",
-      "publishedAt": "2026-12-16T16:41:12Z",
+      "version": "3.11.0",
+      "tag": "windows-v3.11.0",
+      "title": "VYRO v3.11.0 (Windows)",
+      "notes": "Tu música guardada ahora lleva su carátula dentro y VYRO sigue sonando sin internet.\n\n## Novedades\n- Las canciones que descargas guardan título, artista y carátula dentro del archivo, y la biblioteca los lee\n- Sin internet, la reproducción automática continúa con tus canciones descargadas y en caché\n\n## Mejoras\n- Si se corta la conexión mientras descargas la actualización, se reintenta sola y sigue donde quedó\n- Los errores ahora se explican en una frase corta, sin enlaces ni texto técnico",
+      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/windows-v3.11.0",
+      "publishedAt": "2026-12-16T19:01:58Z",
       "assets": [
         {
-          "name": "vyro_v3.10.3_windows_x64_setup.exe",
-          "url": "https://github.com/TheWiche/vyro/releases/download/windows-v3.10.3/vyro_v3.10.3_windows_x64_setup.exe",
-          "size": 47431308,
-          "sha256": "24baa74896c347661421f1d7c4eed2c37917455f16c9983bad49e985601d7bd6",
+          "name": "vyro_v3.11.0_windows_x64_setup.exe",
+          "url": "https://github.com/TheWiche/vyro/releases/download/windows-v3.11.0/vyro_v3.11.0_windows_x64_setup.exe",
+          "size": 47451209,
+          "sha256": "b178493107429e7dc0442f231d06ca0a9c81984307e687f40c0f9f60dfd3be3f",
           "abi": "x64",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/windows-latest/vyro_windows_x64_setup.exe"
         }
       ],
       "history": [
+        {
+          "version": "3.10.3",
+          "tag": "windows-v3.10.3",
+          "title": "VYRO v3.10.3 (Windows)",
+          "notes": "La reproducción automática aprende de lo que saltas y los títulos vuelven a verse con su tipografía.\n\n## Novedades\n- Reproducción automática más inteligente: aprende de las canciones que saltas y de tus favoritos\n- Cuando se acaba la cola, mezcla canciones parecidas a una de tus favoritas y a lo que sonó hace poco\n\n## Mejoras\n- Los títulos y encabezados vuelven a usar la fuente Manrope\n- La cabecera \"Duración\" de la tabla de canciones ya no se parte en dos líneas\n- Ajustes ya no repite el título en la parte superior",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/windows-v3.10.3",
+          "publishedAt": "2026-12-16T16:41:12Z"
+        },
         {
           "version": "3.10.1",
           "tag": "windows-v3.10.1",
