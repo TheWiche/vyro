@@ -1,3 +1,4 @@
+import '../../../../core/utils/friendly_error.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:open_filex/open_filex.dart';
@@ -44,7 +45,7 @@ class CompletedTaskCard extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Error al abrir: $e')));
+        ).showSnackBar(SnackBar(content: Text(friendlyError(e, fallback: 'No se pudo abrir.'))));
       }
     }
   }

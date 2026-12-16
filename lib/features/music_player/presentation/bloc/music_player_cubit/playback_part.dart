@@ -149,14 +149,47 @@ mixin _PlaybackMixin on _MusicPlayerCubitBase {
         _pendingPostReadyGeneration = null;
       }
       _pendingUpNextSeedVideoId = null;
+      if (await _continueOffline(index, generation)) return;
+      if (isClosed || generation != _playGeneration) return;
       emit(
         state.copyWith(
           isPlaying: false,
           isBuffering: false,
-          errorMessage: 'Error al reproducir "${track.title}": $e',
+          errorMessage:
+              'No se pudo reproducir "${track.title}". ${friendlyError(e, fallback: 'Vuelve a intentarlo.')}',
         ),
       );
     }
+  }
+
+  /// The song at [index] needs internet and there is none: jump to the next
+  /// saved one instead of stopping at an error. False when it does not apply.
+  Future<bool> _continueOffline(int index, int generation) async {
+    if (!state.autoRadioEnabled ||
+        index >= state.queue.length ||
+        _playsOffline(state.queue[index]) ||
+        await _onlineCheck()) {
+      return false;
+    }
+    if (isClosed || generation != _playGeneration) return false;
+    var next = state.queue.indexWhere(_playsOffline, index + 1);
+    if (next < 0) {
+      if (state.libraryTracks.isEmpty) await refreshLibrary();
+      if (isClosed || generation != _playGeneration) return false;
+      final additions = _offlineMix();
+      if (additions.isEmpty) return false;
+      next = state.queue.length;
+      emit(state.copyWith(queue: [...state.queue, ...additions]));
+    }
+    await _startTrackAt(next);
+    if (!isClosed && state.currentIndex == next) {
+      emit(
+        state.copyWith(
+          errorMessage: 'Sin internet. Sigue tu música guardada.',
+        ),
+      );
+    }
+    return true;
   }
 
   @override
@@ -193,6 +226,8 @@ mixin _PlaybackMixin on _MusicPlayerCubitBase {
       }
 
       _scheduleNextTrackPrefetch(idx);
+    } else {
+      _maybeAppendAutoRadioForIndex(idx);
     }
 
     // Playing stably: prepare the next track for a gapless hand-over (works

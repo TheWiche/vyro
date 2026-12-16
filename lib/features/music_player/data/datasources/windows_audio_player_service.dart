@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:media_kit/media_kit.dart';
 import 'package:path_provider/path_provider.dart';
+import '../../../../core/services/audio_tags.dart';
 import '../models/vyro_audio_track.dart';
 import 'gapless_player_support.dart';
 import 'vyro_audio_player_service.dart';
@@ -540,7 +543,7 @@ class WindowsAudioPlayerService
           if (stat.size <= 1024) continue;
 
           final parsed = _parseTrackFromFilename(entity.path, stat);
-          tracks.add(parsed);
+          tracks.add(await _withFileTags(parsed));
         }
       } catch (_) {}
     }
@@ -577,7 +580,42 @@ class WindowsAudioPlayerService
     if (!await file.exists()) return null;
     final stat = await file.stat();
     if (stat.size <= 0) return null;
-    return _parseTrackFromFilename(path, stat);
+    return _withFileTags(_parseTrackFromFilename(path, stat));
+  }
+
+  /// Name, artist and cover as written inside the file, when it has them. The
+  /// cover is unpacked to a temp file so it shows without internet.
+  Future<VyroAudioTrack> _withFileTags(VyroAudioTrack track) async {
+    final tags = await readAudioTags(File(track.path));
+    if (tags == null) return track;
+    String? artworkPath;
+    final cover = tags.cover;
+    if (cover != null) {
+      try {
+        final key = md5
+            .convert(
+              utf8.encode(
+                '${track.path}|${track.sizeBytes}|${track.modifiedMs}',
+              ),
+            )
+            .toString();
+        final art = File(
+          '${Directory.systemTemp.path}${Platform.pathSeparator}vyro_art'
+          '${Platform.pathSeparator}$key.jpg',
+        );
+        if (!await art.exists()) {
+          await art.parent.create(recursive: true);
+          await art.writeAsBytes(cover, flush: true);
+        }
+        artworkPath = art.path;
+      } catch (_) {}
+    }
+    return track.copyWith(
+      title: tags.title,
+      artist: tags.artist,
+      album: tags.album,
+      artworkPath: artworkPath,
+    );
   }
 
   EqualizerHardwareInfo _buildEqInfo() {

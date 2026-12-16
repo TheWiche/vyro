@@ -14,6 +14,8 @@ import 'package:vyro/features/downloader/data/datasources/spotify_extractor.dart
 import 'package:vyro/features/downloader/data/datasources/youtube_extractor.dart';
 import 'package:vyro/features/downloader/data/models/download_task.dart';
 import 'package:vyro/features/downloader/domain/queue/download_retry_policy.dart';
+import '../../../../core/services/song_tagger.dart';
+import '../../../../core/utils/friendly_error.dart';
 
 part 'download_queue_manager/active_task_execution.dart';
 part 'download_queue_manager/download_executor.dart';
@@ -37,6 +39,7 @@ class DownloadQueueManager {
     DateTime Function()? clock,
     Timer Function(Duration, void Function())? timerFactory,
     http.Client Function()? httpClientFactory,
+    CoverFetcher? coverFetcher,
   }) {
     return DownloadQueueManager._(
       youtubeExtractor: youtubeExtractor,
@@ -50,6 +53,7 @@ class DownloadQueueManager {
       clock: clock,
       timerFactory: timerFactory,
       httpClientFactory: httpClientFactory,
+      coverFetcher: coverFetcher,
     );
   }
 
@@ -64,6 +68,7 @@ class DownloadQueueManager {
   final DateTime Function() _clock;
   final Timer Function(Duration, void Function()) _timerFactory;
   final http.Client Function() _httpClientFactory;
+  final CoverFetcher _coverFetcher;
 
   /// Pending automatic-retry timers keyed by task id (one per waiting task).
   final Map<String, Timer> _retryTimers = {};
@@ -90,10 +95,12 @@ class DownloadQueueManager {
     DateTime Function()? clock,
     Timer Function(Duration, void Function())? timerFactory,
     http.Client Function()? httpClientFactory,
+    CoverFetcher? coverFetcher,
   }) : _retryPolicy = retryPolicy ?? DownloadRetryPolicy(),
        _clock = clock ?? DateTime.now,
        _timerFactory = timerFactory ?? Timer.new,
        _httpClientFactory = httpClientFactory ?? http.Client.new,
+       _coverFetcher = coverFetcher ?? SongTagger.fetchCover,
        _youtubeExtractor = youtubeExtractor ?? YoutubeExtractor(),
        _spotifyExtractor = spotifyExtractor ?? SpotifyExtractor(),
        _genericExtractor = genericExtractor ?? GenericExtractor(),

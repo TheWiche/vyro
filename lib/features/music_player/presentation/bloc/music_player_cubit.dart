@@ -3,7 +3,10 @@ import 'dart:io';
 import 'dart:math';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/services/native_platform_service.dart';
 import '../../../../core/services/settings_service.dart';
+import '../../../../core/services/song_tagger.dart';
+import '../../../../core/utils/friendly_error.dart';
 import '../../../downloader/data/datasources/youtube_extractor.dart';
 import '../../../downloader/data/models/download_task.dart';
 import '../../data/datasources/gapless_player_support.dart';
@@ -112,7 +115,33 @@ abstract class _MusicPlayerCubitBase extends Cubit<MusicPlayerState> {
     this.streamResolver,
     DiscoverFeedCache? discoverFeedCache,
     this._preloadDelay = const Duration(seconds: 2),
-  }) : _discoverFeedCache = discoverFeedCache ?? DiscoverFeedCache();
+    Future<bool> Function()? onlineCheck,
+  }) : _discoverFeedCache = discoverFeedCache ?? DiscoverFeedCache(),
+       _onlineCheck = onlineCheck ?? _reachesYoutube;
+
+  /// Whether there is internet right now (decides the offline mix).
+  final Future<bool> Function() _onlineCheck;
+
+  /// A real connection attempt: a cached DNS answer is not being online.
+  static Future<bool> _reachesYoutube() async {
+    try {
+      final socket = await Socket.connect(
+        'music.youtube.com',
+        443,
+        timeout: const Duration(seconds: 3),
+      );
+      socket.destroy();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  bool _playsOffline(VyroAudioTrack t);
+  List<VyroAudioTrack> _offlineMix();
+  Future<void> refreshLibrary({
+    List<DownloadTask> completedAudioTasks = const [],
+  });
 
   /// Master "Usar caché de canciones" switch (read synchronously).
   bool get _cacheEnabled => SettingsService.instance.isCacheEnabled();
@@ -164,6 +193,7 @@ class MusicPlayerCubit extends _MusicPlayerCubitBase
     PlaybackStreamResolver? streamResolver,
     DiscoverFeedCache? discoverFeedCache,
     Duration preloadDelay = const Duration(seconds: 2),
+    Future<bool> Function()? onlineCheck,
   }) : super(
          MusicPlayerState(
            localPlaylists: SettingsService.instance
@@ -194,6 +224,10 @@ class MusicPlayerCubit extends _MusicPlayerCubitBase
          streamResolver: streamResolver,
          discoverFeedCache: discoverFeedCache,
          preloadDelay: preloadDelay,
+         // With a custom engine (tests, previews) the network is only probed
+         // when the caller says how.
+         onlineCheck:
+             onlineCheck ?? (playerService == null ? null : () async => true),
        ) {
     _stateSub = _playerService.stateStream.listen(_onNativeStateChanged);
     _remoteSub = _playerService.remoteCommandStream.listen(_onRemoteCommand);

@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../constants/app_constants.dart';
 import '../platform/vyro_device.dart';
 import 'native_platform_service.dart';
+import '../utils/friendly_error.dart';
 import 'settings_service.dart';
 
 /// Release asset metadata returned by GitHub Releases.
@@ -671,13 +672,25 @@ class AppUpdateService {
     }
   }
 
+  /// Pauses between automatic attempts when the connection drops.
+  static const List<Duration> downloadRetryDelays = [
+    Duration(seconds: 2),
+    Duration(seconds: 5),
+    Duration(seconds: 10),
+  ];
+
   /// Downloads the selected APK into the FileProvider-exposed `cacheDir/updates/`.
+  ///
+  /// A dropped connection resumes from the bytes already on disk (HTTP Range),
+  /// by itself first and, if it keeps failing, when the person taps
+  /// "Reintentar": the partial file is kept until then.
   Future<String> downloadUpdateApk(
     VyroUpdateRelease release, {
     VyroUpdateAsset? asset,
     void Function(int receivedBytes, int totalBytes)? onProgress,
     bool Function()? isCancelled,
     http.Client? client,
+    List<Duration> retryDelays = downloadRetryDelays,
   }) async {
     final targetAsset = asset ?? release.recommendedAsset;
     if (targetAsset == null || targetAsset.downloadUrl.isEmpty) {
@@ -694,9 +707,19 @@ class AppUpdateService {
     final updatesDir = Directory(
       '$baseCachePath${Platform.pathSeparator}updates',
     );
+    final safeName = targetAsset.name.replaceAll(
+      RegExp(r'[^a-zA-Z0-9._-]'),
+      '_',
+    );
+    final finalPath = '${updatesDir.path}${Platform.pathSeparator}$safeName';
+    // The version is part of the partial name: a leftover from another release
+    // must never be continued.
+    final partFile = File('$finalPath.${release.version}.part');
+    final finalFile = File(finalPath);
+
     if (await updatesDir.exists()) {
       await for (final entity in updatesDir.list()) {
-        if (entity is File) {
+        if (entity is File && entity.uri != partFile.uri) {
           try {
             await entity.delete();
           } catch (_) {}
@@ -706,55 +729,109 @@ class AppUpdateService {
       await updatesDir.create(recursive: true);
     }
 
-    final safeName = targetAsset.name.replaceAll(
-      RegExp(r'[^a-zA-Z0-9._-]'),
-      '_',
-    );
-    final finalPath = '${updatesDir.path}${Platform.pathSeparator}$safeName';
-    final partFile = File('$finalPath.part');
-    final finalFile = File(finalPath);
+    Future<void> discardPart() async {
+      try {
+        if (await partFile.exists()) await partFile.delete();
+      } catch (_) {}
+    }
+
+    void throwIfCancelled() {
+      if (isCancelled != null && isCancelled()) {
+        throw const AppUpdateCancelledException();
+      }
+    }
 
     final ownsClient = client == null;
     final httpClient = client ?? http.Client();
-    IOSink? sink;
 
     try {
-      final request = http.Request('GET', Uri.parse(targetAsset.downloadUrl));
-      request.headers['User-Agent'] = 'VYRO-Updater';
-      request.headers['Accept'] = 'application/octet-stream';
-
-      final streamed = await httpClient
-          .send(request)
-          .timeout(const Duration(seconds: 20));
-      if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
-        throw HttpException(
-          'Error al descargar la actualización (HTTP ${streamed.statusCode})',
-          uri: request.url,
-        );
-      }
-
-      final totalBytes =
-          streamed.contentLength ??
-          (targetAsset.sizeBytes > 0 ? targetAsset.sizeBytes : -1);
-      var receivedBytes = 0;
-
-      sink = partFile.openWrite();
-      await for (final chunk in streamed.stream) {
-        if (isCancelled != null && isCancelled()) {
-          throw const AppUpdateCancelledException();
+      var failures = 0;
+      while (true) {
+        throwIfCancelled();
+        var offset = await partFile.exists() ? await partFile.length() : 0;
+        if (targetAsset.sizeBytes > 0 && offset >= targetAsset.sizeBytes) {
+          if (offset == targetAsset.sizeBytes) break;
+          await discardPart();
+          offset = 0;
         }
-        sink.add(chunk);
-        receivedBytes += chunk.length;
-        onProgress?.call(receivedBytes, totalBytes);
-      }
-      await sink.flush();
-      await sink.close();
-      sink = null;
+        final startedAt = offset;
+        IOSink? sink;
+        try {
+          final request = http.Request(
+            'GET',
+            Uri.parse(targetAsset.downloadUrl),
+          );
+          request.headers['User-Agent'] = 'VYRO-Updater';
+          request.headers['Accept'] = 'application/octet-stream';
+          if (offset > 0) request.headers['Range'] = 'bytes=$offset-';
 
-      if (receivedBytes <= 0 || !await partFile.exists()) {
+          final streamed = await httpClient
+              .send(request)
+              .timeout(const Duration(seconds: 20));
+          final status = streamed.statusCode;
+          if (status == 416) {
+            await discardPart();
+            throw const SocketException('Rango no válido');
+          }
+          if (status >= 500) {
+            throw const SocketException('El servidor no respondió');
+          }
+          if (status < 200 || status >= 300) {
+            throw HttpException(
+              'Error al descargar la actualización (HTTP $status)',
+            );
+          }
+          // 200 to a ranged request means the server sends everything again.
+          if (status != 206) offset = 0;
+
+          final length = streamed.contentLength;
+          final totalBytes = targetAsset.sizeBytes > 0
+              ? targetAsset.sizeBytes
+              : (length == null ? -1 : length + offset);
+          var receivedBytes = offset;
+
+          sink = partFile.openWrite(
+            mode: offset > 0 ? FileMode.append : FileMode.write,
+          );
+          await for (final chunk in streamed.stream.timeout(
+            const Duration(seconds: 30),
+          )) {
+            throwIfCancelled();
+            sink.add(chunk);
+            receivedBytes += chunk.length;
+            onProgress?.call(receivedBytes, totalBytes);
+          }
+          await sink.flush();
+          await sink.close();
+          sink = null;
+
+          if (totalBytes > 0 && receivedBytes < totalBytes) {
+            throw const SocketException('La descarga quedó incompleta');
+          }
+          break;
+        } catch (e) {
+          try {
+            await sink?.close();
+          } catch (_) {}
+          if (e is AppUpdateCancelledException) {
+            await discardPart();
+            rethrow;
+          }
+          if (!isNetworkError(e)) rethrow;
+          // An attempt that moved forward does not count against the limit.
+          final now = await partFile.exists() ? await partFile.length() : 0;
+          failures = now > startedAt ? 1 : failures + 1;
+          if (failures > retryDelays.length) rethrow;
+          await Future<void>.delayed(retryDelays[failures - 1]);
+        }
+      }
+
+      if (!await partFile.exists() || await partFile.length() <= 0) {
         throw StateError('El archivo descargado está vacío.');
       }
-      if (targetAsset.sizeBytes > 0 && receivedBytes != targetAsset.sizeBytes) {
+      if (targetAsset.sizeBytes > 0 &&
+          await partFile.length() != targetAsset.sizeBytes) {
+        await discardPart();
         throw StateError(
           'La descarga quedó incompleta. Comprueba tu conexión e inténtalo de nuevo.',
         );
@@ -764,6 +841,7 @@ class AppUpdateService {
         final actual = (await crypto.sha256.bind(partFile.openRead()).first)
             .toString();
         if (actual != expectedSha) {
+          await discardPart();
           throw StateError(
             'El archivo descargado no coincide con el publicado. Inténtalo de nuevo.',
           );
@@ -775,14 +853,6 @@ class AppUpdateService {
       }
       await partFile.rename(finalPath);
       return finalPath;
-    } catch (e) {
-      await sink?.close();
-      if (await partFile.exists()) {
-        try {
-          await partFile.delete();
-        } catch (_) {}
-      }
-      rethrow;
     } finally {
       if (ownsClient) {
         httpClient.close();

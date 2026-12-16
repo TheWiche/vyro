@@ -1,3 +1,4 @@
+import '../../../../core/utils/friendly_error.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
@@ -303,7 +304,7 @@ class _ShareModalScreenState extends State<ShareModalScreen>
     } catch (e) {
       if (!completer.isCompleted) completer.complete(null);
       if (!mounted || generation != _analysisGeneration) return;
-      final cleanMsg = e.toString().replaceFirst('Exception: ', '').trim();
+      final cleanMsg = friendlyError(e);
       setState(() {
         _isLoadingMetadata = false;
         _metadata = null;

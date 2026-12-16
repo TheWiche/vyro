@@ -191,6 +191,7 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
     for (var attempt = 0; ; attempt++) {
       final added = await loadMoreRadioTracks();
       if (added > 0 || isClosed) return;
+      if (await _extendOffline()) return;
       if (attempt >= radioRetryDelays.length) return;
       await Future<void>.delayed(radioRetryDelays[attempt]);
       if (isClosed || gen != _radioRetryGeneration) return;
@@ -317,14 +318,57 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
     }
     if (idx < 0 || idx >= state.queue.length) return;
     final current = state.queue[idx];
-    if (!current.isStreamTrack) return;
-
     final remaining = state.queue.length - 1 - idx;
     if (remaining > _radioLowWater) return;
 
     if (_lastAutoRadioCheckedPath == current.path) return;
     _lastAutoRadioCheckedPath = current.path;
-    unawaited(_loadRadioWithRetry(current.path));
+    // Saved files have no radio; without internet they still get a mix.
+    unawaited(
+      current.isStreamTrack
+          ? _loadRadioWithRetry(current.path)
+          : _extendOffline(),
+    );
+  }
+
+  /// Saved songs (files on the device and fully cached streams).
+  @override
+  bool _playsOffline(VyroAudioTrack t) =>
+      !t.isStreamTrack ||
+      t.isCachedOffline ||
+      _cachedVideoIdsSet.contains(t.effectiveVideoId);
+
+  /// The next batch of saved songs: nothing already queued, recently heard
+  /// ones last, skipped artists out and no artist three times in a row.
+  @override
+  List<VyroAudioTrack> _offlineMix() {
+    final pool = state.libraryTracks.where(_playsOffline).toList()
+      ..shuffle(_random);
+    final fresh = _freshRadioTracks(pool, _cachedVideoIdsSet);
+    final recent = state.recentPaths.take(10).toSet();
+    return [
+      ...fresh.where((t) => !recent.contains(t.path)),
+      ...fresh.where((t) => recent.contains(t.path)),
+    ].take(25).toList();
+  }
+
+  /// Appends saved songs when autoplay is on and there is no internet.
+  Future<bool> _extendOffline() async {
+    if (!state.autoRadioEnabled ||
+        state.shuffleEnabled ||
+        state.repeatMode == VyroRepeatMode.all) {
+      return false;
+    }
+    if (await _onlineCheck() || isClosed) return false;
+    if (state.libraryTracks.isEmpty) await refreshLibrary();
+    if (isClosed) return false;
+    final additions = _offlineMix();
+    if (additions.isEmpty) return false;
+    emit(state.copyWith(queue: [...state.queue, ...additions]));
+    if (state.currentIndex >= 0) {
+      _scheduleNextTrackPrefetch(state.currentIndex);
+    }
+    return true;
   }
 
   @override
@@ -339,6 +383,7 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
     )) {
       return;
     }
+    if (await _extendOffline()) return;
     // Failed or came back empty: retry quietly in the background.
     unawaited(() async {
       for (final delay in radioRetryDelays) {

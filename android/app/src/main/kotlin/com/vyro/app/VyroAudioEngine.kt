@@ -72,6 +72,7 @@ object VyroAudioEngine {
     private const val PREF_CACHE_LIMIT_MB = "cache_limit_mb"
     private const val PREF_CACHE_WRITES_ENABLED = "cache_writes_enabled"
     private const val DEFAULT_CACHE_LIMIT_MB = 500
+    private const val EMBEDDED_ART_BUDGET_MS = 3_000L
     private const val STREAM_CACHE_PREFIX = "ytm_"
     private const val CACHE_DIR_NAME = "vyro_music_cache_v2"
     private const val LEGACY_CACHE_DIR_NAME = "vyro_music_cache"
@@ -2096,6 +2097,11 @@ object VyroAudioEngine {
     ): List<Map<String, Any?>> {
         val results = LinkedHashMap<String, Map<String, Any?>>()
         val artDir = File(context.cacheDir, "vyro_art").apply { mkdirs() }
+        // Songs in VYRO's own folders carry their cover inside the file. Reading
+        // it costs a few ms each, so one scan only spends this long on the ones
+        // not cached yet; the next scan picks up the rest.
+        val artDeadline = System.currentTimeMillis() + EMBEDDED_ART_BUDGET_MS
+        val ownDirs = dirs.map { it.trimEnd('/') + "/" }
 
         // 1. Fast MediaStore query (indexes 500–5,000+ songs in ~15ms)
         val projection = arrayOf(
@@ -2156,7 +2162,12 @@ object VyroAudioEngine {
                     val cachedArt = File(artDir, "$artKey.jpg")
                     val albumArtKey = "album_$albumId"
                     val cachedAlbumArt = File(artDir, "$albumArtKey.jpg")
-                    val artPath = when {
+                    val artPath = if (path.contains("/VYRO/") || ownDirs.any { path.startsWith(it) }) {
+                        // Never the per-album fallbacks here: without an album tag
+                        // MediaStore files a whole folder under one "album", and
+                        // every song would show the same cover.
+                        embeddedArt(file, cachedArt, artDeadline)
+                    } else when {
                         cachedArt.exists() -> cachedArt.absolutePath
                         cachedAlbumArt.exists() -> cachedAlbumArt.absolutePath
                         else -> {
@@ -2204,6 +2215,29 @@ object VyroAudioEngine {
 
         return results.values.sortedByDescending {
             (it["modifiedMs"] as? Number)?.toLong() ?: 0L
+        }
+    }
+
+    private fun embeddedArt(file: File, cachedArt: File, deadlineMs: Long): String? {
+        if (cachedArt.exists()) return cachedArt.absolutePath
+        // Keyed by size too: adding a cover later changes it.
+        val none = File("${cachedArt.path}.${file.length()}.none")
+        if (none.exists() || System.currentTimeMillis() > deadlineMs) return null
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(file.absolutePath)
+            val bytes = retriever.embeddedPicture
+            if (bytes == null || bytes.isEmpty()) {
+                none.createNewFile()
+                null
+            } else {
+                cachedArt.writeBytes(bytes)
+                cachedArt.absolutePath
+            }
+        } catch (_: Exception) {
+            null
+        } finally {
+            try { retriever.release() } catch (_: Exception) {}
         }
     }
 

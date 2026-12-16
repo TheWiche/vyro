@@ -518,6 +518,16 @@ extension _DownloadExecutor on DownloadQueueManager {
             sourceToSave = tempFile!;
           }
 
+          if (task.mediaType == MediaType.audio) {
+            await SongTagger.tag(
+              sourceToSave,
+              title: resolvedTitle,
+              author: resolvedAuthor,
+              thumbnailUrl: resolvedThumb,
+              fetch: _coverFetcher,
+            );
+          }
+
           final saved = await _saveFinalFile(
             sourceToSave,
             finalPath: finalPath,
@@ -530,6 +540,15 @@ extension _DownloadExecutor on DownloadQueueManager {
           await _safeDeleteFile(tempFile!);
           await _safeDeleteFile(extractedOut);
         } else {
+          if (task.mediaType == MediaType.audio) {
+            await SongTagger.tag(
+              tempFile!,
+              title: resolvedTitle,
+              author: resolvedAuthor,
+              thumbnailUrl: resolvedThumb,
+              fetch: _coverFetcher,
+            );
+          }
           final saved = await _saveFinalFile(
             tempFile!,
             finalPath: finalPath,
@@ -604,7 +623,11 @@ extension _DownloadExecutor on DownloadQueueManager {
       if (execution.isCanceled || execution.isPaused) return;
 
       final errIndex = _tasks.indexWhere((t) => t.id == task.id);
-      final errorText = e.toString().replaceFirst('Exception: ', '');
+      // Never the raw exception: it can carry signed URLs.
+      final errorText = e is DownloadHttpException
+          ? 'El servidor respondió con un error (${e.statusCode}). '
+                'Vuelve a intentarlo.'
+          : friendlyError(e, fallback: 'Error de descarga. Vuelve a intentarlo.');
 
       // Automatic retry with backoff for transient failures. Partial temp
       // files were deleted above: the extractor streams always restart from

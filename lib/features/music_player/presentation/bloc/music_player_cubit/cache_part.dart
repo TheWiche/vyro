@@ -2,6 +2,7 @@ part of '../music_player_cubit.dart';
 
 /// Library scan and music cache management.
 mixin _CacheMixin on _MusicPlayerCubitBase {
+  @override
   Future<void> refreshLibrary({
     List<DownloadTask> completedAudioTasks = const [],
   }) async {
@@ -75,14 +76,45 @@ mixin _CacheMixin on _MusicPlayerCubitBase {
           isScanning: false,
         ),
       );
+      unawaited(_backfillCovers(completedAudioTasks));
     } catch (e) {
       if (isClosed) return;
       emit(
         state.copyWith(
           isScanning: false,
-          errorMessage: 'No se pudo cargar la biblioteca: $e',
+          errorMessage: 'No se pudo cargar la biblioteca.',
         ),
       );
+    }
+  }
+
+  /// Songs downloaded before covers were written into the file get theirs now,
+  /// while the download history still knows where each cover lives. Quiet and
+  /// one at a time; the next library scan shows the result.
+  Future<void> _backfillCovers(List<DownloadTask> tasks) async {
+    for (final task in tasks) {
+      if (isClosed) return;
+      final path = task.savedPath;
+      final thumbnail = task.thumbnailUrl;
+      if (task.mediaType != MediaType.audio ||
+          path == null ||
+          path.isEmpty ||
+          thumbnail == null ||
+          thumbnail.isEmpty) {
+        continue;
+      }
+      final added = await SongTagger.backfill(
+        path,
+        title: task.title,
+        author: task.author,
+        thumbnailUrl: thumbnail,
+      );
+      if (added && Platform.isAndroid) {
+        await NativePlatformService.instance.scanMediaFile(
+          path,
+          mimeType: 'audio/mp4',
+        );
+      }
     }
   }
 

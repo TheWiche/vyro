@@ -1,3 +1,4 @@
+import '../../../../core/utils/friendly_error.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -281,7 +282,7 @@ class MusicRecognitionCubit extends Cubit<MusicRecognitionState> {
             status: RecognitionStatus.error,
             clearTrack: true,
             errorType: RecognitionErrorType.unknown,
-            errorMessage: 'Error inesperado al reconocer la canción: $e',
+            errorMessage: friendlyError(e, fallback: 'No se pudo reconocer la canción.'),
           ),
         );
       }
@@ -417,7 +418,7 @@ class MusicRecognitionCubit extends Cubit<MusicRecognitionState> {
         state.copyWith(
           status: RecognitionStatus.error,
           errorType: RecognitionErrorType.unknown,
-          errorMessage: 'No se pudo iniciar el micrófono: $e',
+          errorMessage: 'No se pudo iniciar el micrófono.',
         ),
       );
     }
@@ -484,7 +485,7 @@ class MusicRecognitionCubit extends Cubit<MusicRecognitionState> {
             status: RecognitionStatus.error,
             clearTrack: true,
             errorType: RecognitionErrorType.unknown,
-            errorMessage: 'Error inesperado al reconocer la canción: $e',
+            errorMessage: friendlyError(e, fallback: 'No se pudo reconocer la canción.'),
           ),
         );
       }

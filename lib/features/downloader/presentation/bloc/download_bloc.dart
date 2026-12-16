@@ -1,3 +1,4 @@
+import '../../../../core/utils/friendly_error.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -604,7 +605,7 @@ class DownloadBloc extends Bloc<DownloadEvent, DownloadState> {
         lower.contains('transientfailure')) {
       return 'El video tiene restricciones de edad o está bloqueado por YouTube';
     }
-    return raw;
+    return friendlyError(e);
   }
 
   Future<void> _onPauseDownload(

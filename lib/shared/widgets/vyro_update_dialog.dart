@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/utils/friendly_error.dart';
 import '../../core/platform/vyro_device.dart';
 import '../../core/services/app_update_service.dart';
 import '../../core/services/native_platform_service.dart';
@@ -211,7 +212,10 @@ class _VyroUpdateDialogState extends State<VyroUpdateDialog> {
       if (!mounted) return;
       setState(() {
         _stage = _UpdateDialogStage.error;
-        _errorMessage = e.toString().replaceFirst('Exception: ', '');
+        _errorMessage = isNetworkError(e)
+            ? 'Se cortó la conexión. Toca Reintentar y la descarga sigue '
+                  'donde quedó.'
+            : friendlyError(e, fallback: 'No se pudo descargar. Reintenta.');
       });
     }
   }

@@ -1,3 +1,4 @@
+import '../../../../core/utils/friendly_error.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -98,7 +99,7 @@ class ShazamRecognitionService {
       }
       throw RecognitionException(
         RecognitionErrorType.unknown,
-        'Error al analizar el audio: $e',
+        friendlyError(e, fallback: 'No se pudo analizar el audio.'),
       );
     }
 

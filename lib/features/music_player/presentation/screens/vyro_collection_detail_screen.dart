@@ -1,3 +1,4 @@
+import '../../../../core/utils/friendly_error.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -165,7 +166,7 @@ class _VyroCollectionDetailScreenState
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Error al cargar: $e';
+        _error = friendlyError(e, fallback: 'No se pudo cargar.');
       });
     }
   }
