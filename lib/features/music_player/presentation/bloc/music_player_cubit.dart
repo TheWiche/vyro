@@ -84,8 +84,10 @@ abstract class _MusicPlayerCubitBase extends Cubit<MusicPlayerState> {
   int _crossfadeSeconds = 0;
   DateTime? _lastAutoAdvanceAt;
   String? _preloadRecoveryPath;
+
   /// Track whose stream already got one automatic cache-purge retry.
   String? _streamRetryPath;
+  bool? _notificationFavorite;
   DateTime? _streamRetryAt;
 
   _MusicPlayerCubitBase(
@@ -193,6 +195,26 @@ class MusicPlayerCubit extends _MusicPlayerCubitBase
     } catch (_) {}
   }
 
+  @override
+  void onChange(Change<MusicPlayerState> change) {
+    super.onChange(change);
+    _syncNotificationFavorite(change.nextState);
+  }
+
+  /// Keeps the heart button of the system notification in step with the
+  /// current song's favourite state.
+  void _syncNotificationFavorite(MusicPlayerState s) {
+    final service = _playerService;
+    if (service is! VyroNotificationControls) return;
+    final track = s.currentTrack;
+    final fav = track != null && s.favoritePaths.contains(track.path);
+    if (fav == _notificationFavorite) return;
+    _notificationFavorite = fav;
+    unawaited(
+      (service as VyroNotificationControls).setNotificationFavorite(fav),
+    );
+  }
+
   void _onNativePlayerError(String message) {
     if (isClosed) return;
     if (_recoverFromPreloadError()) return;
@@ -215,6 +237,9 @@ class MusicPlayerCubit extends _MusicPlayerCubitBase
         unawaited(previousTrack());
       case 'stop':
         unawaited(stop());
+      case 'favorite':
+        final track = state.currentTrack;
+        if (track != null) unawaited(toggleFavorite(track.path));
     }
   }
 

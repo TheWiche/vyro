@@ -576,6 +576,10 @@ object VyroAudioEngine {
                 val fade = call.argument<Boolean>("fade") ?: false
                 skipToPreloaded(context.applicationContext, fade, result)
             }
+            "setNotificationFavorite" -> {
+                VyroPlaybackService.setFavorite(call.argument<Boolean>("isFavorite") == true)
+                result.success(true)
+            }
             "warmUp" -> {
                 warmUpEngine(context.applicationContext)
                 result.success(true)

@@ -35,6 +35,7 @@ class VyroPlaybackService : Service() {
         const val ACTION_NEXT = "com.vyro.app.PLAYBACK_NEXT"
         const val ACTION_PREVIOUS = "com.vyro.app.PLAYBACK_PREVIOUS"
         const val ACTION_STOP = "com.vyro.app.PLAYBACK_STOP"
+        const val ACTION_FAVORITE = "com.vyro.app.PLAYBACK_FAVORITE"
 
         private const val CHANNEL_ID = "vyro_music_playback"
         private const val NOTIFICATION_ID = 41096
@@ -69,6 +70,16 @@ class VyroPlaybackService : Service() {
 
         @Volatile
         private var currentSpeed: Float = 1.0f
+
+        @Volatile
+        private var currentIsFavorite: Boolean = false
+
+        /** Heart state of the current song, pushed from Dart. */
+        fun setFavorite(isFavorite: Boolean) {
+            if (currentIsFavorite == isFavorite) return
+            currentIsFavorite = isFavorite
+            instance?.refreshSessionAndNotification()
+        }
 
         fun syncNotification(
             context: Context,
@@ -140,6 +151,7 @@ class VyroPlaybackService : Service() {
             ACTION_PLAY_PAUSE -> VyroAudioEngine.handleMediaButtonPlayPause(this)
             ACTION_NEXT -> VyroAudioEngine.emitRemoteAction("next")
             ACTION_PREVIOUS -> VyroAudioEngine.emitRemoteAction("previous")
+            ACTION_FAVORITE -> VyroAudioEngine.emitRemoteAction("favorite")
             ACTION_STOP -> {
                 VyroAudioEngine.stopFromNotification(this)
                 shutdownSelf()
@@ -202,7 +214,9 @@ class VyroPlaybackService : Service() {
             }
 
             override fun onCustomAction(action: String, extras: android.os.Bundle?) {
-                if (action == ACTION_STOP) {
+                if (action == ACTION_FAVORITE) {
+                    VyroAudioEngine.emitRemoteAction("favorite")
+                } else if (action == ACTION_STOP) {
                     VyroAudioEngine.stopFromNotification(this@VyroPlaybackService)
                     shutdownSelf()
                 }
@@ -254,6 +268,13 @@ class VyroPlaybackService : Service() {
             .build()
         session.setMetadata(metadata)
 
+        // Android 13+ draws the lock-screen / quick-settings player from these:
+        // the first custom action takes the left slot, the second the right one.
+        val favoriteCustomAction = PlaybackState.CustomAction.Builder(
+            ACTION_FAVORITE,
+            if (currentIsFavorite) "Quitar de favoritos" else "Añadir a favoritos",
+            if (currentIsFavorite) R.drawable.ic_vyro_heart_filled else R.drawable.ic_vyro_heart,
+        ).build()
         val stopCustomAction = PlaybackState.CustomAction.Builder(
             ACTION_STOP,
             "Cerrar",
@@ -270,6 +291,7 @@ class VyroPlaybackService : Service() {
                     PlaybackState.ACTION_SEEK_TO or
                     PlaybackState.ACTION_STOP
             )
+            .addCustomAction(favoriteCustomAction)
             .addCustomAction(stopCustomAction)
             .setState(
                 if (currentIsPlaying) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
@@ -409,6 +431,16 @@ class VyroPlaybackService : Service() {
             nextPending,
         ).build()
 
+        val favoriteAction = Notification.Action.Builder(
+            Icon.createWithResource(
+                this,
+                if (currentIsFavorite) R.drawable.ic_vyro_heart_filled
+                else R.drawable.ic_vyro_heart,
+            ),
+            if (currentIsFavorite) "Quitar de favoritos" else "Añadir a favoritos",
+            serviceActionPending(ACTION_FAVORITE, 41097),
+        ).build()
+
         val stopAction = Notification.Action.Builder(
             Icon.createWithResource(this, R.drawable.ic_vyro_close),
             "Cerrar",
@@ -430,12 +462,21 @@ class VyroPlaybackService : Service() {
         if (artwork != null) {
             builder.setLargeIcon(artwork)
         }
+        // Cover-tinted card (Android 8-12 shade; 13+ tints its own player from the
+        // artwork). Without art the card stays neutral with the Mint Pulse accent.
+        val tint = artwork?.let { dominantDarkColor(it) }
+        if (tint != null) {
+            builder.setColor(tint)
+            builder.setColorized(true)
+        } else {
+            builder.setColor(BRAND_MINT)
+        }
 
         return builder
             // Monochrome VYRO glyph (the launcher icon is a full-colour mipmap,
             // which the system flattens to a grey blob) tinted Mint Pulse.
             .setSmallIcon(R.drawable.ic_vyro_notif_small)
-            .setColor(BRAND_MINT)
+            .setShowWhen(false)
             .setContentTitle(currentTitle)
             .setContentText(currentArtist)
             .setSubText(currentAlbum.ifBlank { "Música" })
@@ -447,9 +488,24 @@ class VyroPlaybackService : Service() {
             .addAction(prevAction)
             .addAction(playPauseAction)
             .addAction(nextAction)
+            .addAction(favoriteAction)
             .addAction(stopAction)
             .setStyle(mediaStyle)
             .build()
+    }
+
+    /** Average colour of the cover, darkened so white text stays readable. */
+    private fun dominantDarkColor(src: Bitmap): Int? {
+        return try {
+            val px = Bitmap.createScaledBitmap(src, 1, 1, true).getPixel(0, 0)
+            val hsv = FloatArray(3)
+            Color.colorToHSV(px, hsv)
+            hsv[1] = hsv[1].coerceIn(0.25f, 0.85f)
+            hsv[2] = hsv[2].coerceAtMost(0.38f).coerceAtLeast(0.18f)
+            Color.HSVToColor(hsv)
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun serviceActionPending(action: String, requestCode: Int): PendingIntent {

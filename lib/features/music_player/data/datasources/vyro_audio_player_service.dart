@@ -99,11 +99,13 @@ class EqualizerHardwareInfo {
   });
 
   factory EqualizerHardwareInfo.fromMap(Map<dynamic, dynamic> map) {
-    final freqs = (map['centerFreqsHz'] as List<dynamic>?)
+    final freqs =
+        (map['centerFreqsHz'] as List<dynamic>?)
             ?.map((e) => (e as num).toInt())
             .toList() ??
         const [60, 230, 910, 3600, 14000];
-    final bands = (map['bandLevelsMb'] as List<dynamic>?)
+    final bands =
+        (map['bandLevelsMb'] as List<dynamic>?)
             ?.map((e) => (e as num).toInt())
             .toList() ??
         List.filled(freqs.length, 0);
@@ -139,6 +141,11 @@ abstract interface class VyroPlayerWarmable {
   Future<void> purgeStreamCache(String videoId);
 }
 
+/// Optional: engines whose system media notification has a heart button.
+abstract interface class VyroNotificationControls {
+  Future<void> setNotificationFavorite(bool isFavorite);
+}
+
 abstract class VyroAudioPlayerService {
   Stream<NativePlayerStateEvent> get stateStream;
   Stream<String> get remoteCommandStream;
@@ -166,6 +173,7 @@ abstract class VyroAudioPlayerService {
 
   Future<List<String>> getCachedVideoIds();
   Future<MusicCacheStats> getMusicCacheStats();
+
   /// Sets the audio cache limit. `0` disables caching of streamed songs
   /// (already cached songs keep playing; nothing new is written).
   Future<void> setMusicCacheLimitMb(int limitMb);
@@ -198,13 +206,17 @@ abstract class VyroAudioPlayerService {
 
 class NativeAndroidAudioPlayerService
     with NativeGaplessChannelMixin
-    implements VyroAudioPlayerService, VyroPlayerWarmable {
+    implements
+        VyroAudioPlayerService,
+        VyroPlayerWarmable,
+        VyroNotificationControls {
   NativeAndroidAudioPlayerService() {
     _channel.setMethodCallHandler(_handleCallback);
   }
 
-  static const MethodChannel _channel =
-      MethodChannel('com.vyro.app/audio_player');
+  static const MethodChannel _channel = MethodChannel(
+    'com.vyro.app/audio_player',
+  );
 
   @override
   MethodChannel get gaplessChannel => _channel;
@@ -255,17 +267,14 @@ class NativeAndroidAudioPlayerService
     if (!Platform.isAndroid) {
       return NativePlayerStateEvent(path: path, isPlaying: true);
     }
-    final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
-      'playFile',
-      {
-        'path': path,
-        'title': title,
-        'artist': artist,
-        'album': album,
-        'artworkPath': artworkPath,
-        'durationMs': durationMs,
-      },
-    );
+    final res = await _channel.invokeMethod<Map<dynamic, dynamic>>('playFile', {
+      'path': path,
+      'title': title,
+      'artist': artist,
+      'album': album,
+      'artworkPath': artworkPath,
+      'durationMs': durationMs,
+    });
     return res != null
         ? NativePlayerStateEvent.fromMap(res)
         : NativePlayerStateEvent(path: path);
@@ -286,22 +295,30 @@ class NativeAndroidAudioPlayerService
     if (!Platform.isAndroid) {
       return NativePlayerStateEvent(path: virtualPath, isPlaying: true);
     }
-    final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
-      'playStream',
-      {
-        'videoId': videoId,
-        'streamUrl': streamUrl,
-        'userAgent': userAgent,
-        'title': title,
-        'artist': artist,
-        'album': album,
-        'thumbnailUrl': thumbnailUrl,
-        'durationMs': durationMs,
-      },
-    );
+    final res = await _channel
+        .invokeMethod<Map<dynamic, dynamic>>('playStream', {
+          'videoId': videoId,
+          'streamUrl': streamUrl,
+          'userAgent': userAgent,
+          'title': title,
+          'artist': artist,
+          'album': album,
+          'thumbnailUrl': thumbnailUrl,
+          'durationMs': durationMs,
+        });
     return res != null
         ? NativePlayerStateEvent.fromMap(res)
         : NativePlayerStateEvent(path: virtualPath);
+  }
+
+  @override
+  Future<void> setNotificationFavorite(bool isFavorite) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod<bool>('setNotificationFavorite', {
+        'isFavorite': isFavorite,
+      });
+    } catch (_) {}
   }
 
   @override
@@ -326,7 +343,9 @@ class NativeAndroidAudioPlayerService
   Future<List<String>> getCachedVideoIds() async {
     if (!Platform.isAndroid) return const [];
     try {
-      final raw = await _channel.invokeMethod<List<dynamic>>('getCachedVideoIds');
+      final raw = await _channel.invokeMethod<List<dynamic>>(
+        'getCachedVideoIds',
+      );
       if (raw == null) return const [];
       return raw.map((e) => e.toString()).where((s) => s.isNotEmpty).toList();
     } catch (_) {
@@ -338,9 +357,12 @@ class NativeAndroidAudioPlayerService
   Future<MusicCacheStats> getMusicCacheStats() async {
     if (!Platform.isAndroid) return const MusicCacheStats();
     try {
-      final raw =
-          await _channel.invokeMethod<Map<dynamic, dynamic>>('getMusicCacheStats');
-      return raw != null ? MusicCacheStats.fromMap(raw) : const MusicCacheStats();
+      final raw = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'getMusicCacheStats',
+      );
+      return raw != null
+          ? MusicCacheStats.fromMap(raw)
+          : const MusicCacheStats();
     } catch (_) {
       return const MusicCacheStats();
     }
@@ -350,10 +372,9 @@ class NativeAndroidAudioPlayerService
   Future<void> setMusicCacheLimitMb(int limitMb) async {
     if (!Platform.isAndroid) return;
     try {
-      await _channel.invokeMethod<bool>(
-        'setMusicCacheLimitMb',
-        {'limitMb': limitMb},
-      );
+      await _channel.invokeMethod<bool>('setMusicCacheLimitMb', {
+        'limitMb': limitMb,
+      });
     } catch (_) {}
   }
 
@@ -374,15 +395,12 @@ class NativeAndroidAudioPlayerService
   }) async {
     if (!Platform.isAndroid) return;
     try {
-      await _channel.invokeMethod<bool>(
-        'prefetchStream',
-        {
-          'videoId': videoId,
-          'streamUrl': streamUrl,
-          'userAgent': userAgent,
-          'maxBytes': maxBytes,
-        },
-      );
+      await _channel.invokeMethod<bool>('prefetchStream', {
+        'videoId': videoId,
+        'streamUrl': streamUrl,
+        'userAgent': userAgent,
+        'maxBytes': maxBytes,
+      });
     } catch (_) {}
   }
 
@@ -413,10 +431,9 @@ class NativeAndroidAudioPlayerService
     if (!Platform.isAndroid) {
       return NativePlayerStateEvent(position: position);
     }
-    final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
-      'seekTo',
-      {'positionMs': position.inMilliseconds},
-    );
+    final res = await _channel.invokeMethod<Map<dynamic, dynamic>>('seekTo', {
+      'positionMs': position.inMilliseconds,
+    });
     return res != null
         ? NativePlayerStateEvent.fromMap(res)
         : NativePlayerStateEvent(position: position);
@@ -437,8 +454,9 @@ class NativeAndroidAudioPlayerService
   Future<EqualizerHardwareInfo> getEqualizerInfo() async {
     if (!Platform.isAndroid) return const EqualizerHardwareInfo();
     try {
-      final res =
-          await _channel.invokeMethod<Map<dynamic, dynamic>>('getEqualizerInfo');
+      final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'getEqualizerInfo',
+      );
       return res != null
           ? EqualizerHardwareInfo.fromMap(res)
           : const EqualizerHardwareInfo();
@@ -541,10 +559,9 @@ class NativeAndroidAudioPlayerService
       return const [];
     }
     try {
-      final raw = await _channel.invokeMethod<List<dynamic>>(
-        'scanAudioFiles',
-        {'directories': directories},
-      );
+      final raw = await _channel.invokeMethod<List<dynamic>>('scanAudioFiles', {
+        'directories': directories,
+      });
       if (raw == null) return const [];
       return raw
           .whereType<Map<dynamic, dynamic>>()
@@ -628,8 +645,9 @@ class LocalAudioLibraryScanner {
         }
       } else {
         try {
-          final winDefault =
-              await StorageService.instance.getDownloadDirectory(MediaType.audio);
+          final winDefault = await StorageService.instance.getDownloadDirectory(
+            MediaType.audio,
+          );
           dirs.add(winDefault.path);
         } catch (_) {}
       }
@@ -655,9 +673,7 @@ class LocalAudioLibraryScanner {
     );
     final scanned = await playerService.scanDirectories(dirs);
 
-    final byPath = <String, VyroAudioTrack>{
-      for (final t in scanned) t.path: t,
-    };
+    final byPath = <String, VyroAudioTrack>{for (final t in scanned) t.path: t};
 
     for (final task in completedAudioTasks) {
       if (task.mediaType != MediaType.audio) continue;
@@ -682,7 +698,9 @@ class LocalAudioLibraryScanner {
               path: saved,
               title: task.title,
               artist: task.author,
-              sizeBytes: task.totalBytes > 0 ? task.totalBytes : await file.length(),
+              sizeBytes: task.totalBytes > 0
+                  ? task.totalBytes
+                  : await file.length(),
               modifiedMs: (await file.lastModified()).millisecondsSinceEpoch,
               thumbnailUrl: task.thumbnailUrl,
             );
