@@ -264,7 +264,7 @@ class SettingsDropdownRow<T> extends StatelessWidget
     final tokens = VyroThemeTokens.of(context);
     // With large system text the label column and the dropdown no longer fit
     // side by side: put the dropdown on its own line under the label.
-    final stacked = MediaQuery.textScalerOf(context).scale(14) > 19;
+    final stacked = MediaQuery.textScalerOf(context).scale(14) > 16.5;
 
     final labels = Column(
       mainAxisSize: MainAxisSize.min,

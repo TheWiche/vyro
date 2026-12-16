@@ -54,14 +54,18 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          'Ajustes',
-          style: VyroTypography.headingMedium.copyWith(
-            color: tokens.textPrimary,
-          ),
-        ),
-      ),
+      // TV: no AppBar (it hugged the screen corner, outside the safe margins);
+      // the body carries its own title there.
+      appBar: isTv
+          ? null
+          : AppBar(
+              title: Text(
+                'Ajustes',
+                style: VyroTypography.headingMedium.copyWith(
+                  color: tokens.textPrimary,
+                ),
+              ),
+            ),
       body: SafeArea(
         // TV: overscan-safe margins and ten-foot text (+15%). No-op elsewhere.
         child: isTv
@@ -750,13 +754,16 @@ class _SettingsTabState extends State<SettingsTab> {
     final heading = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Ajustes',
-          style: VyroTypography.headingLarge.copyWith(
-            color: tokens.textPrimary,
+        // Phone/desktop: the screen's AppBar already says "Ajustes".
+        if (isTv) ...[
+          Text(
+            'Ajustes',
+            style: VyroTypography.headingLarge.copyWith(
+              color: tokens.textPrimary,
+            ),
           ),
-        ),
-        const SizedBox(height: VyroDimensions.space1),
+          const SizedBox(height: VyroDimensions.space1),
+        ],
         Text(
           isTv
               ? 'Personaliza ${AppConstants.appName}, colores y música offline.'

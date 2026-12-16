@@ -35,8 +35,14 @@ class VyroTrackTableHeader extends StatelessWidget {
           Expanded(flex: 3, child: Text('Artista', style: style)),
           Expanded(flex: 3, child: Text('Álbum', style: style)),
           SizedBox(
-            width: 56,
-            child: Text('Duración', textAlign: TextAlign.end, style: style),
+            width: 72,
+            child: Text(
+              'Duración',
+              maxLines: 1,
+              softWrap: false,
+              textAlign: TextAlign.end,
+              style: style,
+            ),
           ),
           const SizedBox(width: 88),
         ],
@@ -133,7 +139,7 @@ class VyroTrackTableRow extends StatelessWidget {
             ),
           ),
           SizedBox(
-            width: 56,
+            width: 72,
             child: Text(
               formatTrackDuration(track.duration),
               textAlign: TextAlign.end,
