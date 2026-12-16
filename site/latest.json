@@ -1,50 +1,58 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-16T16:11:51.940Z",
+  "generatedAt": "2026-12-16T16:39:30.577Z",
   "repo": "TheWiche/vyro",
   "channels": {
     "android": {
-      "version": "3.10.2",
-      "tag": "android-v3.10.2",
-      "title": "VYRO v3.10.2 (Android)",
-      "notes": "Notificación del reproductor renovada, con botón de favoritos y cerrar a la derecha.\n\n## Novedades\n- Nuevo botón de corazón en la notificación y en la pantalla de bloqueo para añadir o quitar la canción actual de favoritos\n- El botón de cerrar pasa a la derecha, junto a los controles principales\n\n## Mejoras\n- En Android 8 a 12 la tarjeta de la notificación toma el color de la carátula\n- La notificación ya no muestra la hora",
-      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/android-v3.10.2",
-      "publishedAt": "2026-12-16T16:11:04Z",
+      "version": "3.10.3",
+      "tag": "android-v3.10.3",
+      "title": "VYRO v3.10.3 (Android)",
+      "notes": "La reproducción automática aprende de lo que saltas y los títulos de la app vuelven a verse con su tipografía.\n\n## Novedades\n- Reproducción automática más inteligente: aprende de las canciones que saltas, de las que escuchas completas y de tus favoritos\n- Cuando se acaba la cola, mezcla canciones parecidas a una de tus favoritas y a lo que sonó hace poco\n\n## Mejoras\n- Los títulos y encabezados de toda la app vuelven a usar la fuente Manrope\n- Ajustes ya no repite el título \"Ajustes\" en la parte superior\n- Con texto grande del sistema, las opciones desplegables de Ajustes ya no se salen de la pantalla",
+      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/android-v3.10.3",
+      "publishedAt": "2026-12-16T16:38:53Z",
       "assets": [
         {
-          "name": "vyro_v3.10.2_arm64.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.10.2/vyro_v3.10.2_arm64.apk",
-          "size": 24657740,
-          "sha256": "b72325dadbe857ce7ba0725026bb9d44a88858ecc50df829ef08aaa3dc8e704b",
+          "name": "vyro_v3.10.3_arm64.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.10.3/vyro_v3.10.3_arm64.apk",
+          "size": 24657328,
+          "sha256": "442ffd089df0964c5b2155ae34e2422c4c06d21850ffd1a40ddcd642eb4105d9",
           "abi": "arm64-v8a",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/android-latest/vyro_android_arm64.apk"
         },
         {
-          "name": "vyro_v3.10.2_armeabi-v7a.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.10.2/vyro_v3.10.2_armeabi-v7a.apk",
-          "size": 22463664,
-          "sha256": "db7c2ee95da94adf290becc88c8ae85eb7b8e7a4f2455d955ab90ecbcdf38e93",
+          "name": "vyro_v3.10.3_armeabi-v7a.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.10.3/vyro_v3.10.3_armeabi-v7a.apk",
+          "size": 22479636,
+          "sha256": "aef3ba217d2bab94456f27cfd9572bb539b02b4c15314add157d746e34e21baa",
           "abi": "armeabi-v7a",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/android-latest/vyro_android_armeabi-v7a.apk"
         },
         {
-          "name": "vyro_v3.10.2_universal.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.10.2/vyro_v3.10.2_universal.apk",
-          "size": 65863074,
-          "sha256": "858602bb20f80019db6266e3301a4a68502587373a1bb8212089798fb0ac00c5",
+          "name": "vyro_v3.10.3_universal.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.10.3/vyro_v3.10.3_universal.apk",
+          "size": 65944578,
+          "sha256": "62866d99a716f6a3020ee11563edeba1759aa3e71c80f87921d47a85cfe29c8b",
           "abi": "universal",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/android-latest/vyro_android_universal.apk"
         },
         {
-          "name": "vyro_v3.10.2_x86_64.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.10.2/vyro_v3.10.2_x86_64.apk",
-          "size": 26180408,
-          "sha256": "2cfeaa7946a21e2b30263fbfe64b9634a72f0443c28cb9ead5262f5f771d01bf",
+          "name": "vyro_v3.10.3_x86_64.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.10.3/vyro_v3.10.3_x86_64.apk",
+          "size": 26245532,
+          "sha256": "95f645db85b4696d683548e74ba293f06f0227466eeb2317167184095c27aa79",
           "abi": "x86_64",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/android-latest/vyro_android_x86_64.apk"
         }
       ],
       "history": [
+        {
+          "version": "3.10.2",
+          "tag": "android-v3.10.2",
+          "title": "VYRO v3.10.2 (Android)",
+          "notes": "Notificación del reproductor renovada, con botón de favoritos y cerrar a la derecha.\n\n## Novedades\n- Nuevo botón de corazón en la notificación y en la pantalla de bloqueo para añadir o quitar la canción actual de favoritos\n- El botón de cerrar pasa a la derecha, junto a los controles principales\n\n## Mejoras\n- En Android 8 a 12 la tarjeta de la notificación toma el color de la carátula\n- La notificación ya no muestra la hora",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/android-v3.10.2",
+          "publishedAt": "2026-12-16T16:11:04Z"
+        },
         {
           "version": "3.10.1",
           "tag": "android-v3.10.1",
@@ -132,14 +140,6 @@
           "notes": "### Limpieza de redundancias UI (v3.1.1)\n\n- **Reproductor inmersivo sin botones repetidos**: Eliminado el botón duplicado de descarga arriba a la derecha (`Guardar` queda una sola vez en la barra inferior) e ícono único `library_add` para guardar en playlist + `Compartir` arriba.\n- **Música sin botones redundantes**: Eliminados la píldora superior `Reproductor` (el mini-reproductor inferior ya abre el reproductor completo) y el acceso directo duplicado a `Biblioteca` en la cabecera.\n- **Inicio y AppBar más limpios**: Eliminados los atajos/tarjetas duplicadas hacia pestañas ya visibles en la barra inferior.\n\n### ¿Qué APK descargar?\n\n- **`vyro_v3.1.1_arm64.apk`** *(Recomendado · ARM 64-bit / `arm64-v8a` · ~22.6 MB)*: Para la **gran mayoría de teléfonos Android modernos** (64 bits, dispositivos desde ~2016 en adelante). Más liviano y rápido.\n- **`vyro_v3.1.1_armeabi-v7a.apk`** *(ARM 32-bit / `armeabi-v7a` · ~20.4 MB)*: Para **teléfonos Android antiguos o de gama básica de 32 bits** (o si `arm64` falla al instalar).\n- **`vyro_v3.1.1_x86_64.apk`** *(Intel/AMD 64-bit / `x86_64` · ~24.0 MB)*: Para **emuladores de Android en PC** (BlueStacks, LDPlayer, Android Studio), **WSA** y **Chromebooks/tablets x86_64**.\n- **`vyro_v3.1.1_universal.apk`** *(Universal · Todas las arquitecturas · ~60.1 MB)*: Incluye `arm64-v8a`, `armeabi-v7a` y `x86_64` en un solo archivo compatible con cualquier dispositivo Android.",
           "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/v3.1.1",
           "publishedAt": "2026-12-07T18:01:29Z"
-        },
-        {
-          "version": "3.1.0",
-          "tag": "v3.1.0",
-          "title": "VYRO v3.1.0",
-          "notes": "### Rediseño total de VYRO (v3.1.0) — Práctico, didáctico y sin redundancias\n\n- **Navegación clara en 4 pestañas sin duplicados**:\n  - **Inicio**: Descargador paso a paso + Reconocimiento musical (Shazam) + acceso directo a Música y Cola activa.\n  - **Música (Hub Metrolist)**: Feed inicial con tendencias, álbumes/singles nuevos y playlists populares; búsqueda progresiva por Canciones, Videos, Álbumes, Artistas y Playlists; Favoritos y Playlists locales personalizadas.\n  - **Descargas**: Monitor puro para descargas en curso y fallidas con puente directo a Biblioteca.\n  - **Biblioteca**: Único hogar unificado para Audio, Video guardado y Caché offline (con gestión directa).\n- **Álbumes, Artistas y Playlists interactivas**: Abre álbumes, artistas o playlists de YT Music para reproducir todo, mezclar, guardar como playlist local o **descargar en lote** directo a tu cola de VYRO.\n- **Playlists locales y cola reordenable**: Crea y gestiona playlists propias combinando streaming y descargas locales, y arrastra pistas en la cola de reproducción para reordenarlas en vivo.\n- **Reproductor inmersivo mejorado**: Fondo dinámico extraído automáticamente de la carátula, deslizamiento horizontal sobre la carátula para cambiar de canción y acceso directo a playlists, ecualizador DSP, velocidad y temporizador.\n\n### ¿Qué APK descargar?\n\n- **`vyro_v3.1.0_arm64.apk`** *(Recomendado · ARM 64-bit / `arm64-v8a` · ~22.6 MB)*: Para la **gran mayoría de teléfonos Android modernos** (64 bits, dispositivos desde ~2016 en adelante). Más liviano y rápido.\n- **`vyro_v3.1.0_armeabi-v7a.apk`** *(ARM 32-bit / `armeabi-v7a` · ~20.4 MB)*: Para **teléfonos Android antiguos o de gama básica de 32 bits** (o si `arm64` falla al instalar).\n- **`vyro_v3.1.0_x86_64.apk`** *(Intel/AMD 64-bit / `x86_64` · ~24.0 MB)*: Para **emuladores de Android en PC** (BlueStacks, LDPlayer, Android Studio), **WSA** y **Chromebooks/tablets x86_64**.\n- **`vyro_v3.1.0_universal.apk`** *(Universal · Todas las arquitecturas · ~60.1 MB)*: Incluye `arm64-v8a`, `armeabi-v7a` y `x86_64` en un solo archivo compatible con cualquier dispositivo Android.",
-          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/v3.1.0",
-          "publishedAt": "2026-12-07T16:51:42Z"
         }
       ]
     },
