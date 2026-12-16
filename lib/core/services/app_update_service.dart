@@ -182,6 +182,12 @@ class VyroUpdateCheckResult {
           status == VyroUpdateCheckStatus.skippedByUser);
 }
 
+class _ApiOutcome {
+  final List<VyroUpdateRelease> releases;
+  final Object? error;
+  const _ApiOutcome(this.releases, [this.error]);
+}
+
 class _UpdateHttpException implements Exception {
   final String message;
   const _UpdateHttpException(this.message);
@@ -419,6 +425,37 @@ class AppUpdateService {
     return [latest, ...history];
   }
 
+  /// The newer of two candidate lists (each newest first). Ties keep
+  /// [primary], which carries the richer changelog history.
+  static List<VyroUpdateRelease> chooseNewest(
+    List<VyroUpdateRelease> primary,
+    List<VyroUpdateRelease> secondary,
+  ) {
+    if (secondary.isEmpty) return primary;
+    if (primary.isEmpty) return secondary;
+    return compareVersions(secondary.first.version, primary.first.version) > 0
+        ? secondary
+        : primary;
+  }
+
+  Future<List<VyroUpdateRelease>> _fetchApiCandidates(
+    http.Client client,
+    VyroUpdateChannel channel,
+    List<String> supportedAbis,
+  ) async {
+    final raw = await _fetchAllReleases(client);
+    final parsed = raw
+        .whereType<Map>()
+        .map(
+          (m) => VyroUpdateRelease.fromGitHubJson(
+            Map<String, dynamic>.from(m),
+            supportedAbis: supportedAbis,
+          ),
+        )
+        .toList();
+    return candidatesForChannel(parsed, channel);
+  }
+
   /// Downloads and parses the project site's manifest. `null` on any problem
   /// (offline, 404 before the site is published, bad JSON).
   Future<List<VyroUpdateRelease>?> _fetchManifest(
@@ -548,22 +585,29 @@ class AppUpdateService {
           await NativePlatformService.instance.getSupportedAbis();
       abiLabel = primaryAbiLabel(supportedAbis);
 
-      // 1) The project site's latest.json; 2) the GitHub API, paginated.
-      var candidates =
-          await _fetchManifest(httpClient, channel, supportedAbis) ??
-          const <VyroUpdateRelease>[];
-      if (candidates.isEmpty) {
-        final rawReleases = await _fetchAllReleases(httpClient);
-        final parsed = rawReleases
-            .whereType<Map>()
-            .map(
-              (m) => VyroUpdateRelease.fromGitHubJson(
-                Map<String, dynamic>.from(m),
-                supportedAbis: supportedAbis,
-              ),
-            )
-            .toList();
-        candidates = candidatesForChannel(parsed, channel);
+      // The project site's latest.json is the fast path, but Pages can lag
+      // behind a fresh release (CDN cache, failed deploy). GitHub's own list is
+      // asked in parallel and whichever knows the NEWER build wins, so a phone
+      // is always pointed at the latest release in a single hop.
+      final manifestFuture = _fetchManifest(httpClient, channel, supportedAbis);
+      final apiFuture = _fetchApiCandidates(httpClient, channel, supportedAbis)
+          .then<_ApiOutcome>(
+            (releases) => _ApiOutcome(releases),
+            onError: (Object e) => _ApiOutcome(const [], e),
+          );
+
+      final manifest = await manifestFuture ?? const <VyroUpdateRelease>[];
+      var candidates = manifest;
+      if (manifest.isEmpty) {
+        final api = await apiFuture;
+        if (api.error != null) throw api.error!;
+        candidates = api.releases;
+      } else {
+        final api = await apiFuture.timeout(
+          const Duration(seconds: 5),
+          onTimeout: () => const _ApiOutcome([]),
+        );
+        candidates = chooseNewest(manifest, api.releases);
       }
 
       if (candidates.isEmpty) {

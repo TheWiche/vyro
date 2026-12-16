@@ -194,12 +194,15 @@ void main() {
     };
 
     test(
-      'latest.json is used first: one request, newest build, changelog',
+      'latest.json is used first: newest build, folded changelog',
       () async {
         final urls = <Uri>[];
         final client = MockClient((req) async {
           urls.add(req.url);
-          return http.Response(jsonEncode(manifest()), 200);
+          if (req.url.host == 'thewiche.github.io') {
+            return http.Response(jsonEncode(manifest()), 200);
+          }
+          return http.Response('[]', 200);
         });
         final result = await AppUpdateService.instance.checkForUpdates(
           currentVersionOverride: '3.7.0+30',
@@ -207,8 +210,7 @@ void main() {
           channelOverride: VyroUpdateChannel.tv,
           client: client,
         );
-        expect(urls, hasLength(1));
-        expect(urls.single.host, 'thewiche.github.io');
+        expect(urls.map((u) => u.host), contains('thewiche.github.io'));
         expect(result.status, VyroUpdateCheckStatus.updateAvailable);
         expect(result.release?.version, '3.10.0');
         expect(result.release?.recommendedAsset?.name, 'vyro_tv_arm64.apk');
@@ -221,6 +223,46 @@ void main() {
         ]);
       },
     );
+
+    test(
+      'a stale latest.json never hides a newer release on GitHub',
+      () async {
+        final client = MockClient((req) async {
+          if (req.url.host == 'thewiche.github.io') {
+            return http.Response(jsonEncode(manifest(latest: '3.10.0')), 200);
+          }
+          return http.Response(
+            jsonEncode([_sampleReleaseJson(tagName: 'tv-v3.10.1')]),
+            200,
+          );
+        });
+        final result = await AppUpdateService.instance.checkForUpdates(
+          currentVersionOverride: '3.6.0+20',
+          supportedAbisOverride: const ['arm64-v8a'],
+          channelOverride: VyroUpdateChannel.tv,
+          client: client,
+        );
+        expect(result.status, VyroUpdateCheckStatus.updateAvailable);
+        expect(result.release?.version, '3.10.1');
+      },
+    );
+
+    test('GitHub failing does not break a good latest.json', () async {
+      final client = MockClient((req) async {
+        if (req.url.host == 'thewiche.github.io') {
+          return http.Response(jsonEncode(manifest()), 200);
+        }
+        return http.Response('rate limited', 403);
+      });
+      final result = await AppUpdateService.instance.checkForUpdates(
+        currentVersionOverride: '3.7.0+30',
+        supportedAbisOverride: const ['arm64-v8a'],
+        channelOverride: VyroUpdateChannel.tv,
+        client: client,
+      );
+      expect(result.status, VyroUpdateCheckStatus.updateAvailable);
+      expect(result.release?.version, '3.10.0');
+    });
 
     test(
       'manifest already on the installed version means up to date',
