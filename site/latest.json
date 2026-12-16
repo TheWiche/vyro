@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-16T00:36:07.281Z",
+  "generatedAt": "2026-12-16T00:36:57.764Z",
   "repo": "TheWiche/vyro",
   "channels": {
     "android": {
@@ -212,23 +212,31 @@
       ]
     },
     "windows": {
-      "version": "3.10.0",
-      "tag": "windows-v3.10.0",
-      "title": "VYRO v3.10.0 (Windows)",
-      "notes": "Reproductor grande más limpio, confirmación al cerrar y menos errores de audio.\n\n## Novedades\n- Al cerrar la ventana (X o Alt+F4) VYRO pregunta antes y avisa si hay música o descargas activas; se puede desactivar en Ajustes\n- Reproductor grande simplificado: portada, título, progreso y controles. La cola y la información se abren aparte con \"A continuación\"\n- Menú \"…\" con ecualizador, velocidad, temporizador, playlist, compartir y detalles\n- Las carátulas se ven más nítidas y las de video se muestran completas\n\n## Mejoras\n- Negro puro (AMOLED) activado por defecto en instalaciones nuevas\n- Los ajustes quedan alineados, incluida la fila del formato MP3\n- Nuevo menú para ordenar la biblioteca por Recientes, Nombre o Tamaño\n- El instalador incluye la información completa del editor\n\n## Correcciones\n- Se acabó el error rojo \"Audio filter initialization failed\": VYRO sigue reproduciendo sin el filtro y no muestra direcciones largas\n- Se corrigió un posible bloqueo de la pantalla después de \"Guardar por enlace\"",
-      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/windows-v3.10.0",
-      "publishedAt": "2026-12-15T21:51:20Z",
+      "version": "3.10.1",
+      "tag": "windows-v3.10.1",
+      "title": "VYRO v3.10.1 (Windows)",
+      "notes": "Las canciones de Descubrir se preparan de antemano y las actualizaciones siempre apuntan a la última versión.\n\n## Mejoras\n- Las primeras canciones de Descubrir se precargan para que empiecen más rápido al seleccionarlas\n- Si una canción no abre por datos guardados antiguos, VYRO lo reintenta sola con un enlace nuevo\n- La comprobación de actualizaciones consulta también GitHub, de modo que siempre te lleva directo a la versión más reciente",
+      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/windows-v3.10.1",
+      "publishedAt": "2026-12-16T00:36:34Z",
       "assets": [
         {
-          "name": "vyro_v3.10.0_windows_x64_setup.exe",
-          "url": "https://github.com/TheWiche/vyro/releases/download/windows-v3.10.0/vyro_v3.10.0_windows_x64_setup.exe",
-          "size": 47424774,
-          "sha256": "0a4b4c48666f6fd802b44ce6520157846b30249ccad4103237cdac1765833a56",
+          "name": "vyro_v3.10.1_windows_x64_setup.exe",
+          "url": "https://github.com/TheWiche/vyro/releases/download/windows-v3.10.1/vyro_v3.10.1_windows_x64_setup.exe",
+          "size": 47425635,
+          "sha256": "7eeb18b34da4459d7bedd800f6259fe1ae597e33c828dd19335b6e770506caa6",
           "abi": "x64",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/windows-latest/vyro_windows_x64_setup.exe"
         }
       ],
       "history": [
+        {
+          "version": "3.10.0",
+          "tag": "windows-v3.10.0",
+          "title": "VYRO v3.10.0 (Windows)",
+          "notes": "Reproductor grande más limpio, confirmación al cerrar y menos errores de audio.\n\n## Novedades\n- Al cerrar la ventana (X o Alt+F4) VYRO pregunta antes y avisa si hay música o descargas activas; se puede desactivar en Ajustes\n- Reproductor grande simplificado: portada, título, progreso y controles. La cola y la información se abren aparte con \"A continuación\"\n- Menú \"…\" con ecualizador, velocidad, temporizador, playlist, compartir y detalles\n- Las carátulas se ven más nítidas y las de video se muestran completas\n\n## Mejoras\n- Negro puro (AMOLED) activado por defecto en instalaciones nuevas\n- Los ajustes quedan alineados, incluida la fila del formato MP3\n- Nuevo menú para ordenar la biblioteca por Recientes, Nombre o Tamaño\n- El instalador incluye la información completa del editor\n\n## Correcciones\n- Se acabó el error rojo \"Audio filter initialization failed\": VYRO sigue reproduciendo sin el filtro y no muestra direcciones largas\n- Se corrigió un posible bloqueo de la pantalla después de \"Guardar por enlace\"",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/windows-v3.10.0",
+          "publishedAt": "2026-12-15T21:51:20Z"
+        },
         {
           "version": "3.9.0",
           "tag": "windows-v3.9.0",
