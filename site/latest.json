@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-16T00:34:59.526Z",
+  "generatedAt": "2026-12-16T00:36:07.281Z",
   "repo": "TheWiche/vyro",
   "channels": {
     "android": {
@@ -144,39 +144,47 @@
       ]
     },
     "tv": {
-      "version": "3.10.0",
-      "tag": "tv-v3.10.0",
-      "title": "VYRO v3.10.0 (Android TV)",
-      "notes": "Cola alcanzable con el control remoto, botones más pequeños y fondo con el color de la carátula.\n\n## Novedades\n- En la cola puedes llegar con el control a \"Mover de lugar\" y \"Quitar de la cola\" de cada canción\n- El fondo del reproductor toma los colores de la carátula y cambia con suavidad entre canciones\n- Nuevo ajuste \"Márgenes de pantalla\" para aprovechar toda la pantalla del TV\n\n## Mejoras\n- Botones del reproductor más pequeños y la tarjeta \"Siguiente\" bajo la línea de progreso\n- Al mostrar los controles el foco empieza en Pausa y la flecha derecha ya no salta a la cola\n- La cabecera \"A continuación\" y el interruptor de reproducción automática caben sin partirse\n- Animaciones más fluidas; ya no se pueden desactivar desde la app\n\n## Correcciones\n- Se arregló un bloqueo de animaciones que dejaba una capa semitransparente encima de la pantalla\n- La reproducción automática reintenta sola si falla la conexión",
-      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/tv-v3.10.0",
-      "publishedAt": "2026-12-15T21:49:44Z",
+      "version": "3.10.1",
+      "tag": "tv-v3.10.1",
+      "title": "VYRO v3.10.1 (Android TV)",
+      "notes": "La primera canción empieza más rápido y las canciones de Descubrir se preparan de antemano.\n\n## Mejoras\n- La primera canción que eliges ya no tarda tanto en cargar: VYRO prepara el reproductor y la caché al abrir la app\n- Las primeras canciones de Descubrir se precargan, así que al seleccionarlas empiezan casi al instante\n- Si una canción no abre por datos guardados antiguos (por ejemplo tras actualizar), VYRO limpia solo esa canción y lo reintenta sola\n- Tus favoritos, listas y ajustes no se tocan\n- La comprobación de actualizaciones consulta también GitHub, de modo que siempre te lleva directo a la versión más reciente",
+      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/tv-v3.10.1",
+      "publishedAt": "2026-12-16T00:35:38Z",
       "assets": [
         {
-          "name": "vyro_tv_v3.10.0_arm64.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.10.0/vyro_tv_v3.10.0_arm64.apk",
-          "size": 24656400,
-          "sha256": "c3f323650ad42a88d788c19827e0aad6f275345fc8ed88891ffc059bd6ebc0bd",
+          "name": "vyro_tv_v3.10.1_arm64.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.10.1/vyro_tv_v3.10.1_arm64.apk",
+          "size": 24656396,
+          "sha256": "9a681adc49cd0caa03550bfc204f0ed287c1819d025f1f2d9469c5eba9b9dc25",
           "abi": "arm64-v8a",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/tv-latest/vyro_tv_arm64.apk"
         },
         {
-          "name": "vyro_tv_v3.10.0_armeabi-v7a.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.10.0/vyro_tv_v3.10.0_armeabi-v7a.apk",
-          "size": 22445936,
-          "sha256": "5ccb1530890f40533165e81bf2b1add18d55d16eef2e1f7bd98f3f78af486cc5",
+          "name": "vyro_tv_v3.10.1_armeabi-v7a.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.10.1/vyro_tv_v3.10.1_armeabi-v7a.apk",
+          "size": 22462324,
+          "sha256": "b7395a8188c540811989c793d00d90b919397477bd9088e8cf67679ee0b37346",
           "abi": "armeabi-v7a",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/tv-latest/vyro_tv_armeabi-v7a.apk"
         },
         {
-          "name": "vyro_tv_v3.10.0_universal.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.10.0/vyro_tv_v3.10.0_universal.apk",
-          "size": 65845350,
-          "sha256": "fc9bc17260f427ae79c9bb9f2e799683f1f0151229f0a705c75e6b8adc0448cc",
+          "name": "vyro_tv_v3.10.1_universal.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.10.1/vyro_tv_v3.10.1_universal.apk",
+          "size": 65861730,
+          "sha256": "70319e52d5ddfc34a238ad1296de4ba96da207c83030a398b71f821de8198fca",
           "abi": "universal",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/tv-latest/vyro_tv_universal.apk"
         }
       ],
       "history": [
+        {
+          "version": "3.10.0",
+          "tag": "tv-v3.10.0",
+          "title": "VYRO v3.10.0 (Android TV)",
+          "notes": "Cola alcanzable con el control remoto, botones más pequeños y fondo con el color de la carátula.\n\n## Novedades\n- En la cola puedes llegar con el control a \"Mover de lugar\" y \"Quitar de la cola\" de cada canción\n- El fondo del reproductor toma los colores de la carátula y cambia con suavidad entre canciones\n- Nuevo ajuste \"Márgenes de pantalla\" para aprovechar toda la pantalla del TV\n\n## Mejoras\n- Botones del reproductor más pequeños y la tarjeta \"Siguiente\" bajo la línea de progreso\n- Al mostrar los controles el foco empieza en Pausa y la flecha derecha ya no salta a la cola\n- La cabecera \"A continuación\" y el interruptor de reproducción automática caben sin partirse\n- Animaciones más fluidas; ya no se pueden desactivar desde la app\n\n## Correcciones\n- Se arregló un bloqueo de animaciones que dejaba una capa semitransparente encima de la pantalla\n- La reproducción automática reintenta sola si falla la conexión",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/tv-v3.10.0",
+          "publishedAt": "2026-12-15T21:49:44Z"
+        },
         {
           "version": "3.9.0",
           "tag": "tv-v3.9.0",
