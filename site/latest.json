@@ -1,50 +1,58 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-16T19:02:18.968Z",
+  "generatedAt": "2026-12-17T02:14:35.597Z",
   "repo": "TheWiche/vyro",
   "channels": {
     "android": {
-      "version": "3.11.0",
-      "tag": "android-v3.11.0",
-      "title": "VYRO v3.11.0 (Android)",
-      "notes": "Tu música guardada ahora lleva su carátula dentro y VYRO sigue sonando sin internet.\n\n## Novedades\n- Las canciones que descargas guardan título, artista y carátula dentro del archivo: se ven sin internet y también después de reinstalar\n- Sin internet, la reproducción automática continúa con tus canciones descargadas y en caché\n- Las canciones que ya tenías descargadas reciben su carátula al abrir la biblioteca con internet (actualiza sin desinstalar)\n\n## Mejoras\n- Si se corta la conexión mientras descargas la actualización, se reintenta sola y sigue donde quedó\n- Los errores ahora se explican en una frase corta, sin enlaces ni texto técnico\n- Las canciones descargadas ya no muestran todas la misma carátula",
-      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/android-v3.11.0",
-      "publishedAt": "2026-12-16T18:59:08Z",
+      "version": "3.12.0",
+      "tag": "android-v3.12.0",
+      "title": "VYRO v3.12.0 (Android)",
+      "notes": "Las canciones se mezclan mejor entre sí y cargan más rápido.\n\n## Novedades\n- Transición real entre canciones: la siguiente entra mientras la actual se apaga, sin cortes\n- Detecta cuando una canción termina en pura música suave y entra la siguiente justo ahí\n- Si la siguiente empieza con un intro largo y suave, salta directo a donde arranca\n- Nivela el volumen entre canciones para que no haya saltos fuertes (se puede apagar en Ajustes)\n- Al actualizar, la descarga abre directo el instalador, sin preguntar con qué app\n\n## Mejoras\n- Las canciones cargan más rápido y casi no sale el aviso de error al empezar\n- El tiempo máximo de la transición se elige en Ajustes, en \"Transición entre canciones\"\n- Textos más claros en toda la app: \"Descargas\", \"Por internet\", \"Sin internet\", \"Automáticas\" y \"Lista\"\n\n## Correcciones\n- Al pausar y volver a dar play, la música ya no se pausa sola",
+      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/android-v3.12.0",
+      "publishedAt": "2026-12-17T02:13:51Z",
       "assets": [
         {
-          "name": "vyro_v3.11.0_arm64.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.11.0/vyro_v3.11.0_arm64.apk",
-          "size": 24739248,
-          "sha256": "970a1258bf5aec5d5219107585ffb4d2fd27ab8ec551c61a43dea7d5d484de84",
+          "name": "vyro_v3.12.0_arm64.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.12.0/vyro_v3.12.0_arm64.apk",
+          "size": 24739296,
+          "sha256": "6b61c0713320d72d23eebf55b38a84681bb3c69de4ab39ffcc118b0214fc776f",
           "abi": "arm64-v8a",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/android-latest/vyro_android_arm64.apk"
         },
         {
-          "name": "vyro_v3.11.0_armeabi-v7a.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.11.0/vyro_v3.11.0_armeabi-v7a.apk",
-          "size": 22561552,
-          "sha256": "12bf1589131f9b3866ae51ccf644aca3f9cb41c3a4d112c566f1463306e7e6c1",
+          "name": "vyro_v3.12.0_armeabi-v7a.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.12.0/vyro_v3.12.0_armeabi-v7a.apk",
+          "size": 22561600,
+          "sha256": "17d752beb868e7199ca6e6b0c848ff31399c0b599f4f6b6507e08845f4a7f1ed",
           "abi": "armeabi-v7a",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/android-latest/vyro_android_armeabi-v7a.apk"
         },
         {
-          "name": "vyro_v3.11.0_universal.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.11.0/vyro_v3.11.0_universal.apk",
-          "size": 66092034,
-          "sha256": "5fd5add43278ba135c1bf4b4d698adbdb0cc107f6b9bf897ce0834638529c848",
+          "name": "vyro_v3.12.0_universal.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.12.0/vyro_v3.12.0_universal.apk",
+          "size": 66092082,
+          "sha256": "f6327a1d8c24566d8ba68cc071a56b90552f3964da07f78a09caaef17a4a9af4",
           "abi": "universal",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/android-latest/vyro_android_universal.apk"
         },
         {
-          "name": "vyro_v3.11.0_x86_64.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.11.0/vyro_v3.11.0_x86_64.apk",
-          "size": 26261916,
-          "sha256": "ff3bcf608eb95d8f8eb563f92a5ac5d96c2bd8b965804bad5744ac1db643c794",
+          "name": "vyro_v3.12.0_x86_64.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.12.0/vyro_v3.12.0_x86_64.apk",
+          "size": 26261964,
+          "sha256": "5a7a267d8a8c0268e61fd593d1ef9754851a932aac894923defe712eab85ae2b",
           "abi": "x86_64",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/android-latest/vyro_android_x86_64.apk"
         }
       ],
       "history": [
+        {
+          "version": "3.11.0",
+          "tag": "android-v3.11.0",
+          "title": "VYRO v3.11.0 (Android)",
+          "notes": "Tu música guardada ahora lleva su carátula dentro y VYRO sigue sonando sin internet.\n\n## Novedades\n- Las canciones que descargas guardan título, artista y carátula dentro del archivo: se ven sin internet y también después de reinstalar\n- Sin internet, la reproducción automática continúa con tus canciones descargadas y en caché\n- Las canciones que ya tenías descargadas reciben su carátula al abrir la biblioteca con internet (actualiza sin desinstalar)\n\n## Mejoras\n- Si se corta la conexión mientras descargas la actualización, se reintenta sola y sigue donde quedó\n- Los errores ahora se explican en una frase corta, sin enlaces ni texto técnico\n- Las canciones descargadas ya no muestran todas la misma carátula",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/android-v3.11.0",
+          "publishedAt": "2026-12-16T18:59:08Z"
+        },
         {
           "version": "3.10.3",
           "tag": "android-v3.10.3",
@@ -132,14 +140,6 @@
           "notes": "## Novedades en VYRO v3.3.0\n\n### Radio automática de canciones similares (\"A continuación / Infinita\")\n- **Recomendaciones reales desde YouTube Music (`RDAMVM`):** al buscar y tocar una canción (con **Radio similar** activo), VYRO reproduce el tema elegido al instante y genera una cola real de canciones similares desde el endpoint `/next` de YouTube Music.\n- **Cola infinita sin cortes:** al acercarte al final de una cola online o terminar la última canción, carga automáticamente la siguiente tanda mediante `continuationToken` (o resembrado automático) manteniendo la precarga de los siguientes temas para transiciones fluidas.\n- **Control en la app:** nuevo interruptor **Radio similar** y botón **+ Similares** dentro de la hoja **Cola**, además de **Iniciar radio similar** en el menú contextual de cualquier canción.\n\n### Qué APK descargar según tu dispositivo\n| Archivo APK | Para qué dispositivos sirve | Tamaño aprox. |\n| --- | --- | --- |\n| `vyro_v3.3.0_arm64.apk` | Recomendado para la mayoría de teléfonos Android modernos de 64 bits (Snapdragon, Dimensity, Exynos, Tensor). | ~22.6 MB |\n| `vyro_v3.3.0_armeabi-v7a.apk` | Teléfonos Android antiguos o de gama básica con procesador ARM de 32 bits. | ~20.4 MB |\n| `vyro_v3.3.0_x86_64.apk` | Emuladores Android en PC (Android Studio, BlueStacks, WSA) y tablets x86_64. | ~24.1 MB |\n| `vyro_v3.3.0_universal.apk` | Incluye todas las arquitecturas en un solo archivo por si no sabes cuál usar. | ~60.3 MB |",
           "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/v3.3.0",
           "publishedAt": "2026-12-08T18:35:27Z"
-        },
-        {
-          "version": "3.2.0",
-          "tag": "v3.2.0",
-          "title": "VYRO v3.2.0",
-          "notes": "## Novedades en VYRO v3.2.0\n\n### Sistema de actualizaciones con GitHub Releases\n- **Detección automática al iniciar:** consulta las releases oficiales en GitHub (`TheWiche/vyro`) y avisa con un diálogo cuando hay una nueva versión disponible, seleccionando automáticamente el APK compatible con la arquitectura del dispositivo (`arm64-v8a`, `armeabi-v7a`, `x86_64` o `universal`).\n- **Descarga e instalación integrada:** barra de progreso en vivo, cancelación segura, limpieza de caché previa y manejo guiado del permiso **Instalar aplicaciones desconocidas** en Android 8+.\n- **Sección unificada en Ajustes (`Acerca de y actualizaciones`):** muestra la versión instalada y arquitectura detectada, permite activar/desactivar la búsqueda automática al iniciar, buscar actualizaciones manualmente y elegir si descargar ahora, posponer u omitir una versión.\n\n### Qué APK descargar según tu dispositivo\n| Archivo APK | Para qué dispositivos sirve | Tamaño aprox. |\n| --- | --- | --- |\n| `vyro_v3.2.0_arm64.apk` | Recomendado para la mayoría de teléfonos Android modernos de 64 bits (Snapdragon, Dimensity, Exynos, Tensor). | ~22.6 MB |\n| `vyro_v3.2.0_armeabi-v7a.apk` | Teléfonos Android antiguos o de gama básica con procesador ARM de 32 bits. | ~20.4 MB |\n| `vyro_v3.2.0_x86_64.apk` | Emuladores Android en PC (Android Studio, BlueStacks, WSA) y tablets x86_64. | ~24.1 MB |\n| `vyro_v3.2.0_universal.apk` | Incluye todas las arquitecturas en un solo archivo por si no sabes cuál usar. | ~60.3 MB |",
-          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/v3.2.0",
-          "publishedAt": "2026-12-07T18:43:47Z"
         }
       ]
     },
