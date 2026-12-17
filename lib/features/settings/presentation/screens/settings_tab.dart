@@ -123,7 +123,7 @@ class _SettingsTabState extends State<SettingsTab> {
   String? _shazamProxyUrl;
 
   late StreamingAudioQuality _streamingQuality;
-  int _crossfadeSeconds = 0;
+  int _crossfadeSeconds = kDefaultCrossfadeSeconds;
   late int _musicCacheLimitMb;
   late bool _cacheEnabled;
 
@@ -137,7 +137,7 @@ class _SettingsTabState extends State<SettingsTab> {
 
   bool _storagePermissionGranted = false;
   bool _batteryOptimizationIgnored = false;
-  String _appVersion = '3.12.0+48';
+  String _appVersion = '3.12.1+49';
   String _deviceAbi = 'universal';
   bool _autoCheckUpdates = true;
   bool _isCheckingUpdates = false;

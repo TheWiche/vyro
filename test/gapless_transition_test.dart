@@ -307,6 +307,11 @@ void main() {
       expect(fake.crossfadeCalls.last, 0);
     });
 
+    test('a listener who chose "Sin fundido" keeps it', () async {
+      await SettingsService.instance.setCrossfadeSeconds(0);
+      expect(SettingsService.instance.getCrossfadeSeconds(), 0);
+    });
+
     test('persisted value is applied at startup', () async {
       await cubit.close();
       await SettingsService.instance.setCrossfadeSeconds(9);
@@ -316,8 +321,8 @@ void main() {
       expect(fake.crossfadeCalls, contains(9));
     });
 
-    test('default is gapless-only and options are 0/3/6/9/12', () {
-      expect(SettingsService.instance.getCrossfadeSeconds(), 0);
+    test('default is a 12 s mix and options are 0/3/6/9/12', () {
+      expect(SettingsService.instance.getCrossfadeSeconds(), 12);
       expect(kCrossfadeOptionsSeconds, [0, 3, 6, 9, 12]);
       expect(normalizeCrossfadeSeconds(99), 12);
       expect(normalizeCrossfadeSeconds(-4), 0);

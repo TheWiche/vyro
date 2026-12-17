@@ -87,7 +87,7 @@ abstract class _MusicPlayerCubitBase extends Cubit<MusicPlayerState> {
   _PreloadedNext? _preloaded;
   int? _plannedShuffleNext;
   String? _plannedShufflePath;
-  int _crossfadeSeconds = 0;
+  int _crossfadeSeconds = kDefaultCrossfadeSeconds;
   DateTime? _lastAutoAdvanceAt;
   String? _preloadRecoveryPath;
 

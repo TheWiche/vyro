@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "3.12.0"
+  #define AppVersion "3.12.1"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\..\build\windows\x64\runner\Release"

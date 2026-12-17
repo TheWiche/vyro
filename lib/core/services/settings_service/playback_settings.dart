@@ -3,6 +3,9 @@ part of '../settings_service.dart';
 /// Allowed "Transición entre canciones" values in seconds (0 = gapless only).
 const List<int> kCrossfadeOptionsSeconds = [0, 3, 6, 9, 12];
 
+/// Mix length used until the listener picks another one.
+const int kDefaultCrossfadeSeconds = 12;
+
 /// Snaps an arbitrary value to the closest allowed crossfade option.
 int normalizeCrossfadeSeconds(int value) {
   var best = kCrossfadeOptionsSeconds.first;
@@ -13,10 +16,12 @@ int normalizeCrossfadeSeconds(int value) {
 }
 
 /// Transition between songs. Gapless playback itself is always on; this only
-/// controls the optional fade (default 0 = no fade). Reads are synchronous.
+/// controls how far songs overlap (default 12 s, "Sin fundido" = 0 stays
+/// available and is respected once chosen). Reads are synchronous.
 extension SettingsPlaybackX on SettingsService {
   int getCrossfadeSeconds() => normalizeCrossfadeSeconds(
-    _pOrNull?.getInt(AppConstants.prefCrossfadeSeconds) ?? 0,
+    _pOrNull?.getInt(AppConstants.prefCrossfadeSeconds) ??
+        kDefaultCrossfadeSeconds,
   );
 
   Future<void> setCrossfadeSeconds(int seconds) async {
