@@ -1,50 +1,58 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-17T02:16:50.393Z",
+  "generatedAt": "2026-12-17T04:43:47.275Z",
   "repo": "TheWiche/vyro",
   "channels": {
     "android": {
-      "version": "3.12.0",
-      "tag": "android-v3.12.0",
-      "title": "VYRO v3.12.0 (Android)",
-      "notes": "Las canciones se mezclan mejor entre sí y cargan más rápido.\n\n## Novedades\n- Transición real entre canciones: la siguiente entra mientras la actual se apaga, sin cortes\n- Detecta cuando una canción termina en pura música suave y entra la siguiente justo ahí\n- Si la siguiente empieza con un intro largo y suave, salta directo a donde arranca\n- Nivela el volumen entre canciones para que no haya saltos fuertes (se puede apagar en Ajustes)\n- Al actualizar, la descarga abre directo el instalador, sin preguntar con qué app\n\n## Mejoras\n- Las canciones cargan más rápido y casi no sale el aviso de error al empezar\n- El tiempo máximo de la transición se elige en Ajustes, en \"Transición entre canciones\"\n- Textos más claros en toda la app: \"Descargas\", \"Por internet\", \"Sin internet\", \"Automáticas\" y \"Lista\"\n\n## Correcciones\n- Al pausar y volver a dar play, la música ya no se pausa sola",
-      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/android-v3.12.0",
-      "publishedAt": "2026-12-17T02:13:51Z",
+      "version": "3.12.1",
+      "tag": "android-v3.12.1",
+      "title": "VYRO v3.12.1 (Android)",
+      "notes": "La transición entre canciones ahora viene activada desde el primer momento.\n\n## Mejoras\n- La transición entre canciones llega a 12 s por defecto: la siguiente canción entra mientras la actual se apaga\n- Si prefieres otra duración o sin fundido, cámbialo en Ajustes, en \"Transición entre canciones\" (se respeta lo que ya elegiste)\n- Omitir silencios entre canciones queda activado por defecto",
+      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/android-v3.12.1",
+      "publishedAt": "2026-12-17T04:43:04Z",
       "assets": [
         {
-          "name": "vyro_v3.12.0_arm64.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.12.0/vyro_v3.12.0_arm64.apk",
-          "size": 24739296,
-          "sha256": "6b61c0713320d72d23eebf55b38a84681bb3c69de4ab39ffcc118b0214fc776f",
+          "name": "vyro_v3.12.1_arm64.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.12.1/vyro_v3.12.1_arm64.apk",
+          "size": 24739292,
+          "sha256": "e5c6499a6a580ce0fc3bc1460adc1ca0c31e9bde10878e5b22d8a8610d35f66a",
           "abi": "arm64-v8a",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/android-latest/vyro_android_arm64.apk"
         },
         {
-          "name": "vyro_v3.12.0_armeabi-v7a.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.12.0/vyro_v3.12.0_armeabi-v7a.apk",
+          "name": "vyro_v3.12.1_armeabi-v7a.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.12.1/vyro_v3.12.1_armeabi-v7a.apk",
           "size": 22561600,
-          "sha256": "17d752beb868e7199ca6e6b0c848ff31399c0b599f4f6b6507e08845f4a7f1ed",
+          "sha256": "047992cc5fac17216f62a82c8c7d04619deac06a0df56592afce65ab4f256af4",
           "abi": "armeabi-v7a",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/android-latest/vyro_android_armeabi-v7a.apk"
         },
         {
-          "name": "vyro_v3.12.0_universal.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.12.0/vyro_v3.12.0_universal.apk",
+          "name": "vyro_v3.12.1_universal.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.12.1/vyro_v3.12.1_universal.apk",
           "size": 66092082,
-          "sha256": "f6327a1d8c24566d8ba68cc071a56b90552f3964da07f78a09caaef17a4a9af4",
+          "sha256": "8ec749d8da13abaaa86cd963ed478ebd817f1017ee678d31bfa610e68cf2ccfd",
           "abi": "universal",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/android-latest/vyro_android_universal.apk"
         },
         {
-          "name": "vyro_v3.12.0_x86_64.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.12.0/vyro_v3.12.0_x86_64.apk",
+          "name": "vyro_v3.12.1_x86_64.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/android-v3.12.1/vyro_v3.12.1_x86_64.apk",
           "size": 26261964,
-          "sha256": "5a7a267d8a8c0268e61fd593d1ef9754851a932aac894923defe712eab85ae2b",
+          "sha256": "a18fd0f6bf8536bff579ae45c086f688f59734e17b5689e03034500cc723d642",
           "abi": "x86_64",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/android-latest/vyro_android_x86_64.apk"
         }
       ],
       "history": [
+        {
+          "version": "3.12.0",
+          "tag": "android-v3.12.0",
+          "title": "VYRO v3.12.0 (Android)",
+          "notes": "Las canciones se mezclan mejor entre sí y cargan más rápido.\n\n## Novedades\n- Transición real entre canciones: la siguiente entra mientras la actual se apaga, sin cortes\n- Detecta cuando una canción termina en pura música suave y entra la siguiente justo ahí\n- Si la siguiente empieza con un intro largo y suave, salta directo a donde arranca\n- Nivela el volumen entre canciones para que no haya saltos fuertes (se puede apagar en Ajustes)\n- Al actualizar, la descarga abre directo el instalador, sin preguntar con qué app\n\n## Mejoras\n- Las canciones cargan más rápido y casi no sale el aviso de error al empezar\n- El tiempo máximo de la transición se elige en Ajustes, en \"Transición entre canciones\"\n- Textos más claros en toda la app: \"Descargas\", \"Por internet\", \"Sin internet\", \"Automáticas\" y \"Lista\"\n\n## Correcciones\n- Al pausar y volver a dar play, la música ya no se pausa sola",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/android-v3.12.0",
+          "publishedAt": "2026-12-17T02:13:51Z"
+        },
         {
           "version": "3.11.0",
           "tag": "android-v3.11.0",
@@ -132,14 +140,6 @@
           "notes": "## Novedades en VYRO v3.4.0\n\n### Nueva versión nativa para Windows Escritorio (.exe)\n- **Instalador Windows 64 bits (`vyro_v3.4.0_windows_x64_setup.exe`):** versión nativa para PC con todas las funciones principales de VYRO.\n- **Diseño adaptable de escritorio:** barra lateral fija (`Inicio`, `Música`, `Descargas`, `Biblioteca` y `Ajustes`), grids multi-columna, barra inferior completa de reproducción con scrubbing en vivo y reproductor amplio de 2 columnas en ventanas de 840 px o más.\n- **Motor multimedia completo en PC:**\n  - Reproducción streaming y offline con `media_kit` (`libmpv`), caché automática LRU, velocidad y filtros de ecualizador / graves / volumen.\n  - Descargas HD con unión de video y audio / conversión usando `ffmpeg.exe` incluido en el instalador.\n  - Reconocimiento musical (Shazam) nativo en Windows mediante captura de micrófono Win32 (`waveIn`) con medidor de amplitud en vivo.\n  - Selector nativo de carpetas de Windows, apertura en Explorador y actualizador OTA desde GitHub Releases para `.exe`.\n- Incluye también las novedades de **v3.3.0** (radio automática/infinita `RDAMVM` de canciones similares en YouTube Music y control en **Cola**).\n\n---\n\n### Qué archivo descargar según tu dispositivo\n| Archivo | Para qué dispositivo sirve | Tamaño aprox. |\n| --- | --- | --- |\n| `vyro_v3.4.0_windows_x64_setup.exe` | **PC con Windows 10 / 11 (64 bits)** — instalador completo con FFmpeg y motor de audio incluidos. | ~44.9 MB |\n| `vyro_v3.4.0_arm64.apk` | **Android (recomendado):** mayoría de teléfonos modernos de 64 bits (Snapdragon, Dimensity, Exynos, Tensor). | ~22.8 MB |\n| `vyro_v3.4.0_armeabi-v7a.apk` | **Android:** teléfonos antiguos o gama básica ARM de 32 bits. | ~20.6 MB |\n| `vyro_v3.4.0_x86_64.apk` | **Android:** emuladores en PC (Android Studio, BlueStacks, WSA) o tablets x86_64. | ~24.3 MB |\n| `vyro_v3.4.0_universal.apk` | **Android:** incluye todas las arquitecturas móviles en un solo APK. | ~60.6 MB |",
           "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/v3.4.0",
           "publishedAt": "2026-12-08T21:47:18Z"
-        },
-        {
-          "version": "3.3.0",
-          "tag": "v3.3.0",
-          "title": "VYRO v3.3.0",
-          "notes": "## Novedades en VYRO v3.3.0\n\n### Radio automática de canciones similares (\"A continuación / Infinita\")\n- **Recomendaciones reales desde YouTube Music (`RDAMVM`):** al buscar y tocar una canción (con **Radio similar** activo), VYRO reproduce el tema elegido al instante y genera una cola real de canciones similares desde el endpoint `/next` de YouTube Music.\n- **Cola infinita sin cortes:** al acercarte al final de una cola online o terminar la última canción, carga automáticamente la siguiente tanda mediante `continuationToken` (o resembrado automático) manteniendo la precarga de los siguientes temas para transiciones fluidas.\n- **Control en la app:** nuevo interruptor **Radio similar** y botón **+ Similares** dentro de la hoja **Cola**, además de **Iniciar radio similar** en el menú contextual de cualquier canción.\n\n### Qué APK descargar según tu dispositivo\n| Archivo APK | Para qué dispositivos sirve | Tamaño aprox. |\n| --- | --- | --- |\n| `vyro_v3.3.0_arm64.apk` | Recomendado para la mayoría de teléfonos Android modernos de 64 bits (Snapdragon, Dimensity, Exynos, Tensor). | ~22.6 MB |\n| `vyro_v3.3.0_armeabi-v7a.apk` | Teléfonos Android antiguos o de gama básica con procesador ARM de 32 bits. | ~20.4 MB |\n| `vyro_v3.3.0_x86_64.apk` | Emuladores Android en PC (Android Studio, BlueStacks, WSA) y tablets x86_64. | ~24.1 MB |\n| `vyro_v3.3.0_universal.apk` | Incluye todas las arquitecturas en un solo archivo por si no sabes cuál usar. | ~60.3 MB |",
-          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/v3.3.0",
-          "publishedAt": "2026-12-08T18:35:27Z"
         }
       ]
     },
