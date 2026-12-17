@@ -477,7 +477,7 @@ extension _MusicTabDiscover on _MusicTabState {
             const SizedBox(height: 6),
             Text(
               VyroDevice.isTv
-                  ? 'Revisa tu conexión y reintenta, o abre tu música offline.'
+                  ? 'Revisa tu conexión y reintenta, o abre tu música guardada.'
                   : 'Revisa tu conexión y reintenta. También puedes buscar una canción arriba o escuchar lo que ya guardaste.',
               style: VyroTypography.bodySmall.copyWith(
                 color: tokens.textSecondary,
@@ -501,7 +501,7 @@ extension _MusicTabDiscover on _MusicTabState {
                   VyroTonalAction(
                     tokens: tokens,
                     icon: Icons.folder_outlined,
-                    label: 'Abrir offline',
+                    label: 'Abrir guardadas',
                     onTap: widget.onGoToLibrary!,
                   ),
                 if (!VyroDevice.isTv)

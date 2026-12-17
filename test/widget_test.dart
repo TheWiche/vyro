@@ -22,6 +22,6 @@ void main() {
     expect(find.text('VYRO'), findsWidgets);
     expect(find.text('Descubrir'), findsWidgets);
     expect(find.text('Colección'), findsOneWidget);
-    expect(find.text('Offline'), findsOneWidget);
+    expect(find.text('Descargas'), findsOneWidget);
   });
 }

@@ -334,9 +334,7 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
   /// Saved songs (files on the device and fully cached streams).
   @override
   bool _playsOffline(VyroAudioTrack t) =>
-      !t.isStreamTrack ||
-      t.isCachedOffline ||
-      _cachedVideoIdsSet.contains(t.effectiveVideoId);
+      !t.isStreamTrack || _cachedVideoIdsSet.contains(t.effectiveVideoId);
 
   /// The next batch of saved songs: nothing already queued, recently heard
   /// ones last, skipped artists out and no artist three times in a row.

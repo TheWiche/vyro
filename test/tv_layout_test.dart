@@ -261,7 +261,7 @@ void main() {
         expect(FocusManager.instance.primaryFocus, isNotNull);
 
         // Every destination must lay out cleanly at TV sizes.
-        for (final label in ['Colección', 'Offline', 'Guardar', 'Descubrir']) {
+        for (final label in ['Colección', 'Guardadas', 'Guardar', 'Descubrir']) {
           final target = find.descendant(
             of: find.byType(VyroTvRail),
             matching: find.text(label),

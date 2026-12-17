@@ -210,7 +210,7 @@ void main() {
       await tester.tap(_railItem('Colección'));
       await _settle(tester);
       _audit(tester, 'Colección/Favoritos');
-      for (final pane in ['Playlists', 'Recientes', 'Favoritos']) {
+      for (final pane in ['Listas', 'Recientes', 'Favoritos']) {
         await _activate(tester, pane);
         _audit(tester, 'Colección/$pane');
       }
@@ -223,7 +223,7 @@ void main() {
         await tester.longPress(row.first);
         await _settle(tester);
         _audit(tester, 'track context menu');
-        expect(find.text('Añadir a playlist'), findsOneWidget);
+        expect(find.text('Añadir a lista'), findsOneWidget);
         expect(find.text('Reproducir siguiente'), findsOneWidget);
         expect(find.text('Añadir a la cola'), findsOneWidget);
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -231,10 +231,10 @@ void main() {
       }
 
       // Offline (library): every filter.
-      await tester.tap(_railItem('Offline'));
+      await tester.tap(_railItem('Guardadas'));
       await _settle(tester);
       _audit(tester, 'Offline/Todo');
-      for (final filter in ['Audio', 'Caché', 'Todo']) {
+      for (final filter in ['Audio', 'Automáticas', 'Todo']) {
         final f = find.text(filter);
         if (f.evaluate().isEmpty) continue;
         await _activate(tester, filter);
@@ -341,13 +341,13 @@ void main() {
       await tester.tap(find.text('abrir'));
       await _settle(tester);
       _audit(tester, 'playlist picker');
-      expect(find.text('Añadir a playlist'), findsOneWidget);
+      expect(find.text('Añadir a lista'), findsOneWidget);
 
       await tester.tap(find.text('Nueva'));
       await _settle(tester);
       // No text field / dialog on TV: the playlist exists right away.
       expect(find.byType(TextField), findsNothing);
-      expect(player.state.localPlaylists.single.name, 'Playlist 1');
+      expect(player.state.localPlaylists.single.name, 'Lista 1');
       expect(
         player.state.localPlaylists.single.tracks.single.path,
         _track.path,
@@ -389,12 +389,12 @@ void main() {
   });
 
   group('auto playlist names', () {
-    test('first free "Playlist N"', () {
-      expect(vyroAutoPlaylistName(const []), 'Playlist 1');
-      expect(vyroAutoPlaylistName(const ['Playlist 1']), 'Playlist 2');
+    test('first free "Lista N"', () {
+      expect(vyroAutoPlaylistName(const []), 'Lista 1');
+      expect(vyroAutoPlaylistName(const ['Lista 1']), 'Lista 2');
       expect(
-        vyroAutoPlaylistName(const ['Mi lista', 'playlist 2']),
-        'Playlist 3',
+        vyroAutoPlaylistName(const ['Mi lista', 'lista 2']),
+        'Lista 3',
       );
     });
   });

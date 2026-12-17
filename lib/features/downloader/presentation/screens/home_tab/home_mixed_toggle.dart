@@ -34,7 +34,7 @@ class HomeMixedVideoPlaylistToggle extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           _buildTab(
-            label: 'Toda la playlist',
+            label: 'Toda la lista',
             icon: Icons.playlist_play_rounded,
             active: viewingPlaylist,
             onTap: () => onSelectPlaylist(true),

@@ -175,7 +175,7 @@ extension _MusicTabActions on _MusicTabState {
       builder: (dialogCtx) => AlertDialog(
         backgroundColor: tokens.surface,
         title: Text(
-          'Nueva playlist',
+          'Nueva lista',
           style: VyroTypography.headingSmall.copyWith(
             color: tokens.textPrimary,
           ),
@@ -218,7 +218,7 @@ extension _MusicTabActions on _MusicTabState {
       builder: (dialogCtx) => AlertDialog(
         backgroundColor: tokens.surface,
         title: Text(
-          'Renombrar playlist',
+          'Renombrar lista',
           style: VyroTypography.headingSmall.copyWith(
             color: tokens.textPrimary,
           ),
@@ -345,7 +345,7 @@ extension _MusicTabActions on _MusicTabState {
                   color: tokens.primary,
                 ),
                 title: Text(
-                  VyroDevice.isTv ? 'Añadir a playlist' : 'Guardar en playlist',
+                  VyroDevice.isTv ? 'Añadir a lista' : 'Guardar en lista',
                   style: VyroTypography.label.copyWith(
                     color: tokens.textPrimary,
                   ),

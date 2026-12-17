@@ -139,7 +139,7 @@ void main() {
     test('Dock exposes 3 music-first destinations', () {
       expect(
         kVyroDockDestinations.map((d) => d.label).toList(),
-        ['Descubrir', 'Colección', 'Offline'],
+        ['Descubrir', 'Colección', 'Descargas'],
       );
     });
   });

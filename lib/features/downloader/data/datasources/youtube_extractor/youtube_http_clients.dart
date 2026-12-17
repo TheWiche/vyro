@@ -14,6 +14,8 @@ const String kYoutubeVisionOsUserAgent =
     'com.google.visionos.youtube/1.04(RealityDevice17,1; U; CPU visionOS 26_6_0 like Mac OS X; en)';
 const String kYoutubeAndroidUserAgent =
     'com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip';
+const String kYoutubeKidsUserAgent =
+    'com.google.android.apps.youtube.kids/9.10.0 (Linux; U; Android 11) gzip';
 const String _kYoutubeIosUa =
     'com.google.ios.youtube/21.02.3 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)';
 
@@ -42,6 +44,26 @@ const YoutubeApiClient kYoutubeVisionOsClient = YoutubeApiClient(
   'https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false',
   headers: {'X-Goog-Api-Format-Version': '2'},
 );
+
+/// YouTube Kids player. VisionOS refuses videos made for children, and this
+/// client is the one that hands out their complete audio without a PO Token.
+const YoutubeApiClient kYoutubeKidsClient = YoutubeApiClient({
+  'context': {
+    'client': {
+      'clientName': 'ANDROID_KIDS',
+      'clientVersion': '9.10.0',
+      'androidSdkVersion': 30,
+      'userAgent': kYoutubeKidsUserAgent,
+      'osName': 'Android',
+      'osVersion': '11',
+      'hl': 'en',
+      'gl': 'US',
+      'utcOffsetMinutes': 0,
+    },
+  },
+  'contentCheckOk': true,
+  'racyCheckOk': true,
+}, 'https://www.youtube.com/youtubei/v1/player?prettyPrint=false');
 
 String _randomIdChars(int length) {
   const alphabet =
@@ -164,6 +186,22 @@ class AuraYoutubeHttpClient extends YoutubeHttpClient {
       } catch (_) {}
     }
 
+    if (uri.path.contains('/youtubei/v1/player') &&
+        request is http.Request &&
+        request.body.contains('"ANDROID_KIDS"')) {
+      try {
+        final bodyMap = jsonDecode(request.body) as Map<String, dynamic>;
+        final clientMap =
+            (bodyMap['context'] as Map<String, dynamic>)['client']
+                as Map<String, dynamic>;
+        final vd = await _ensureVisionOsVisitorData();
+        if (vd != null) clientMap['visitorData'] = vd;
+        request.body = jsonEncode(bodyMap);
+        request.headers['user-agent'] = kYoutubeKidsUserAgent;
+      } catch (_) {}
+      return _rawClient.send(request);
+    }
+
     if (uri.host.contains('googlevideo.com')) {
       final c = uri.queryParameters['c'] ?? '';
       if (request.method.toUpperCase() == 'HEAD') {
@@ -179,7 +217,7 @@ class AuraYoutubeHttpClient extends YoutubeHttpClient {
         if (c == 'VISIONOS') {
           rebuilt.headers['user-agent'] = kYoutubeVisionOsUserAgent;
         } else if (c.startsWith('ANDROID')) {
-          rebuilt.headers['user-agent'] = kYoutubeAndroidUserAgent;
+          rebuilt.headers['user-agent'] = _androidUaFor(c);
         } else if (c == 'IOS') {
           rebuilt.headers['user-agent'] = _kYoutubeIosUa;
         }
@@ -189,7 +227,7 @@ class AuraYoutubeHttpClient extends YoutubeHttpClient {
       if (c == 'VISIONOS') {
         request.headers['user-agent'] = kYoutubeVisionOsUserAgent;
       } else if (c.startsWith('ANDROID')) {
-        request.headers['user-agent'] = kYoutubeAndroidUserAgent;
+        request.headers['user-agent'] = _androidUaFor(c);
       } else if (c == 'IOS') {
         request.headers['user-agent'] = _kYoutubeIosUa;
       }
@@ -204,6 +242,9 @@ class AuraYoutubeHttpClient extends YoutubeHttpClient {
 
     return _rawClient.send(request);
   }
+
+  static String _androidUaFor(String c) =>
+      c == 'ANDROID_KIDS' ? kYoutubeKidsUserAgent : kYoutubeAndroidUserAgent;
 
   @override
   Stream<List<int>> getStream(
@@ -284,7 +325,7 @@ class AuraYoutubeHttpClient extends YoutubeHttpClient {
         final req = http.Request('GET', reqUri);
         if (usesRangeHeader) {
           req.headers['Range'] = 'bytes=$from-$to';
-          req.headers['user-agent'] = kYoutubeAndroidUserAgent;
+          req.headers['user-agent'] = _androidUaFor(c);
         } else if (c == 'VISIONOS') {
           req.headers['user-agent'] = kYoutubeVisionOsUserAgent;
         } else if (c == 'IOS') {
@@ -381,7 +422,7 @@ class AuraYoutubeHttpClient extends YoutubeHttpClient {
     final clients = attempt == 1
         ? const [
             [kYoutubeVisionOsClient],
-            [YoutubeApiClient.androidVr],
+            [kYoutubeKidsClient],
             [YoutubeApiClient.androidSdkless],
           ]
         : const [

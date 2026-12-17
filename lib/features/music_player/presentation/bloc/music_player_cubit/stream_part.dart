@@ -4,7 +4,12 @@ part of '../music_player_cubit.dart';
 mixin _StreamPrefetchMixin on _MusicPlayerCubitBase {
   @override
   Future<PlaybackStreamInfo> _resolveStreamInfo(String videoId) {
-    final cached = _resolvedStreamCache[videoId];
+    var cached = _resolvedStreamCache[videoId];
+    if (cached != null && streamUrlExpiresSoon(cached.streamUrl)) {
+      _resolvedStreamCache.remove(videoId);
+      _ownedExtractor?.invalidatePlaybackStream(videoId);
+      cached = null;
+    }
     if (cached != null) return Future<PlaybackStreamInfo>.value(cached);
 
     final inflight = _inflightStreamResolutions[videoId];
@@ -23,6 +28,14 @@ mixin _StreamPrefetchMixin on _MusicPlayerCubitBase {
             _resolvedStreamCache.remove(_resolvedStreamCache.keys.first);
           }
           _resolvedStreamCache[videoId] = info;
+          // Sent before the URL is handed back, so the engine has the level of
+          // the song by the time it starts it.
+          final Object player = _playerService;
+          if (player is VyroLoudnessPlayer) {
+            unawaited(
+              player.setStreamGain(videoId, volumeGainFor(info.loudnessDb)),
+            );
+          }
           return info;
         })
         .whenComplete(() {
@@ -104,34 +117,61 @@ mixin _StreamPrefetchMixin on _MusicPlayerCubitBase {
     });
   }
 
-  /// A stream that fails to open usually has a stale cache entry or an expired
-  /// URL (typically right after an update). Purge both for that song and retry
-  /// once with a fresh URL before bothering the user. Saved data (favorites,
-  /// playlists, downloads, settings) is not touched.
+  /// Two quiet retries per song per minute before the person hears about it.
+  @override
+  bool _claimStreamRetry(String path) {
+    final now = DateTime.now();
+    final last = _streamRetryAt;
+    if (_streamRetryPath != path ||
+        last == null ||
+        now.difference(last) >= const Duration(seconds: 60)) {
+      _streamRetries = 0;
+    }
+    if (_streamRetries >= 2) return false;
+    _streamRetryPath = path;
+    _streamRetryAt = now;
+    _streamRetries++;
+    return true;
+  }
+
+  /// Every resolved URL, the YouTube visitor id and the open connections are
+  /// dropped: what restarting the app used to do.
+  @override
+  void _resetStreamSession() {
+    _resolvedStreamCache.clear();
+    _inflightStreamResolutions.clear();
+    YoutubePlaybackResolver.resetSession();
+    _ownedExtractor?.close();
+    _ownedExtractor = null;
+  }
+
+  /// A stream that fails to open usually has a stale cache entry or a dead URL
+  /// (network change, update, expiry). Purge both and retry with a fresh one.
+  /// Saved data (favorites, playlists, downloads, settings) is not touched.
   bool _recoverFromStreamError(String message) {
     final track = state.currentTrack;
-    if (track == null || !track.isStreamTrack || track.isCachedOffline) {
-      return false;
-    }
+    if (track == null || !track.isStreamTrack) return false;
     final vid = track.effectiveVideoId;
     if (vid == null || vid.isEmpty) return false;
-    final now = DateTime.now();
-    final lastRetry = _streamRetryAt;
-    if (_streamRetryPath == track.path &&
-        lastRetry != null &&
-        now.difference(lastRetry) < const Duration(seconds: 60)) {
+    // A complete copy saved for offline is never thrown away: it may be all
+    // there is without internet. The flag alone is not proof (restored songs
+    // carry it even when nothing was cached), the engine's list is.
+    if (track.isCachedOffline && _cachedVideoIdsSet.contains(vid)) {
       return false;
     }
     final lower = message.toLowerCase();
     if (lower.contains('audio filter') || lower.contains('audio output')) {
       return false;
     }
-    _streamRetryPath = track.path;
-    _streamRetryAt = now;
+    if (!_claimStreamRetry(track.path)) return false;
     final index = state.currentIndex;
-    _resolvedStreamCache.remove(vid);
-    _ownedExtractor?.invalidatePlaybackStream(vid);
+    _resetStreamSession();
     _cachedVideoIdsSet.remove(vid);
+    if (track.isCachedOffline) {
+      final queue = [...state.queue];
+      queue[index] = track.copyWith(isCachedOffline: false);
+      emit(state.copyWith(queue: queue));
+    }
     unawaited(() async {
       final service = _playerService;
       if (service is VyroPlayerWarmable) {

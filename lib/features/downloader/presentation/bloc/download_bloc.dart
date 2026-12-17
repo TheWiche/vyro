@@ -163,7 +163,7 @@ class DownloadBloc extends Bloc<DownloadEvent, DownloadState> {
         if (isClosed || emit.isDone || generation != _analysisGeneration) return;
         if (parsed == null) {
           throw Exception(
-            'No se pudo reconocer este enlace de Spotify. Verifica que sea una canción, álbum o playlist pública.',
+            'No se pudo reconocer este enlace de Spotify. Verifica que sea una canción, álbum o lista pública.',
           );
         }
 

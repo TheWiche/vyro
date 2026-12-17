@@ -49,3 +49,45 @@ class SettingsSkipSilenceTile extends StatelessWidget
     );
   }
 }
+
+/// "Nivelar volumen entre canciones" switch row (Android engine only).
+class SettingsNormalizeVolumeTile extends StatelessWidget
+    implements SettingsSearchable {
+  const SettingsNormalizeVolumeTile({super.key, this.cubit});
+
+  final MusicPlayerCubit? cubit;
+
+  static const String titleText = 'Nivelar volumen entre canciones';
+  static const String subtitleText =
+      'Baja las canciones que suenan más fuerte que las demás, para que el '
+      'cambio no dé un salto';
+
+  @override
+  String get title => titleText;
+
+  @override
+  String get subtitle => subtitleText;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = VyroThemeTokens.of(context);
+    return ValueListenableBuilder<int>(
+      valueListenable: SettingsService.instance.changesNotifier,
+      builder: (context, _, _) => SettingsSwitchTile(
+        icon: Icons.equalizer_rounded,
+        iconColor: tokens.primary,
+        title: titleText,
+        subtitle: subtitleText,
+        value: SettingsService.instance.getNormalizeVolume(),
+        onChanged: (v) {
+          final c = cubit;
+          if (c != null && !c.isClosed) {
+            c.setNormalizeVolume(v);
+          } else {
+            SettingsService.instance.setNormalizeVolume(v);
+          }
+        },
+      ),
+    );
+  }
+}

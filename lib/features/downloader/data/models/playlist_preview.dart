@@ -79,7 +79,7 @@ class PlaylistPreview extends Equatable {
     required this.title,
     required this.author,
     this.thumbnailUrl,
-    this.platformLabel = 'YouTube Playlist',
+    this.platformLabel = 'Lista de YouTube',
     this.isSpotifySource = false,
     this.isLoadingItems = false,
     this.expectedTotalCount,

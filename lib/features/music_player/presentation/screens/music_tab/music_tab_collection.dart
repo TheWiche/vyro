@@ -22,7 +22,7 @@ extension _MusicTabCollection on _MusicTabState {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         VyroEditorialTabs(
-          labels: const ['Favoritos', 'Playlists', 'Recientes'],
+          labels: const ['Favoritos', 'Listas', 'Recientes'],
           index: panes.indexOf(_pane),
           padding: desktop
               ? const EdgeInsets.fromLTRB(
@@ -285,7 +285,7 @@ extension _MusicTabCollection on _MusicTabState {
         PopupMenuItem(
           value: 'delete',
           child: Text(
-            'Eliminar playlist',
+            'Eliminar lista',
             style: VyroTypography.bodyMedium.copyWith(color: tokens.error),
           ),
         ),
@@ -399,7 +399,7 @@ extension _MusicTabCollection on _MusicTabState {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Nueva playlist',
+                        'Nueva lista',
                         style: musicRowTitle(tokens.primary),
                       ),
                       const SizedBox(height: 2),
@@ -455,7 +455,7 @@ extension _MusicTabCollection on _MusicTabState {
               ),
               if (pl.tracks.isNotEmpty)
                 IconButton(
-                  tooltip: 'Reproducir playlist',
+                  tooltip: 'Reproducir lista',
                   constraints: const BoxConstraints.tightFor(
                     width: 44,
                     height: 44,
@@ -499,7 +499,7 @@ extension _MusicTabCollection on _MusicTabState {
                   PopupMenuItem(
                     value: 'delete',
                     child: Text(
-                      'Eliminar playlist',
+                      'Eliminar lista',
                       style: VyroTypography.bodyMedium.copyWith(
                         color: tokens.error,
                       ),

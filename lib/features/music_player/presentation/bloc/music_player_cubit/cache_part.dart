@@ -37,7 +37,7 @@ mixin _CacheMixin on _MusicPlayerCubitBase {
             VyroAudioTrack(
               path: 'ytm://$vid',
               videoId: vid,
-              title: 'Pista en caché ($vid)',
+              title: 'Canción guardada ($vid)',
               isOnlineTrack: true,
               isCachedOffline: true,
             ),

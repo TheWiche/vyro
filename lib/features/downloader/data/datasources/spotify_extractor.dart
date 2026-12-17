@@ -208,16 +208,16 @@ class SpotifyExtractor {
     if (parsed == null ||
         (parsed.kind != SpotifyEntityKind.playlist &&
             parsed.kind != SpotifyEntityKind.album)) {
-      throw Exception('Enlace de playlist o álbum de Spotify inválido.');
+      throw Exception('Enlace de lista o álbum de Spotify inválido.');
     }
 
     final isAlbum = parsed.kind == SpotifyEntityKind.album;
     final segment = isAlbum ? 'album' : 'playlist';
-    final platformLabel = isAlbum ? 'Spotify Álbum' : 'Spotify Playlist';
+    final platformLabel = isAlbum ? 'Spotify Álbum' : 'Lista de Spotify';
 
     yield PlaylistPreview(
       sourceUrl: parsed.canonicalUrl,
-      title: isAlbum ? 'Cargando álbum de Spotify...' : 'Cargando playlist de Spotify...',
+      title: isAlbum ? 'Cargando álbum de Spotify...' : 'Cargando lista de Spotify...',
       author: 'Spotify',
       platformLabel: platformLabel,
       isSpotifySource: true,
@@ -231,7 +231,7 @@ class SpotifyExtractor {
 
     if (res.statusCode != 200) {
       throw Exception(
-        'Spotify devolvió código ${res.statusCode}. Verifica que la playlist sea pública.',
+        'Spotify devolvió código ${res.statusCode}. Verifica que la lista sea pública.',
       );
     }
 
@@ -239,7 +239,7 @@ class SpotifyExtractor {
     final entity = _extractEntity(nextData);
     if (entity == null) {
       throw Exception(
-        'No se pudieron leer las canciones. Recuerda que solo funcionan playlists públicas de Spotify.',
+        'No se pudieron leer las canciones. Recuerda que solo funcionan listas públicas de Spotify.',
       );
     }
 
@@ -257,7 +257,7 @@ class SpotifyExtractor {
     final rawTracks = entity['trackList'];
     if (rawTracks is! List || rawTracks.isEmpty) {
       throw Exception(
-        'Esta playlist no devolvió pistas públicas (puede ser privada o mix personalizado).',
+        'Esta lista no devolvió pistas públicas (puede ser privada o mix personalizado).',
       );
     }
 

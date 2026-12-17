@@ -80,8 +80,8 @@ extension _CollectionDetailDesktop on _VyroCollectionDetailScreenState {
                 ? Icons.remove_circle_outline_rounded
                 : Icons.playlist_add_rounded,
             _isLocal
-                ? 'Quitar de playlist'
-                : (tv ? 'Añadir a playlist' : 'Guardar en playlist'),
+                ? 'Quitar de lista'
+                : (tv ? 'Añadir a lista' : 'Guardar en lista'),
           ),
           if (canDownload)
             item('download', Icons.download_rounded, 'Descargar canción'),
@@ -266,7 +266,7 @@ extension _CollectionDetailDesktop on _VyroCollectionDetailScreenState {
                     if (!_isLocal)
                       VyroCollectionActionIcon(
                         icon: Icons.playlist_add_rounded,
-                        tooltip: tv ? 'Añadir como playlist' : 'Guardar como playlist',
+                        tooltip: tv ? 'Añadir como lista' : 'Guardar como lista',
                         color: tokens.textPrimary,
                         onTap: () => _saveRemoteAsLocalPlaylist(title, tracks),
                       ),
@@ -344,7 +344,7 @@ extension _CollectionDetailDesktop on _VyroCollectionDetailScreenState {
               ),
             if (_detail != null && _detail!.singles.isNotEmpty)
               VyroCollectionCarouselSliver(
-                title: 'Singles y EPs',
+                title: 'Sencillos y EP',
                 items: _detail!.singles,
                 tokens: tokens,
                 hPad: 20,

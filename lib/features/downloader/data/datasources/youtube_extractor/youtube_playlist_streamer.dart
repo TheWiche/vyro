@@ -10,16 +10,16 @@ Stream<PlaylistPreview> streamYoutubePlaylist(
   String? listId,
 ) async* {
   if (listId == null || listId.isEmpty) {
-    throw Exception('El enlace no contiene una playlist de YouTube válida.');
+    throw Exception('El enlace no contiene una lista de YouTube válida.');
   }
 
   final isYtMusic = rawUrl.toLowerCase().contains('music.youtube.com');
-  const platformLabel = 'YouTube Playlist';
+  const platformLabel = 'Lista de YouTube';
   final canonicalPlaylistUrl = isYtMusic
       ? 'https://music.youtube.com/playlist?list=$listId'
       : 'https://www.youtube.com/playlist?list=$listId';
 
-  var currentTitle = 'Cargando playlist...';
+  var currentTitle = 'Cargando lista...';
   var currentAuthor = 'YouTube';
   String? currentThumb;
   int? expectedCount;
@@ -107,7 +107,7 @@ Stream<PlaylistPreview> streamYoutubePlaylist(
   }
 
   if (items.isEmpty) {
-    throw Exception('No se encontraron videos públicos en esta playlist.');
+    throw Exception('No se encontraron videos públicos en esta lista.');
   }
 
   yield PlaylistPreview(

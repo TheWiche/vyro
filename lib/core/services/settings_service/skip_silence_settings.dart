@@ -12,4 +12,14 @@ extension SettingsSkipSilenceX on SettingsService {
     await _prefs!.setBool(AppConstants.prefSkipSilence, enabled);
     _notifyChanged();
   }
+
+  /// "Nivelar volumen entre canciones". Default ON.
+  bool getNormalizeVolume() =>
+      _pOrNull?.getBool(AppConstants.prefNormalizeVolume) ?? true;
+
+  Future<void> setNormalizeVolume(bool enabled) async {
+    await initialize();
+    await _prefs!.setBool(AppConstants.prefNormalizeVolume, enabled);
+    _notifyChanged();
+  }
 }

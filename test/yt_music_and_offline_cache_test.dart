@@ -511,7 +511,7 @@ void main() {
       // so pumpAndSettle would never settle; advance time explicitly.
       await tester.pump(const Duration(milliseconds: 600));
 
-      expect(find.text('En caché offline'), findsOneWidget);
+      expect(find.text('Sin internet'), findsOneWidget);
       expect(find.byTooltip('Guardar en el dispositivo'), findsOneWidget);
       expect(find.text('Starlight Synth'), findsOneWidget);
       expect(find.text('Retro Vibes'), findsOneWidget);

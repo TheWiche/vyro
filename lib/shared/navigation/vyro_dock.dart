@@ -18,7 +18,7 @@ class VyroDockDestination {
 const kVyroDockDestinations = <VyroDockDestination>[
   VyroDockDestination('Descubrir', Icons.explore_outlined),
   VyroDockDestination('Colección', Icons.album_outlined),
-  VyroDockDestination('Offline', Icons.download_done_rounded),
+  VyroDockDestination('Descargas', Icons.download_done_rounded),
 ];
 
 /// One floating surface: now-playing strip (when there is a track) + tabs.

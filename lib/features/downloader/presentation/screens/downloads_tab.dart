@@ -264,8 +264,8 @@ class _DownloadsTabState extends State<DownloadsTab> {
                     Expanded(
                       child: Text(
                         completedCount == 1
-                            ? '1 descarga lista en Offline'
-                            : '$completedCount descargas listas en Offline',
+                            ? '1 descarga lista en Descargas'
+                            : '$completedCount descargas listas en Descargas',
                         style: VyroTypography.bodySmall.copyWith(
                           color: tokens.textSecondary,
                         ),
@@ -360,7 +360,7 @@ class _DownloadsTabState extends State<DownloadsTab> {
       DownloadsFilter.inProgress => (
         'Nada en cola',
         completedCount > 0
-            ? 'Tus descargas terminadas ya están en Offline. Pega un enlace en Guardar para sumar más.'
+            ? 'Tus descargas terminadas ya están en Descargas. Pega un enlace en Guardar para sumar más.'
             : 'Pega un enlace en Guardar y la descarga aparecerá aquí.',
       ),
       DownloadsFilter.failed => (

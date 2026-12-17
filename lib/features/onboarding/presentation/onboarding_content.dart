@@ -119,7 +119,7 @@ List<OnboardingPageData> onboardingPages({
             ),
             OnboardingPermissionRow(
               Icons.offline_pin_outlined,
-              'Abre Offline',
+              'Abre Descargas',
               'Ahí está la música que ya tienes en este dispositivo.',
             ),
           ],

@@ -184,7 +184,7 @@ class NowPlayingPhoneDetails extends StatelessWidget {
               active: false,
               size: 22,
               expand: true,
-              tooltip: 'Guardar en playlist',
+              tooltip: 'Guardar en lista',
               onTap: () => VyroPlaylistPickerSheet.show(context, track),
             ),
             VyroQuietIcon(

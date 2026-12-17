@@ -131,7 +131,7 @@ void main() {
               : find.byType(VyroDock);
           expect(nav, findsOneWidget);
 
-          for (final label in ['Colección', 'Offline', 'Descubrir']) {
+          for (final label in ['Colección', 'Descargas', 'Descubrir']) {
             final target = find.descendant(of: nav, matching: find.text(label));
             if (target.evaluate().isEmpty) continue;
             await tester.tap(target.first);

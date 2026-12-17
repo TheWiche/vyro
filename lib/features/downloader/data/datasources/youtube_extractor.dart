@@ -498,6 +498,7 @@ class YoutubeExtractor {
           ]
         : const [
             kYoutubeVisionOsClient,
+            kYoutubeKidsClient,
             YoutubeApiClient.androidVr,
             YoutubeApiClient.androidSdkless,
             YoutubeApiClient.tv,

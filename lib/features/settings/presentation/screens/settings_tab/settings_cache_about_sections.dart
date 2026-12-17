@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import '../../../../../core/constants/app_constants.dart';
 import '../../../../../core/platform/vyro_device.dart';
@@ -87,34 +89,36 @@ class SettingsCacheSection extends SettingsSectionWidget {
         ? '${musicCacheLimitMb ~/ 1024} GB'
         : '$musicCacheLimitMb MB';
 
-    const qualityTitle = 'Calidad de streaming';
+    const qualityTitle = 'Calidad por internet';
     final qualitySubtitle = streamingQuality.label;
     const transitionTitle = 'Transición entre canciones';
     final transitionSubtitle = crossfadeSeconds <= 0
         ? 'Sin fundido (continua sin pausas)'
+        : defaultTargetPlatform == TargetPlatform.android
+        ? 'Las canciones se cruzan hasta $crossfadeSeconds s'
         : 'Fundido de $crossfadeSeconds s';
-    const limitTitle = 'Límite de caché automática';
+    const limitTitle = 'Espacio para canciones guardadas';
     final limitSubtitle = playerCubit != null
         ? '$cacheCount canciones · ${Formatters.formatBytes(cacheBytes)} de $limitLabel'
         : 'Máximo $limitLabel';
-    const clearTitle = 'Vaciar caché offline';
+    const clearTitle = 'Borrar canciones guardadas';
     final clearSubtitle = VyroDevice.isTv
         ? 'Libera espacio sin tocar la música de este dispositivo'
         : 'No borra tus canciones descargadas permanentemente';
 
     return SettingsSectionData(
       id: 'cache',
-      label: 'Música Offline y Caché',
+      label: 'Música guardada',
       entries: [
         SettingsEntry.row(
           id: 'cache.enabled',
           keywords:
               'cache usar activar desactivar almacenamiento espacio '
-              'canciones offline sin conexion guardar escuchar tv ahorrar',
+              'canciones offline sin conexion internet guardar escuchar tv ahorrar',
           row: SettingsSwitchTile(
             icon: Icons.memory_rounded,
             iconColor: tokens.primary,
-            title: 'Usar caché de canciones',
+            title: 'Canciones guardadas al escuchar',
             subtitle: VyroDevice.isTv
                 ? 'Desactivada por defecto en TV para ahorrar almacenamiento. '
                       'Actívala para tener canciones disponibles sin '
@@ -130,7 +134,7 @@ class SettingsCacheSection extends SettingsSectionWidget {
           title: qualityTitle,
           subtitle: qualitySubtitle,
           keywords:
-              'calidad streaming bitrate audio reproduccion musica '
+              'calidad streaming internet datos bitrate audio reproduccion musica '
               'datos wifi kbps alta baja youtube',
           child: _tile(
             tokens,
@@ -183,6 +187,14 @@ class SettingsCacheSection extends SettingsSectionWidget {
               'entre canciones inicio final pausa musica',
           row: SettingsSkipSilenceTile(cubit: playerCubit),
         ),
+        if (defaultTargetPlatform == TargetPlatform.android)
+          SettingsEntry.row(
+            id: 'music.normalize_volume',
+            keywords:
+                'volumen nivelar normalizar loudness igualar fuerte bajo '
+                'entre canciones transicion musica',
+            row: SettingsNormalizeVolumeTile(cubit: playerCubit),
+          ),
         SettingsEntry.row(
           id: 'music.autoplay',
           keywords:
@@ -212,7 +224,7 @@ class SettingsCacheSection extends SettingsSectionWidget {
           title: clearTitle,
           subtitle: clearSubtitle,
           keywords:
-              'limpiar borrar eliminar liberar espacio cache offline '
+              'limpiar borrar vaciar eliminar liberar espacio cache offline '
               'canciones temporal',
           child: _tile(
             tokens,

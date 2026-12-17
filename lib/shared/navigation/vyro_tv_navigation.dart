@@ -74,7 +74,7 @@ class VyroMediaKeys extends StatelessWidget {
 }
 
 /// Rail icons per destination (same order as [kVyroDockDestinations]). TV has
-/// no downloads, so "Offline" shows a music-library glyph, not a download one.
+/// no downloads, so "Guardadas" shows a music-library glyph, not a download one.
 const _kTvRailIcons = <IconData>[
   Icons.explore_outlined,
   Icons.album_outlined,
@@ -142,7 +142,10 @@ class VyroTvRail extends StatelessWidget {
                     _RailItem(
                       focusNode: _nodeAt(i),
                       tokens: tokens,
-                      label: kVyroDockDestinations[i].label,
+                      // TV has no downloads, only the songs kept from listening.
+                      label: i == 2
+                          ? 'Guardadas'
+                          : kVyroDockDestinations[i].label,
                       selected: i == selectedIndex,
                       leading: i == selectedIndex
                           ? BlocSelector<

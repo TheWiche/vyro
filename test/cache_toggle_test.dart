@@ -162,7 +162,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 400));
 
-      final title = find.text('Usar caché de canciones');
+      final title = find.text('Canciones guardadas al escuchar');
       await tester.scrollUntilVisible(
         title,
         250,
@@ -182,7 +182,7 @@ void main() {
       expect(tester.getSize(tile).height, greaterThanOrEqualTo(56));
       expect(tester.widget<SwitchListTile>(tile).value, isFalse);
       // Cache-size row is hidden while the cache is off.
-      expect(find.text('Límite de caché automática'), findsNothing);
+      expect(find.text('Espacio para canciones guardadas'), findsNothing);
 
       Focus.of(tester.element(title)).requestFocus();
       await tester.pump();
@@ -192,7 +192,7 @@ void main() {
 
       expect(SettingsService.instance.isCacheEnabled(), isTrue);
       expect(tester.widget<SwitchListTile>(tile).value, isTrue);
-      expect(find.text('Límite de caché automática'), findsOneWidget);
+      expect(find.text('Espacio para canciones guardadas'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

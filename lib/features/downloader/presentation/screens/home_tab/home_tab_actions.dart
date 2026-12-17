@@ -135,7 +135,7 @@ extension _HomeTabActions on HomeTabState {
     if (selectedCount <= 0) {
       VyroToast.show(
         context,
-        'Selecciona al menos una canción de la playlist.',
+        'Selecciona al menos una canción de la lista.',
         isError: true,
       );
       return;

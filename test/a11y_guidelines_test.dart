@@ -102,13 +102,13 @@ void main() {
             await t.pump(const Duration(milliseconds: 600));
           },
         ),
-        'main shell · Offline': (
+        'main shell · Descargas': (
           () => MainScreen(onThemeModeChanged: (_) {}),
           (t) async {
             await t.tap(
               find.descendant(
                 of: find.byType(VyroDock),
-                matching: find.text('Offline'),
+                matching: find.text('Descargas'),
               ),
             );
             await t.pump(const Duration(milliseconds: 600));
@@ -126,7 +126,9 @@ void main() {
 
   // Desktop shell (side rail instead of the bottom dock).
   Future<void> openDesktopTab(WidgetTester t, String label) async {
-    await t.tap(find.text(label).first);
+    // TV has no downloads: the same tab is called "Guardadas" there.
+    final shown = VyroDevice.isTv && label == 'Descargas' ? 'Guardadas' : label;
+    await t.tap(find.text(shown).first);
     await t.pump(const Duration(milliseconds: 600));
   }
 
@@ -140,9 +142,9 @@ void main() {
           () => MainScreen(onThemeModeChanged: (_) {}),
           (t) => openDesktopTab(t, 'Colección'),
         ),
-        'desktop shell · Offline': (
+        'desktop shell · Descargas': (
           () => MainScreen(onThemeModeChanged: (_) {}),
-          (t) => openDesktopTab(t, 'Offline'),
+          (t) => openDesktopTab(t, 'Descargas'),
         ),
         'desktop now playing': (() => const VyroNowPlayingScreen(), null),
         'desktop settings': (

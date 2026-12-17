@@ -137,7 +137,7 @@ class _SettingsTabState extends State<SettingsTab> {
 
   bool _storagePermissionGranted = false;
   bool _batteryOptimizationIgnored = false;
-  String _appVersion = '3.11.0+47';
+  String _appVersion = '3.12.0+48';
   String _deviceAbi = 'universal';
   bool _autoCheckUpdates = true;
   bool _isCheckingUpdates = false;
@@ -281,18 +281,18 @@ class _SettingsTabState extends State<SettingsTab> {
     messenger.showSnackBar(
       SnackBar(
         content: const Text(
-          'Caché de canciones desactivada. ¿Borrar también las canciones en caché?',
+          'Ya no se guardarán las canciones que escuches. ¿Borrar también las ya guardadas?',
         ),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 12),
         action: SnackBarAction(
-          label: 'Borrar caché',
+          label: 'Borrar guardadas',
           onPressed: () async {
             await cubit?.clearMusicCache();
             if (!mounted) return;
             messenger.showSnackBar(
               const SnackBar(
-                content: Text('Caché de música offline limpiada'),
+                content: Text('Canciones guardadas borradas'),
                 behavior: SnackBarBehavior.floating,
               ),
             );
@@ -314,7 +314,7 @@ class _SettingsTabState extends State<SettingsTab> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Caché de música offline limpiada'),
+          content: Text('Canciones guardadas borradas'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -766,7 +766,7 @@ class _SettingsTabState extends State<SettingsTab> {
         ],
         Text(
           isTv
-              ? 'Personaliza ${AppConstants.appName}, colores y música offline.'
+              ? 'Personaliza ${AppConstants.appName}, colores y música guardada.'
               : 'Personaliza ${AppConstants.appName}, colores, reproductor y descargas.',
           style: VyroTypography.bodyMedium.copyWith(
             color: tokens.textSecondary,

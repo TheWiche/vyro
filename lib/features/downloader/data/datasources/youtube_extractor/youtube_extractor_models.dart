@@ -38,11 +38,16 @@ class PlaybackStreamInfo {
   final String userAgent;
   final int sizeBytes;
 
+  /// How much louder than YouTube's reference level this audio is, in dB.
+  /// Null when YouTube did not say.
+  final double? loudnessDb;
+
   const PlaybackStreamInfo({
     required this.videoId,
     required this.streamUrl,
     required this.userAgent,
     this.sizeBytes = 0,
+    this.loudnessDb,
   });
 }
 

@@ -485,11 +485,11 @@ void main() {
 
       // Should default to single video AND display mixed toggle
       expect(find.text('Solo este video'), findsOneWidget);
-      expect(find.text('Toda la playlist'), findsOneWidget);
+      expect(find.text('Toda la lista'), findsOneWidget);
       expect(find.text('Single Track Title'), findsOneWidget);
 
       // Switch to Toda la playlist
-      await tester.tap(find.text('Toda la playlist'));
+      await tester.tap(find.text('Toda la lista'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 60));
 

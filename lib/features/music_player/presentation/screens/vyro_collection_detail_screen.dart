@@ -206,7 +206,7 @@ class _VyroCollectionDetailScreenState
               return _stateView(
                 tokens,
                 Text(
-                  'Esta playlist fue eliminada.',
+                  'Esta lista fue eliminada.',
                   style: VyroTypography.bodyMedium.copyWith(
                     color: tokens.textSecondary,
                   ),
@@ -503,7 +503,7 @@ class _VyroCollectionDetailScreenState
                                     if (!_isLocal)
                                       VyroCollectionActionIcon(
                                         icon: Icons.playlist_add_rounded,
-                                        tooltip: 'Guardar como playlist',
+                                        tooltip: 'Guardar como lista',
                                         color: tokens.textPrimary,
                                         onTap: () => _saveRemoteAsLocalPlaylist(
                                           title,
@@ -572,7 +572,7 @@ class _VyroCollectionDetailScreenState
                         ),
                       if (_detail != null && _detail!.singles.isNotEmpty)
                         VyroCollectionCarouselSliver(
-                          title: 'Singles y EPs',
+                          title: 'Sencillos y EP',
                           items: _detail!.singles,
                           tokens: tokens,
                         ),

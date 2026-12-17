@@ -9,7 +9,7 @@ extension YtMusicSearchFilterExtension on YtMusicSearchFilter {
     YtMusicSearchFilter.videos => 'Videos',
     YtMusicSearchFilter.albums => 'Álbumes',
     YtMusicSearchFilter.artists => 'Artistas',
-    YtMusicSearchFilter.playlists => 'Playlists',
+    YtMusicSearchFilter.playlists => 'Listas',
   };
 
   bool get isCollectionFilter =>

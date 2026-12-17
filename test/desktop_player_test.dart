@@ -122,7 +122,7 @@ void main() {
       'Ecualizador',
       'Velocidad',
       'Temporizador',
-      'Guardar en playlist',
+      'Guardar en lista',
       'Compartir',
       'Detalles',
     ]) {

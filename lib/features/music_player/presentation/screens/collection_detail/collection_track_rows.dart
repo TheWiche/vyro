@@ -140,8 +140,8 @@ class VyroCollectionTrackRow extends StatelessWidget {
                 ),
               IconButton(
                 tooltip: removable
-                    ? 'Quitar de playlist'
-                    : 'Guardar en playlist',
+                    ? 'Quitar de lista'
+                    : 'Guardar en lista',
                 onPressed: onTrailing,
                 constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 icon: Icon(
@@ -388,8 +388,8 @@ class _DesktopTrackRowState extends State<VyroCollectionDesktopTrackRow> {
                             ),
                           IconButton(
                             tooltip: widget.removable
-                                ? 'Quitar de playlist'
-                                : 'Guardar en playlist',
+                                ? 'Quitar de lista'
+                                : 'Guardar en lista',
                             onPressed: widget.onTrailing,
                             constraints: const BoxConstraints(
                               minWidth: 44,

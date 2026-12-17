@@ -85,7 +85,7 @@ class _LibraryTabState extends State<LibraryTab> {
     LibraryFilter.all => 'Todo',
     LibraryFilter.audio => 'Audio',
     LibraryFilter.video => 'Video',
-    LibraryFilter.cached => 'Caché',
+    LibraryFilter.cached => 'Automáticas',
   };
 
   int get _filterIndex {
@@ -246,7 +246,7 @@ class _LibraryTabState extends State<LibraryTab> {
                       hPad: hPad,
                       title: q.isNotEmpty
                           ? 'Nada coincide con tu búsqueda'
-                          : 'Aún no hay canciones en caché',
+                          : 'Aún no hay canciones guardadas',
                       body: q.isNotEmpty
                           ? 'Prueba con otro título o artista.'
                           : 'Las canciones que escuches completas se guardan aquí para sonar sin internet.',
@@ -279,7 +279,7 @@ class _LibraryTabState extends State<LibraryTab> {
                   return LibraryEmptyState(
                     tokens: tokens,
                     hPad: hPad,
-                    title: 'Aún no tienes nada offline',
+                    title: 'Aún no tienes música guardada',
                     body: tv
                         ? 'Aquí aparece la música guardada en este dispositivo.'
                         : 'Lo que descargues aparecerá aquí, listo para reproducir sin conexión.',

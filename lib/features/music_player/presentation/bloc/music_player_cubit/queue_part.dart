@@ -95,7 +95,7 @@ mixin _QueueMixin on _MusicPlayerCubitBase {
     String name, {
     List<VyroAudioTrack> initialTracks = const [],
   }) async {
-    final trimmed = name.trim().isEmpty ? 'Mi playlist' : name.trim();
+    final trimmed = name.trim().isEmpty ? 'Mi lista' : name.trim();
     final playlist = VyroLocalPlaylist(
       id: 'pl_${DateTime.now().microsecondsSinceEpoch}',
       name: trimmed,

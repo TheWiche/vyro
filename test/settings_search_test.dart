@@ -263,13 +263,13 @@ void main() {
 
       await tester.enterText(find.byType(TextField), 'cache');
       await tester.pump();
-      expect(find.text('Límite de caché automática'), findsOneWidget);
-      expect(find.text('Vaciar caché offline'), findsOneWidget);
+      expect(find.text('Espacio para canciones guardadas'), findsOneWidget);
+      expect(find.text('Borrar canciones guardadas'), findsOneWidget);
 
       await tester.enterText(find.byType(TextField), 'bitrate');
       await tester.pump();
-      expect(find.text('Calidad de streaming'), findsOneWidget);
-      expect(find.text('Vaciar caché offline'), findsNothing);
+      expect(find.text('Calidad por internet'), findsOneWidget);
+      expect(find.text('Borrar canciones guardadas'), findsNothing);
 
       await tester.enterText(find.byType(TextField), 'actualizar');
       await tester.pump();

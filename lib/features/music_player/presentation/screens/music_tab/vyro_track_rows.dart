@@ -202,7 +202,7 @@ class VyroCollectionRowTile extends StatelessWidget {
     final badge = switch (item.type) {
       YtMusicCollectionType.album => 'Álbum',
       YtMusicCollectionType.artist => 'Artista',
-      YtMusicCollectionType.playlist => 'Playlist',
+      YtMusicCollectionType.playlist => 'Lista',
     };
 
     return VyroRowShell(

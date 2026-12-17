@@ -43,6 +43,24 @@ mixin _PreloadMixin on _MusicPlayerCubitBase {
         SettingsService.instance.getSkipSilenceBetweenTracks(),
       );
     } catch (_) {}
+    try {
+      await _loudness?.setNormalizeVolume(
+        SettingsService.instance.getNormalizeVolume(),
+      );
+    } catch (_) {}
+  }
+
+  VyroLoudnessPlayer? get _loudness {
+    final Object player = _playerService;
+    return player is VyroLoudnessPlayer ? player : null;
+  }
+
+  /// Persists and applies "Nivelar volumen entre canciones", live.
+  Future<void> setNormalizeVolume(bool enabled) async {
+    await SettingsService.instance.setNormalizeVolume(enabled);
+    try {
+      await _loudness?.setNormalizeVolume(enabled);
+    } catch (_) {}
   }
 
   /// Persists and applies "Omitir silencios entre canciones", live.
@@ -61,6 +79,9 @@ mixin _PreloadMixin on _MusicPlayerCubitBase {
     try {
       await _gapless?.setCrossfadeSeconds(value);
     } catch (_) {}
+    // The engine queues the next song differently with and without a fade.
+    _preloaded = null;
+    _schedulePreload();
   }
 
   int get crossfadeSeconds => _crossfadeSeconds;

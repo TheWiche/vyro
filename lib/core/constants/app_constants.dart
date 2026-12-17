@@ -90,6 +90,7 @@ class AppConstants {
   static const String prefCrossfadeSeconds = 'pref_vyro_crossfade_seconds_v1';
   // Skip long dead air between songs (default ON).
   static const String prefSkipSilence = 'pref_vyro_skip_silence_v1';
+  static const String prefNormalizeVolume = 'pref_vyro_normalize_volume_v1';
   static const String prefTvMargin = 'pref_vyro_tv_margin_v1';
   // Desktop: ask before the window closes (default ON).
   static const String prefConfirmClose = 'pref_vyro_confirm_close_v1';

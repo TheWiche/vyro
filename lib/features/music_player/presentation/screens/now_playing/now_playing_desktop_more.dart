@@ -125,7 +125,7 @@ class NowPlayingDesktopMore extends StatelessWidget {
         _item(
           _MoreAction.playlist,
           Icons.library_add_outlined,
-          'Guardar en playlist',
+          'Guardar en lista',
         ),
         _item(_MoreAction.share, Icons.share_outlined, 'Compartir'),
         if (_canSaveOffline)

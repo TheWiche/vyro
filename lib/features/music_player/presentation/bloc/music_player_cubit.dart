@@ -8,6 +8,7 @@ import '../../../../core/services/settings_service.dart';
 import '../../../../core/services/song_tagger.dart';
 import '../../../../core/utils/friendly_error.dart';
 import '../../../downloader/data/datasources/youtube_extractor.dart';
+import '../../../downloader/data/datasources/youtube_extractor/youtube_playback_resolver.dart';
 import '../../../downloader/data/models/download_task.dart';
 import '../../data/datasources/gapless_player_support.dart';
 import '../../data/datasources/vyro_audio_player_service.dart';
@@ -92,6 +93,7 @@ abstract class _MusicPlayerCubitBase extends Cubit<MusicPlayerState> {
 
   /// Track whose stream already got one automatic cache-purge retry.
   String? _streamRetryPath;
+  int _streamRetries = 0;
   bool? _notificationFavorite;
 
   /// What the listener likes, learned from skips / listens / favourites.
@@ -139,6 +141,8 @@ abstract class _MusicPlayerCubitBase extends Cubit<MusicPlayerState> {
 
   bool _playsOffline(VyroAudioTrack t);
   List<VyroAudioTrack> _offlineMix();
+  bool _claimStreamRetry(String path);
+  void _resetStreamSession();
   Future<void> refreshLibrary({
     List<DownloadTask> completedAudioTasks = const [],
   });

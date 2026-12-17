@@ -107,8 +107,8 @@ extension _CollectionDetailActions on _VyroCollectionDetailScreenState {
       SnackBar(
         content: Text(
           VyroDevice.isTv
-              ? 'Playlist "${pl.name}" creada (${tracks.length} pistas)'
-              : 'Guardada playlist "${pl.name}" (${tracks.length} pistas)',
+              ? 'Lista "${pl.name}" creada (${tracks.length} pistas)'
+              : 'Guardada la lista "${pl.name}" (${tracks.length} pistas)',
         ),
         behavior: SnackBarBehavior.floating,
       ),

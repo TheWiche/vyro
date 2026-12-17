@@ -114,7 +114,8 @@ mixin _PlaybackMixin on _MusicPlayerCubitBase {
           );
         }
 
-        _cachedVideoIdsSet.add(vid);
+        // Not marked as cached here: only part of it may be on disk. The
+        // engine says which songs are complete (see refreshCacheStats).
       } else {
         nativeState = await _playerService.playFile(
           track.path,
@@ -151,6 +152,14 @@ mixin _PlaybackMixin on _MusicPlayerCubitBase {
       _pendingUpNextSeedVideoId = null;
       if (await _continueOffline(index, generation)) return;
       if (isClosed || generation != _playGeneration) return;
+      // A dropped or dead connection: try again with a fresh one.
+      if (track.isStreamTrack &&
+          isNetworkError(e) &&
+          _claimStreamRetry(track.path)) {
+        _resetStreamSession();
+        await _startTrackAt(index);
+        return;
+      }
       emit(
         state.copyWith(
           isPlaying: false,

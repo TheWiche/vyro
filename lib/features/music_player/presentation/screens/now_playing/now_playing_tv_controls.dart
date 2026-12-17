@@ -367,7 +367,7 @@ class NowPlayingTvTools extends StatelessWidget {
             tokens: tokens,
             icon: Icons.library_add_outlined,
             active: false,
-            tooltip: 'Añadir a playlist',
+            tooltip: 'Añadir a lista',
             onTap: () => VyroPlaylistPickerSheet.show(context, track),
           ),
           VyroQuietIcon(

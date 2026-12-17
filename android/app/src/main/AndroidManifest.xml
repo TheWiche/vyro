@@ -137,6 +137,11 @@
     </application>
     <!-- Required to query activities that can process text and installed audio/video players -->
     <queries>
+        <!-- The system package installer, for in-app updates -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:mimeType="application/vnd.android.package-archive"/>
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

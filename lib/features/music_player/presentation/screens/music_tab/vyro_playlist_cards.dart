@@ -33,7 +33,7 @@ class VyroNewPlaylistTile extends StatelessWidget {
         radius: 24,
         child: Semantics(
           button: true,
-          label: 'Nueva playlist',
+          label: 'Nueva lista',
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: onTap,
@@ -59,7 +59,7 @@ class VyroNewPlaylistTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Nueva playlist',
+                  'Nueva lista',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: musicRowTitle(tokens.primary),
@@ -182,7 +182,7 @@ class VyroPlaylistCard extends StatelessWidget {
                             opacity: hovered ? 1 : 0,
                             duration: dur,
                             child: Tooltip(
-                              message: 'Reproducir playlist',
+                              message: 'Reproducir lista',
                               child: Material(
                                 color: tokens.primary,
                                 shape: const CircleBorder(),

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.graphics.Bitmap
@@ -1338,10 +1339,37 @@ class NativeBridge(
             if (activity != null) {
                 intent.flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_GRANT_READ_URI_PERMISSION
             }
+            // Go straight to the system installer: without this Android asks
+            // "open with..." when file managers or APK tools are installed.
+            val installer = systemInstallerPackage(intent)
+            if (installer != null) {
+                intent.setPackage(installer)
+                try {
+                    launcherContext.startActivity(intent)
+                    return "launched"
+                } catch (_: Exception) {
+                    intent.setPackage(null)
+                }
+            }
             launcherContext.startActivity(intent)
             "launched"
         } catch (_: Exception) {
             "launch_failed"
+        }
+    }
+
+    /** The preinstalled package installer that handles [intent], if any. */
+    private fun systemInstallerPackage(intent: Intent): String? {
+        return try {
+            val system = context.packageManager
+                .queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+                .mapNotNull { it.activityInfo }
+                .filter { it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0 }
+                .map { it.packageName }
+            system.firstOrNull { it.contains("packageinstaller", ignoreCase = true) }
+                ?: system.firstOrNull()
+        } catch (_: Exception) {
+            null
         }
     }
 

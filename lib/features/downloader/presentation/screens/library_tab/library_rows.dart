@@ -398,7 +398,7 @@ class LibraryCachedStreamTile extends StatelessWidget {
                   radius: 28,
                   child: IconButton(
                     onPressed: onAddToPlaylist,
-                    tooltip: 'Añadir a playlist',
+                    tooltip: 'Añadir a lista',
                     constraints: BoxConstraints(
                       minWidth: vyroTvMinTarget(44),
                       minHeight: vyroTvMinTarget(44),

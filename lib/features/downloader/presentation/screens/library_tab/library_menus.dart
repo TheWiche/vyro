@@ -42,7 +42,7 @@ List<PopupMenuEntry<String>> libraryMenuItems(
 
   return [
     if (playlist)
-      item('playlist', Icons.playlist_add_rounded, 'Añadir a playlist'),
+      item('playlist', Icons.playlist_add_rounded, 'Añadir a lista'),
     if (share) item('share', Icons.ios_share_rounded, 'Compartir'),
     if (delete)
       item(

@@ -16,6 +16,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
 import android.os.Process
 import android.provider.MediaStore
 import android.util.Size
@@ -34,6 +36,7 @@ import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.CacheDataSink
 import androidx.media3.datasource.cache.CacheDataSource
@@ -67,6 +70,8 @@ import java.util.concurrent.Executors
  */
 @OptIn(UnstableApi::class)
 object VyroAudioEngine {
+    private const val MIX_TAG = "VyroMix"
+    private const val MANUAL_MIX_MS = 700L
     const val CHANNEL = "com.vyro.app/audio_player"
     private const val CACHE_PREFS = "vyro_audio_cache_prefs"
     private const val PREF_CACHE_LIMIT_MB = "cache_limit_mb"
@@ -128,6 +133,7 @@ object VyroAudioEngine {
         val videoId: String?,
         val thumbnailUrl: String?,
         val isStream: Boolean,
+        val userAgent: String?,
     )
     private var preloadedNext: PreloadedNext? = null
 
@@ -145,6 +151,38 @@ object VyroAudioEngine {
     // set once per player (not toggled mid-track): toggling reconfigures the sink's processor
     // pipeline, which could glitch the gapless hand-over.
     @Volatile private var skipSilenceBetweenTracks: Boolean = true
+
+    // Real crossfade: the next song is prepared on its own silent player and takes
+    // over while the previous one fades out. Low-RAM devices keep the single-player
+    // volume dip instead.
+    private var standbyPlayer: ExoPlayer? = null
+    private var fadingPlayer: ExoPlayer? = null
+    private var mixStartedAt = 0L
+    private var mixOverlapMs = 0L
+    private var mixIn = 1.0f
+    private var mixOut = 1.0f
+    private val levelTrackers = java.util.WeakHashMap<ExoPlayer, LevelTracker>()
+
+    // Start and end of each song, decoded ahead of time (by song path).
+    private val songEdges = object : LinkedHashMap<String, SongEdges>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, SongEdges>?) =
+            size > 100
+    }
+    private val edgesPending = HashSet<String>()
+    // Song analysis decodes audio: keep it behind playback so a slow chip never stutters it.
+    private val edgeExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { task ->
+        Thread({
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+            task.run()
+        }, "vyro-edges").apply { isDaemon = true }
+    }
+    private var currentUserAgent: String? = null
+
+    // Loudness levelling: YouTube says how loud each song is, loud ones are turned down.
+    @Volatile private var normalizeVolume = true
+    private val streamGains = HashMap<String, Float>()
+    private var currentGain = 1.0f
+    private var fadingGain = 1.0f
 
     // AudioFocus
     private var audioFocusRequest: AudioFocusRequest? = null
@@ -196,16 +234,215 @@ object VyroAudioEngine {
     private val fadeRunnable = object : Runnable {
         override fun run() {
             var again = false
+            var overlap: Long? = null
             synchronized(lock) {
                 val p = exoPlayer
                 if (p != null && isPrepared && crossfadeMs > 0L) {
-                    applyFadeVolumeLocked(p)
+                    if (mixesWithTwoPlayers()) {
+                        overlap = overlapToStartLocked(p)
+                    } else {
+                        applyFadeVolumeLocked(p)
+                    }
                     again = p.isPlaying
                 }
+            }
+            val ctx = appContext
+            val start = overlap
+            if (start != null && ctx != null) {
+                startMix(ctx, start, autoAdvanced = true)
             }
             if (again) {
                 mainHandler.postDelayed(this, 50L)
             }
+        }
+    }
+
+    private val mixRunnable = object : Runnable {
+        override fun run() {
+            synchronized(lock) {
+                if (fadingPlayer == null) return
+                val elapsed = SystemClock.elapsedRealtime() - mixStartedAt
+                if (elapsed >= mixOverlapMs) {
+                    finishMixLocked()
+                    return
+                }
+                val (outgoing, incoming) = MixPlanner.gains(elapsed, mixOverlapMs)
+                mixOut = outgoing
+                mixIn = incoming
+                applyVolumeLocked()
+            }
+            mainHandler.postDelayed(this, 40L)
+        }
+    }
+
+    private fun mixesWithTwoPlayers(): Boolean {
+        if (crossfadeMs <= 0L) return false
+        val ctx = appContext ?: return false
+        // TV boxes often report "low RAM", but this engine already keeps their buffers
+        // to ~10 s of audio, so a second silent player costs little there.
+        if (isTvDevice(ctx)) return true
+        val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+        return am?.isLowRamDevice == false
+    }
+
+    private fun overlapToStartLocked(player: ExoPlayer): Long? {
+        val standby = standbyPlayer ?: return null
+        if (preloadedNext == null || fadingPlayer != null || !player.isPlaying) return null
+        if (standby.playbackState != Player.STATE_READY) return null
+        val duration = player.duration
+        if (duration == C.TIME_UNSET) return null
+        return MixPlanner.overlapToStart(
+            crossfadeMs = crossfadeMs,
+            durationMs = duration,
+            positionMs = player.currentPosition,
+            quietForMs = levelTrackers[player]?.quietForMs ?: 0L,
+            outroStartMs = currentPath?.let { songEdges[it]?.outroStartMs },
+        )
+    }
+
+    /** Analyses a song in the background, once. */
+    private fun requestEdges(context: Context, path: String, item: MediaItem, userAgent: String?) {
+        val config = item.localConfiguration ?: return
+        synchronized(lock) {
+            if (songEdges.containsKey(path) || !edgesPending.add(path)) return
+        }
+        val appCtx = context.applicationContext
+        edgeExecutor.execute {
+            var edges: SongEdges? = null
+            var copy: File? = null
+            val began = SystemClock.elapsedRealtime()
+            try {
+                val key = config.customCacheKey
+                if (key == null) {
+                    edges = EdgeAnalyzer.analyze { it.setDataSource(appCtx, config.uri, null) }
+                } else {
+                    val file = File.createTempFile("edges_", ".audio", appCtx.cacheDir)
+                    copy = file
+                    val factory = buildCacheDataSourceFactory(getOrCreateCache(appCtx), userAgent)
+                    if (copyStreamToFile(factory, config.uri, key, file)) {
+                        Log.i(MIX_TAG, "edges read ${file.length() / 1024}KB in ${SystemClock.elapsedRealtime() - began}ms")
+                        edges = EdgeAnalyzer.analyze { it.setDataSource(file.absolutePath) }
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w(MIX_TAG, "edges failed for $path: $e")
+            } finally {
+                copy?.delete()
+            }
+            synchronized(lock) { edgesPending.remove(path) }
+            val found = edges
+            if (found == null) {
+                Log.i(MIX_TAG, "edges unavailable $path")
+                return@execute
+            }
+            Log.i(
+                MIX_TAG,
+                "edges intro=${found.introEndMs}ms outro=${found.outroStartMs}ms " +
+                    "took=${SystemClock.elapsedRealtime() - began}ms $path",
+            )
+            mainHandler.post {
+                synchronized(lock) {
+                    songEdges[path] = found
+                    if (preloadedNext?.path == path) cueStandbyLocked()
+                }
+            }
+        }
+    }
+
+    /** Parks the prepared next song where it should come in. */
+    private fun cueStandbyLocked() {
+        val standby = standbyPlayer ?: return
+        val intro = preloadedNext?.let { songEdges[it.path]?.introEndMs } ?: return
+        val startAt = MixPlanner.incomingStartMs(intro, crossfadeMs)
+        try {
+            if (startAt > 0L) standby.seekTo(startAt)
+        } catch (_: Exception) {}
+    }
+
+    /**
+     * Makes the prepared next song the current one. With [overlapMs] > 0 the
+     * previous song keeps playing underneath and fades out; with 0 it is dropped.
+     */
+    private fun startMix(context: Context, overlapMs: Long, autoAdvanced: Boolean): Boolean {
+        val nextId: String
+        synchronized(lock) {
+            val incoming = standbyPlayer ?: return false
+            val next = preloadedNext ?: return false
+            val outgoing = exoPlayer ?: return false
+            releaseFadingLocked()
+            standbyPlayer = null
+            exoPlayer = incoming
+            nextId = next.mediaId
+            isPrepared = true
+            if (overlapMs > 0L && outgoing.isPlaying) {
+                fadingPlayer = outgoing
+                fadingGain = currentGain
+                mixOverlapMs = (overlapMs / playbackSpeed).toLong()
+                mixStartedAt = SystemClock.elapsedRealtime()
+                mixIn = 0f
+                mixOut = 1f
+            } else {
+                releaseSecondaryPlayer(outgoing)
+                mixIn = 1f
+            }
+            currentGain = gainForLocked(next.videoId)
+            applyVolumeLocked()
+            try {
+                // A song the listener picked is heard from its first second.
+                if (!autoAdvanced && incoming.currentPosition > 0L) incoming.seekTo(0L)
+                incoming.play()
+            } catch (_: Exception) {}
+            Log.i(MIX_TAG, "mix overlap=${overlapMs}ms auto=$autoAdvanced gain=$currentGain next=${next.title}")
+        }
+        promotePreloadedNext(context, nextId, autoAdvanced)
+        mainHandler.removeCallbacks(mixRunnable)
+        mainHandler.post(mixRunnable)
+        return true
+    }
+
+    private fun applyVolumeLocked() {
+        try {
+            exoPlayer?.volume = currentGain * mixIn * duckFactor
+        } catch (_: Exception) {}
+        try {
+            fadingPlayer?.volume = fadingGain * mixOut * duckFactor
+        } catch (_: Exception) {}
+    }
+
+    private fun gainForLocked(videoId: String?): Float =
+        if (!normalizeVolume || videoId == null) 1f else streamGains[videoId] ?: 1f
+
+    private fun releaseSecondaryPlayer(player: ExoPlayer) {
+        try { player.stop() } catch (_: Exception) {}
+        try { player.release() } catch (_: Exception) {}
+    }
+
+    private fun releaseStandbyLocked() {
+        standbyPlayer?.let { releaseSecondaryPlayer(it) }
+        standbyPlayer = null
+    }
+
+    private fun releaseFadingLocked() {
+        fadingPlayer?.let { releaseSecondaryPlayer(it) }
+        fadingPlayer = null
+    }
+
+    /** Ends an overlap at once: the current song at full level, the previous one gone. */
+    private fun finishMixLocked() {
+        mainHandler.removeCallbacks(mixRunnable)
+        releaseFadingLocked()
+        mixIn = 1f
+        mixOut = 1f
+        applyVolumeLocked()
+    }
+
+    /** A player that is not the current one failed: forget it, keep the music going. */
+    private fun discardSecondaryLocked(player: ExoPlayer) {
+        if (player === standbyPlayer) {
+            releaseStandbyLocked()
+            preloadedNext = null
+        } else if (player === fadingPlayer) {
+            finishMixLocked()
         }
     }
 
@@ -235,7 +472,7 @@ object VyroAudioEngine {
                     gain = minOf(gain, equalPower(pos.toFloat() / inMs.toFloat()))
                 }
             }
-            player.volume = gain * duckFactor
+            player.volume = gain * currentGain * duckFactor
         } catch (_: Exception) {}
     }
 
@@ -282,17 +519,13 @@ object VyroAudioEngine {
                 AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
                     synchronized(lock) {
                         duckFactor = 0.28f
-                        try {
-                            exoPlayer?.volume = 0.28f
-                        } catch (_: Exception) {}
+                        applyVolumeLocked()
                     }
                 }
                 AudioManager.AUDIOFOCUS_GAIN -> {
                     synchronized(lock) {
                         duckFactor = 1.0f
-                        try {
-                            exoPlayer?.volume = 1.0f
-                        } catch (_: Exception) {}
+                        applyVolumeLocked()
                     }
                     if (pausedByTransientFocusLoss) {
                         pausedByTransientFocusLoss = false
@@ -549,15 +782,42 @@ object VyroAudioEngine {
                 }
                 result.success(true)
             }
+            "setStreamGain" -> {
+                val videoId = call.argument<String>("videoId")?.trim()
+                val gain = call.argument<Number>("gain")?.toFloat()?.coerceIn(0.1f, 1f)
+                if (!videoId.isNullOrEmpty() && gain != null) {
+                    synchronized(lock) {
+                        streamGains[videoId] = gain
+                        if (currentPath == "ytm://$videoId") {
+                            currentGain = gainForLocked(videoId)
+                            applyVolumeLocked()
+                        }
+                    }
+                }
+                result.success(true)
+            }
+            "setNormalizeVolume" -> {
+                val enabled = call.argument<Boolean>("enabled") ?: true
+                synchronized(lock) {
+                    normalizeVolume = enabled
+                    currentGain = gainForLocked(currentPath?.takeIf { it.startsWith("ytm://") }?.removePrefix("ytm://"))
+                    applyVolumeLocked()
+                }
+                result.success(true)
+            }
             "setCrossfadeSeconds" -> {
                 val seconds = (call.argument<Number>("seconds")?.toInt() ?: 0).coerceIn(0, 12)
                 synchronized(lock) {
+                    val changed = crossfadeMs != seconds * 1000L
                     crossfadeMs = seconds * 1000L
+                    if (changed) {
+                        // The next song is queued differently per mode; Dart queues it again.
+                        exoPlayer?.let { removeNextItemsLocked(it) }
+                        finishMixLocked()
+                    }
                     if (crossfadeMs == 0L) {
                         fadeInPending = false
-                        try {
-                            exoPlayer?.volume = duckFactor
-                        } catch (_: Exception) {}
+                        applyVolumeLocked()
                     }
                 }
                 scheduleFadeTick()
@@ -569,6 +829,7 @@ object VyroAudioEngine {
                     skipSilenceBetweenTracks = enabled
                     try {
                         exoPlayer?.skipSilenceEnabled = enabled
+                        standbyPlayer?.skipSilenceEnabled = enabled
                     } catch (_: Exception) {}
                 }
                 result.success(true)
@@ -859,6 +1120,7 @@ object VyroAudioEngine {
             )
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
+        val levels = LevelTracker()
         val renderersFactory = object : DefaultRenderersFactory(appCtx) {
             // Same sink DefaultRenderersFactory builds, but with a music-tuned silence skipper
             // (the default one is tuned for speech). Speed (Sonic) stays in the chain, so
@@ -880,7 +1142,7 @@ object VyroAudioEngine {
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                     .setAudioProcessorChain(
                         DefaultAudioSink.DefaultAudioProcessorChain(
-                            emptyArray<AudioProcessor>(),
+                            arrayOf<AudioProcessor>(LevelTapProcessor(levels)),
                             silenceSkipper,
                             SonicAudioProcessor(),
                         ),
@@ -894,6 +1156,7 @@ object VyroAudioEngine {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .setLoadControl(loadControl)
             .build()
+        levelTrackers[player] = levels
         // Gapless: never pause between playlist items (the preloaded next one).
         player.setPauseAtEndOfMediaItems(false)
         try {
@@ -912,6 +1175,7 @@ object VyroAudioEngine {
                             releasePlayerLocked(ctx)
                             currentPath = null
                         } else {
+                            discardSecondaryLocked(player)
                             return@post
                         }
                     }
@@ -932,6 +1196,7 @@ object VyroAudioEngine {
                             releasePlayerLocked(ctx)
                             currentPath = null
                         } else {
+                            discardSecondaryLocked(player)
                             return@post
                         }
                     }
@@ -950,9 +1215,7 @@ object VyroAudioEngine {
                 mainHandler.post {
                     synchronized(lock) {
                         if (exoPlayer === player && isPrepared) {
-                            try {
-                                player.volume = 1.0f
-                            } catch (_: Exception) {}
+                            applyVolumeLocked()
                         }
                     }
                 }
@@ -960,6 +1223,7 @@ object VyroAudioEngine {
         })
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
+                if (exoPlayer !== player) return
                 val ctx = appContext ?: context.applicationContext
                 when (playbackState) {
                     Player.STATE_BUFFERING -> {
@@ -974,9 +1238,7 @@ object VyroAudioEngine {
                             isBuffering = false
                             isPrepared = true
                             isPrimaryPlaybackBuffering = false
-                            try {
-                                player.volume = 1.0f
-                            } catch (_: Exception) {}
+                            applyVolumeLocked()
                             val sid = player.audioSessionId
                             if (sid > 0 && sid != activeSessionId) {
                                 activeSessionId = sid
@@ -1004,6 +1266,9 @@ object VyroAudioEngine {
                         emitState(completed = false)
                     }
                     Player.STATE_ENDED -> {
+                        // The mix point never came (unknown length, slow network):
+                        // hand over now, exactly like a gapless change.
+                        if (startMix(ctx, 0L, autoAdvanced = true)) return
                         mainHandler.removeCallbacks(progressRunnable)
                         synchronized(lock) { isBuffering = false }
                         emitState(completed = true)
@@ -1030,7 +1295,11 @@ object VyroAudioEngine {
             }
 
             override fun onIsPlayingChanged(playing: Boolean) {
+                if (exoPlayer !== player) return
                 val ctx = appContext ?: context.applicationContext
+                if (!playing && !player.playWhenReady) {
+                    synchronized(lock) { if (fadingPlayer != null) finishMixLocked() }
+                }
                 if (playing) {
                     mainHandler.removeCallbacks(progressRunnable)
                     mainHandler.postDelayed(progressRunnable, 250L)
@@ -1043,6 +1312,7 @@ object VyroAudioEngine {
             }
 
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                if (exoPlayer !== player) return
                 val ctx = appContext ?: context.applicationContext
                 synchronized(lock) {
                     if (audioSessionId > 0 && audioSessionId != activeSessionId) {
@@ -1055,6 +1325,10 @@ object VyroAudioEngine {
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                if (exoPlayer !== player) {
+                    synchronized(lock) { discardSecondaryLocked(player) }
+                    return
+                }
                 val ctx = appContext ?: context.applicationContext
                 mainHandler.removeCallbacks(progressRunnable)
                 synchronized(lock) {
@@ -1062,7 +1336,15 @@ object VyroAudioEngine {
                     releasePlayerLocked(ctx)
                     currentPath = null
                 }
-                emitPlayerError(error.localizedMessage ?: "Error al reproducir audio")
+                // "Source error" alone says nothing: add the code and, for HTTP
+                // failures, the status so Dart can tell an expired URL apart.
+                val status = (error.cause as? HttpDataSource.InvalidResponseCodeException)
+                    ?.responseCode
+                val detail = listOfNotNull(error.errorCodeName, status?.toString())
+                    .joinToString(" ")
+                emitPlayerError(
+                    "${error.localizedMessage ?: "Error al reproducir audio"} [$detail]"
+                )
                 emitState(completed = false)
             }
         })
@@ -1138,6 +1420,8 @@ object VyroAudioEngine {
         synchronized(lock) {
             val player = acquireOrReusePlayerLocked(context)
             try {
+                currentGain = 1f
+                currentUserAgent = null
                 currentPath = file.absolutePath
                 currentTitle = title?.takeIf { it.isNotEmpty() } ?: file.nameWithoutExtension
                 currentArtist = artist?.takeIf { it.isNotEmpty() } ?: "Artista desconocido"
@@ -1253,6 +1537,9 @@ object VyroAudioEngine {
                     extractorsFactory,
                 ).createMediaSource(mediaItem)
 
+                currentGain = gainForLocked(videoId)
+                applyVolumeLocked()
+                currentUserAgent = userAgent
                 currentPath = streamPathKey
                 currentTitle = title?.takeIf { it.isNotEmpty() } ?: "YouTube Music"
                 currentArtist = artist?.takeIf { it.isNotEmpty() } ?: "Artista desconocido"
@@ -1314,6 +1601,7 @@ object VyroAudioEngine {
             }
         } catch (_: Exception) {}
         preloadedNext = null
+        releaseStandbyLocked()
     }
 
     private fun trimPlayedItemsLocked() {
@@ -1382,6 +1670,7 @@ object VyroAudioEngine {
                 videoId = null,
                 thumbnailUrl = null,
                 isStream = false,
+                userAgent = null,
             )
         } else if (!videoId.isNullOrEmpty()) {
             val cache = getOrCreateCache(context)
@@ -1420,6 +1709,7 @@ object VyroAudioEngine {
                 videoId = videoId,
                 thumbnailUrl = thumbnailUrl,
                 isStream = true,
+                userAgent = userAgent,
             )
             // Fetch the cover now so the notification is complete at hand-over.
             val artFile = File(context.cacheDir, "thumb_ytm_${md5(videoId)}.jpg")
@@ -1436,15 +1726,40 @@ object VyroAudioEngine {
             if (!isPrepared || st == Player.STATE_IDLE || st == Player.STATE_ENDED) return false
             removeNextItemsLocked(player)
             try {
-                if (mediaSource != null) {
+                if (mixesWithTwoPlayers()) {
+                    val standby = createConfiguredExoPlayer(context)
+                    standbyPlayer = standby
+                    // Same audio session, so the equalizer keeps applying after the change.
+                    val session = player.audioSessionId
+                    if (session != C.AUDIO_SESSION_ID_UNSET) standby.setAudioSessionId(session)
+                    standby.volume = 0f
+                    if (mediaSource != null) {
+                        standby.setMediaSource(mediaSource)
+                    } else {
+                        standby.setMediaItem(mediaItem)
+                    }
+                    standby.playbackParameters = PlaybackParameters(playbackSpeed)
+                    standby.prepare()
+                } else if (mediaSource != null) {
                     player.addMediaSource(mediaSource)
                 } else {
                     player.addMediaItem(mediaItem)
                 }
             } catch (_: Exception) {
+                releaseStandbyLocked()
                 return false
             }
             preloadedNext = next
+            cueStandbyLocked()
+        }
+        val playing = synchronized(lock) {
+            val path = currentPath
+            val item = exoPlayer?.currentMediaItem
+            if (standbyPlayer != null && path != null && item != null) path to item else null
+        }
+        if (playing != null) {
+            requestEdges(context, playing.first, playing.second, currentUserAgent)
+            requestEdges(context, next.path, mediaItem, next.userAgent)
         }
         return true
     }
@@ -1460,6 +1775,7 @@ object VyroAudioEngine {
             if (next.mediaId != mediaId) return
             preloadedNext = null
             currentPath = next.path
+            currentUserAgent = next.userAgent
             currentTitle = next.title
             currentArtist = next.artist
             currentAlbum = next.album
@@ -1490,7 +1806,8 @@ object VyroAudioEngine {
                     enrichFile = File(next.path)
                 }
             }
-            fadeInPending = autoAdvanced && crossfadeMs > 0L
+            currentGain = gainForLocked(next.videoId)
+            fadeInPending = autoAdvanced && crossfadeMs > 0L && !mixesWithTwoPlayers()
             fadeInOverrideMs = 0L
         }
 
@@ -1541,13 +1858,21 @@ object VyroAudioEngine {
     private fun skipToPreloaded(context: Context, fade: Boolean, result: MethodChannel.Result) {
         val canSkip = synchronized(lock) {
             val p = exoPlayer
-            p != null && isPrepared && preloadedNext != null && p.hasNextMediaItem()
+            p != null && isPrepared && preloadedNext != null &&
+                (standbyPlayer != null || p.hasNextMediaItem())
         }
         if (!canSkip) {
             result.success(null)
             return
         }
         val playing = synchronized(lock) { exoPlayer?.isPlaying == true }
+        if (synchronized(lock) { standbyPlayer != null }) {
+            // A quick blend instead of a cut, without making "next" feel slow.
+            val overlap = if (fade && playing) MANUAL_MIX_MS else 0L
+            val switched = startMix(context, overlap, autoAdvanced = false)
+            result.success(if (switched) buildStateMap(completed = false) else null)
+            return
+        }
         if (fade && crossfadeMs > 0L && playing) {
             manualFadeActive = true
             val steps = floatArrayOf(0.66f, 0.33f, 0.0f)
@@ -1555,7 +1880,7 @@ object VyroAudioEngine {
                 mainHandler.postDelayed({
                     synchronized(lock) {
                         try {
-                            exoPlayer?.volume = steps[i] * duckFactor
+                            exoPlayer?.volume = steps[i] * currentGain * duckFactor
                         } catch (_: Exception) {}
                     }
                 }, 50L * i)
@@ -1585,7 +1910,7 @@ object VyroAudioEngine {
         if (id == null) {
             synchronized(lock) {
                 try {
-                    exoPlayer?.volume = duckFactor
+                    applyVolumeLocked()
                 } catch (_: Exception) {}
             }
             result.success(null)
@@ -1852,6 +2177,7 @@ object VyroAudioEngine {
         if (!isPrepared) return
         try {
             player.playbackParameters = PlaybackParameters(playbackSpeed)
+            standbyPlayer?.playbackParameters = PlaybackParameters(playbackSpeed)
         } catch (_: Exception) {}
     }
 
@@ -1881,6 +2207,7 @@ object VyroAudioEngine {
         mainHandler.removeCallbacks(progressRunnable)
         synchronized(lock) {
             val player = exoPlayer ?: return
+            finishMixLocked()
             if (isPrepared && player.isPlaying) {
                 player.pause()
             }
@@ -1893,9 +2220,7 @@ object VyroAudioEngine {
         requestAudioFocus(context)
         synchronized(lock) {
             val player = exoPlayer ?: return
-            try {
-                player.volume = 1.0f
-            } catch (_: Exception) {}
+            applyVolumeLocked()
             if (isPrepared && !player.isPlaying) {
                 player.play()
             }
@@ -1918,6 +2243,7 @@ object VyroAudioEngine {
                 }
                 val maxDur = maxOf(rawDur, currentFallbackDurationMs)
                 val safePos = if (maxDur > 0) positionMs.coerceIn(0, maxDur) else maxOf(0, positionMs)
+                finishMixLocked()
                 player.seekTo(safePos.toLong())
             }
         }
@@ -1955,9 +2281,15 @@ object VyroAudioEngine {
         )
     }
 
+    // Focus is tracked per AudioManager instance, and the activity and the
+    // service each get their own. Asking through a second one takes the focus
+    // away from our own first request, which pauses the song just resumed.
+    private fun focusManager(context: Context) =
+        context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+
     private fun requestAudioFocus(context: Context) {
         try {
-            val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val am = focusManager(context)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val req = audioFocusRequest ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                     .setAudioAttributes(
@@ -1984,7 +2316,7 @@ object VyroAudioEngine {
 
     private fun abandonAudioFocus(context: Context) {
         try {
-            val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val am = focusManager(context)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 audioFocusRequest?.let { am.abandonAudioFocusRequest(it) }
             } else {
@@ -2022,6 +2354,12 @@ object VyroAudioEngine {
         try { exoPlayer?.stop() } catch (_: Exception) {}
         try { exoPlayer?.release() } catch (_: Exception) {}
         exoPlayer = null
+        releaseStandbyLocked()
+        mainHandler.removeCallbacks(mixRunnable)
+        releaseFadingLocked()
+        mixIn = 1f
+        mixOut = 1f
+        currentGain = 1f
         isPrepared = false
         isBuffering = false
         preloadedNext = null

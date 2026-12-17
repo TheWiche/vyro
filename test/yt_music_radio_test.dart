@@ -619,10 +619,13 @@ void main() {
         expect(cubit.state.errorMessage, isNull);
         expect(cubit.state.isPlaying, isTrue);
 
-        // A second failure of the same song within a minute is shown to the user.
+        // One more quiet retry; the third failure in a minute is shown.
         fakePlayer.emitError('Source error');
         await Future<void>.delayed(const Duration(milliseconds: 50));
-        expect(resolves, 2);
+        expect(resolves, 3);
+        fakePlayer.emitError('Source error');
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(resolves, 3);
         expect(cubit.state.errorMessage, isNotNull);
         await cubit.close();
       },

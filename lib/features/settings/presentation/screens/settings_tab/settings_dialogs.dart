@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import '../../../../../core/platform/vyro_device.dart';
 import '../../../../../core/services/settings_service.dart';
@@ -42,7 +44,7 @@ Future<StreamingAudioQuality?> showStreamingQualityDialog(
     builder: (ctx) => SimpleDialog(
       backgroundColor: tokens.surface,
       title: Text(
-        'Calidad de streaming',
+        'Calidad por internet',
         style: VyroTypography.headingSmall.copyWith(color: tokens.textPrimary),
       ),
       children: StreamingAudioQuality.values.map((q) {
@@ -72,7 +74,11 @@ Future<int?> showCrossfadeDialog(BuildContext context, int currentSeconds) {
         return _optionTile(
           tokens: tokens,
           isSelected: s == currentSeconds,
-          label: s == 0 ? 'Sin fundido' : '$s s',
+          label: s == 0
+              ? 'Sin fundido'
+              : defaultTargetPlatform == TargetPlatform.android
+              ? 'Hasta $s s'
+              : '$s s',
           onTap: () => Navigator.of(ctx).pop(s),
         );
       }).toList(),
@@ -88,7 +94,7 @@ Future<int?> showMusicCacheLimitDialog(BuildContext context, int currentMb) {
     builder: (ctx) => SimpleDialog(
       backgroundColor: tokens.surface,
       title: Text(
-        'Límite de caché offline',
+        'Espacio para canciones guardadas',
         style: VyroTypography.headingSmall.copyWith(color: tokens.textPrimary),
       ),
       children: options.map((mb) {
@@ -110,11 +116,11 @@ Future<bool?> showClearMusicCacheDialog(BuildContext context) {
     builder: (ctx) => AlertDialog(
       backgroundColor: tokens.surface,
       title: Text(
-        'Vaciar caché offline',
+        'Borrar canciones guardadas',
         style: VyroTypography.headingSmall.copyWith(color: tokens.textPrimary),
       ),
       content: Text(
-        'Se eliminará la música guardada automáticamente al reproducir en streaming. Tus descargas permanentes no se tocarán.',
+        'Se borrará la música que se guardó sola al escucharla por internet. Tus descargas no se tocan.',
         style: VyroTypography.bodyMedium.copyWith(color: tokens.textSecondary),
       ),
       actions: [

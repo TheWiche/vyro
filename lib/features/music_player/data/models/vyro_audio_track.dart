@@ -231,7 +231,7 @@ class VyroLocalPlaylist extends Equatable {
     }
     return VyroLocalPlaylist(
       id: (map['id'] as String? ?? '').trim(),
-      name: (map['name'] as String? ?? 'Mi playlist').trim(),
+      name: (map['name'] as String? ?? 'Mi lista').trim(),
       createdAtMs: (map['createdAtMs'] as num?)?.toInt() ?? 0,
       tracks: parsedTracks,
     );

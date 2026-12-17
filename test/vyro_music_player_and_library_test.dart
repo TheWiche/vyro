@@ -433,7 +433,7 @@ void main() {
         );
         await settle();
         expect(find.text('Favoritos'), findsOneWidget);
-        expect(find.text('Playlists'), findsOneWidget);
+        expect(find.text('Listas'), findsOneWidget);
         expect(find.text('Recientes'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
@@ -446,7 +446,7 @@ void main() {
         expect(find.text('Lost in Dreams'), findsOneWidget);
         expect(find.text('The Mindight'), findsOneWidget);
         expect(find.byTooltip('Ecualizador'), findsOneWidget);
-        expect(find.byTooltip('Guardar en playlist'), findsOneWidget);
+        expect(find.byTooltip('Guardar en lista'), findsOneWidget);
 
         // Open Equalizer sheet
         await tester.tap(find.byTooltip('Ecualizador'));
@@ -535,7 +535,7 @@ void main() {
 
       expect(find.text('En curso'), findsOneWidget);
       expect(find.text('Fallidas'), findsOneWidget);
-      expect(find.text('1 descarga lista en Offline'), findsOneWidget);
+      expect(find.text('1 descarga lista en Descargas'), findsOneWidget);
 
       await tester.pumpWidget(
         MultiBlocProvider(
@@ -552,13 +552,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Todo'), findsOneWidget);
-      expect(find.text('Caché'), findsOneWidget);
+      expect(find.text('Automáticas'), findsOneWidget);
       expect(find.text('Cancion Favorita'), findsOneWidget);
       expect(find.text('Efecto Cached Stream'), findsNothing);
       expect(find.text('Archivo Vacio 0B'), findsNothing);
 
       // Cached YT Music streams live exclusively inside LibraryTab -> Caché
-      await tester.tap(find.text('Caché'));
+      await tester.tap(find.text('Automáticas'));
       await tester.pumpAndSettle();
       expect(find.text('Efecto Cached Stream'), findsOneWidget);
     });

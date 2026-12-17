@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:math';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:youtube_explode_dart/youtube_explode_dart.dart'
     hide VideoQuality;
@@ -14,15 +16,18 @@ typedef ManifestFetcher =
 class YoutubePlaybackResolver {
   YoutubePlaybackResolver._();
 
-  static final http.Client _fastDirectHttp = http.Client();
+  static http.Client _fastDirectHttp = http.Client();
   static final Map<String, _CachedPlaybackEntry> _playbackUrlCache = {};
   static final Map<String, Future<PlaybackStreamInfo>> _inflightPlayback = {};
   static DateTime? _lastWarmupAt;
-  static const String _kAndroidVrUa =
-      'com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip';
+  static String? _visitorData;
+  static Future<String?>? _visitorRequest;
 
-  /// Opens a persistent HTTP/TLS socket to youtubei.googleapis.com in advance
-  /// so the very first track tap pays zero TCP/TLS handshake cost.
+  @visibleForTesting
+  static set debugClient(http.Client client) => _fastDirectHttp = client;
+
+  /// Opens the socket to YouTube and fetches the visitor id in advance, so the
+  /// first track tap pays for neither.
   static void warmUpConnections() {
     final now = DateTime.now();
     if (_lastWarmupAt != null &&
@@ -30,10 +35,63 @@ class YoutubePlaybackResolver {
       return;
     }
     _lastWarmupAt = now;
-    _fastDirectHttp
-        .get(Uri.parse('https://youtubei.googleapis.com/generate_204'))
-        .timeout(const Duration(seconds: 3))
-        .then<void>((_) {}, onError: (_) {});
+    _ensureVisitorData();
+  }
+
+  /// Throws away everything tied to the current connection: resolved URLs
+  /// (they are bound to the IP, so a WiFi/data switch kills them), the visitor
+  /// id and the open sockets. A restart of the app used to be the only way.
+  static void resetSession() {
+    _playbackUrlCache.clear();
+    _inflightPlayback.clear();
+    _visitorData = null;
+    _visitorRequest = null;
+    _lastWarmupAt = null;
+    _fastDirectHttp.close();
+    _fastDirectHttp = http.Client();
+  }
+
+  static Future<String?> _ensureVisitorData() {
+    final known = _visitorData;
+    if (known != null) return Future<String?>.value(known);
+    return _visitorRequest ??= () async {
+      try {
+        final response = await _fastDirectHttp
+            .post(
+              Uri.parse(
+                'https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false',
+              ),
+              headers: _visionOsHeaders,
+              body: jsonEncode({
+                'context': kYoutubeVisionOsClient.payload['context'],
+              }),
+            )
+            .timeout(const Duration(seconds: 4));
+        if (response.statusCode == 200) {
+          final data = jsonDecode(response.body);
+          final value = data['responseContext']?['visitorData'];
+          if (value is String && value.isNotEmpty) _visitorData = value;
+        }
+      } catch (_) {}
+      _visitorRequest = null;
+      return _visitorData;
+    }();
+  }
+
+  static const Map<String, String> _visionOsHeaders = {
+    'Content-Type': 'application/json',
+    'User-Agent': kYoutubeVisionOsUserAgent,
+    'X-Goog-Api-Format-Version': '2',
+  };
+
+  static String _randomId(int length) {
+    const alphabet =
+        'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_';
+    final random = Random.secure();
+    return List.generate(
+      length,
+      (_) => alphabet[random.nextInt(alphabet.length)],
+    ).join();
   }
 
   /// Returns a valid in-memory cached stream if resolved within the last 90 minutes.
@@ -90,8 +148,11 @@ class YoutubePlaybackResolver {
     StreamingAudioQuality quality,
     ManifestFetcher getFastManifest,
   ) async {
-    final fast = await _fastDirectInnertubeAudio(videoIdStr, quality);
-    if (fast != null) return fast;
+    // VisionOS first; YouTube Kids for the children's videos it refuses.
+    for (final client in const [kYoutubeVisionOsClient, kYoutubeKidsClient]) {
+      final fast = await _fastDirectInnertubeAudio(videoIdStr, quality, client);
+      if (fast != null) return fast;
+    }
 
     final videoId = VideoId(videoIdStr);
     final manifestResult = await getFastManifest(videoId);
@@ -154,6 +215,8 @@ class YoutubePlaybackResolver {
         client.headers['User-Agent'] ??
         (client == kYoutubeVisionOsClient
             ? kYoutubeVisionOsUserAgent
+            : client == kYoutubeKidsClient
+            ? kYoutubeKidsUserAgent
             : kYoutubeAndroidUserAgent);
 
     return PlaybackStreamInfo(
@@ -167,37 +230,36 @@ class YoutubePlaybackResolver {
   static Future<PlaybackStreamInfo?> _fastDirectInnertubeAudio(
     String videoId,
     StreamingAudioQuality quality,
+    YoutubeApiClient client,
   ) async {
     try {
+      final userAgent = client == kYoutubeKidsClient
+          ? kYoutubeKidsUserAgent
+          : kYoutubeVisionOsUserAgent;
+      final visitorData = await _ensureVisitorData();
+      final context = Map<String, dynamic>.from(
+        client.payload['context'] as Map,
+      );
+      context['client'] = {
+        ...context['client'] as Map,
+        'visitorData': ?visitorData,
+      };
       final response = await _fastDirectHttp
           .post(
             Uri.parse(
-              'https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false',
+              'https://youtubei.googleapis.com/youtubei/v1/player'
+              '?prettyPrint=false&t=${_randomId(12)}&id=$videoId',
             ),
-            headers: const {
-              'Content-Type': 'application/json',
-              'User-Agent': _kAndroidVrUa,
-            },
+            headers: {..._visionOsHeaders, 'User-Agent': userAgent},
             body: jsonEncode({
-              'context': {
-                'client': {
-                  'clientName': 'ANDROID_VR',
-                  'clientVersion': '1.60.19',
-                  'deviceMake': 'Oculus',
-                  'deviceModel': 'Quest 3',
-                  'androidSdkVersion': 32,
-                  'osName': 'Android',
-                  'osVersion': '12L',
-                  'hl': 'en',
-                  'gl': 'US',
-                },
-              },
+              'context': context,
               'videoId': videoId,
+              'cpn': _randomId(16),
               'contentCheckOk': true,
               'racyCheckOk': true,
             }),
           )
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 6));
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
         return null;
@@ -238,6 +300,7 @@ class YoutubePlaybackResolver {
             audioChannels: audioChannels,
             isDefaultTrack: isDefaultTrack,
             isDrc: isDrc,
+            loudnessDb: (item['loudnessDb'] as num?)?.toDouble(),
           ),
         );
       }
@@ -287,8 +350,9 @@ class YoutubePlaybackResolver {
       return PlaybackStreamInfo(
         videoId: videoId,
         streamUrl: picked.url,
-        userAgent: _kAndroidVrUa,
+        userAgent: userAgent,
         sizeBytes: picked.contentLength,
+        loudnessDb: picked.loudnessDb,
       );
     } catch (_) {
       return null;
@@ -311,6 +375,7 @@ class _FastAudioFormat {
   final int audioChannels;
   final bool isDefaultTrack;
   final bool isDrc;
+  final double? loudnessDb;
 
   const _FastAudioFormat({
     required this.itag,
@@ -321,5 +386,6 @@ class _FastAudioFormat {
     required this.audioChannels,
     required this.isDefaultTrack,
     required this.isDrc,
+    this.loudnessDb,
   });
 }

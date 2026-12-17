@@ -10,14 +10,14 @@ import '../bloc/music_player_state.dart';
 /// Shared bottom sheet for adding a track to an existing local playlist
 /// or creating a new custom playlist inline in one tap.
 /// Name for a playlist created on TV, where nobody types with a remote:
-/// "Playlist 1", "Playlist 2"... first number not already taken.
+/// "Lista 1", "Lista 2"... first number not already taken.
 String vyroAutoPlaylistName(Iterable<String> existingNames) {
   final taken = existingNames.map((n) => n.trim().toLowerCase()).toSet();
   var n = taken.length + 1;
-  while (taken.contains('playlist $n')) {
+  while (taken.contains('lista $n')) {
     n++;
   }
-  return 'Playlist $n';
+  return 'Lista $n';
 }
 
 class VyroPlaylistPickerSheet extends StatelessWidget {
@@ -54,7 +54,7 @@ class VyroPlaylistPickerSheet extends StatelessWidget {
             builder: (dialogCtx) => AlertDialog(
               backgroundColor: tokens.surface,
               title: Text(
-                'Nueva playlist',
+                'Nueva lista',
                 style: VyroTypography.headingSmall.copyWith(
                   color: tokens.textPrimary,
                 ),
@@ -142,8 +142,8 @@ class VyroPlaylistPickerSheet extends StatelessWidget {
                         children: [
                           Text(
                             VyroDevice.isTv
-                                ? 'Añadir a playlist'
-                                : 'Guardar en playlist',
+                                ? 'Añadir a lista'
+                                : 'Guardar en lista',
                             style: VyroTypography.headingLarge.copyWith(
                               fontSize: 26,
                               fontWeight: FontWeight.w800,
@@ -200,7 +200,7 @@ class VyroPlaylistPickerSheet extends StatelessWidget {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          'Aún no tienes playlists',
+                          'Aún no tienes listas',
                           style: VyroTypography.headingSmall.copyWith(
                             color: tokens.textPrimary,
                           ),

@@ -225,7 +225,7 @@ void main() {
 
       for (final (label, file) in [
         ('Colección', '02_coleccion'),
-        ('Offline', '03_offline'),
+        ('Descargas', '03_offline'),
       ]) {
         final t = find.text(label);
         if (t.evaluate().isNotEmpty) {

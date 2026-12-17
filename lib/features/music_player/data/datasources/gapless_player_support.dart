@@ -43,8 +43,25 @@ abstract class VyroGaplessPlayer {
   Future<NativePlayerStateEvent?> skipToPreloaded({bool fade = false});
 }
 
+/// Optional capability: level the volume between songs.
+abstract class VyroLoudnessPlayer {
+  /// Volume (0.1..1) to apply while the stream [videoId] plays.
+  Future<void> setStreamGain(String videoId, double gain);
+
+  /// "Nivelar volumen entre canciones".
+  Future<void> setNormalizeVolume(bool enabled);
+}
+
+/// Volume (0.1..1) that brings a loud song down to YouTube's reference level.
+/// Quieter songs are left as they are: boosting them would clip.
+double volumeGainFor(double? loudnessDb) {
+  if (loudnessDb == null || loudnessDb <= 0) return 1.0;
+  return math.max(0.1, math.pow(10, -loudnessDb / 20).toDouble());
+}
+
 /// Method-channel implementation of [VyroGaplessPlayer] for the Android engine.
-mixin NativeGaplessChannelMixin implements VyroGaplessPlayer {
+mixin NativeGaplessChannelMixin
+    implements VyroGaplessPlayer, VyroLoudnessPlayer {
   MethodChannel get gaplessChannel;
 
   @override
@@ -103,6 +120,27 @@ mixin NativeGaplessChannelMixin implements VyroGaplessPlayer {
     if (!Platform.isAndroid) return;
     try {
       await gaplessChannel.invokeMethod<bool>('setSkipSilence', {
+        'enabled': enabled,
+      });
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> setStreamGain(String videoId, double gain) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await gaplessChannel.invokeMethod<bool>('setStreamGain', {
+        'videoId': videoId,
+        'gain': gain,
+      });
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> setNormalizeVolume(bool enabled) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await gaplessChannel.invokeMethod<bool>('setNormalizeVolume', {
         'enabled': enabled,
       });
     } catch (_) {}
@@ -204,6 +242,9 @@ String friendlyPlayerError(String raw) {
       m.contains('http') ||
       m.contains('://')) {
     return 'No se pudo abrir esta canción. Prueba otra o inténtalo de nuevo.';
+  }
+  if (m.contains('source error') || m.contains('error_code')) {
+    return 'No se pudo abrir esta canción. Inténtalo de nuevo.';
   }
   // Unknown text: keep it only when it is short and carries no URL or path.
   final looksTechnical =
