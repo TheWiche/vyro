@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-17T02:14:35.597Z",
+  "generatedAt": "2026-12-17T02:16:02.138Z",
   "repo": "TheWiche/vyro",
   "channels": {
     "android": {
@@ -144,39 +144,47 @@
       ]
     },
     "tv": {
-      "version": "3.11.0",
-      "tag": "tv-v3.11.0",
-      "title": "VYRO v3.11.0 (Android TV)",
-      "notes": "Tu música guardada ahora lleva su carátula dentro y VYRO sigue sonando sin internet.\n\n## Novedades\n- Las canciones que descargas guardan título, artista y carátula dentro del archivo: se ven sin internet\n- Sin internet, la reproducción automática continúa con tus canciones descargadas y en caché\n\n## Mejoras\n- Si se corta la conexión mientras descargas la actualización, se reintenta sola y sigue donde quedó\n- Los errores ahora se explican en una frase corta, sin enlaces ni texto técnico",
-      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/tv-v3.11.0",
-      "publishedAt": "2026-12-16T19:00:46Z",
+      "version": "3.12.0",
+      "tag": "tv-v3.12.0",
+      "title": "VYRO v3.12.0 (Android TV)",
+      "notes": "Las canciones se mezclan mejor entre sí y cargan más rápido.\n\n## Novedades\n- Transición real entre canciones: la siguiente entra mientras la actual se apaga, sin cortes\n- Detecta cuando una canción termina en pura música suave y entra la siguiente justo ahí\n- Si la siguiente empieza con un intro largo y suave, salta directo a donde arranca\n- Nivela el volumen entre canciones para que no haya saltos fuertes (se puede apagar en Ajustes)\n- Funciona también en televisores con poca memoria\n\n## Mejoras\n- Las canciones cargan más rápido y casi no sale el aviso de error al empezar\n- El tiempo máximo de la transición se elige en Ajustes, en \"Transición entre canciones\"\n- Textos más claros en toda la app: \"Guardadas\", \"Por internet\", \"Sin internet\" y \"Automáticas\"\n\n## Correcciones\n- Al pausar y volver a dar play, la música ya no se pausa sola",
+      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/tv-v3.12.0",
+      "publishedAt": "2026-12-17T02:15:21Z",
       "assets": [
         {
-          "name": "vyro_tv_v3.11.0_arm64.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.11.0/vyro_tv_v3.11.0_arm64.apk",
-          "size": 24739248,
-          "sha256": "970a1258bf5aec5d5219107585ffb4d2fd27ab8ec551c61a43dea7d5d484de84",
+          "name": "vyro_tv_v3.12.0_arm64.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.12.0/vyro_tv_v3.12.0_arm64.apk",
+          "size": 24739296,
+          "sha256": "6b61c0713320d72d23eebf55b38a84681bb3c69de4ab39ffcc118b0214fc776f",
           "abi": "arm64-v8a",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/tv-latest/vyro_tv_arm64.apk"
         },
         {
-          "name": "vyro_tv_v3.11.0_armeabi-v7a.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.11.0/vyro_tv_v3.11.0_armeabi-v7a.apk",
-          "size": 22561552,
-          "sha256": "12bf1589131f9b3866ae51ccf644aca3f9cb41c3a4d112c566f1463306e7e6c1",
+          "name": "vyro_tv_v3.12.0_armeabi-v7a.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.12.0/vyro_tv_v3.12.0_armeabi-v7a.apk",
+          "size": 22561600,
+          "sha256": "17d752beb868e7199ca6e6b0c848ff31399c0b599f4f6b6507e08845f4a7f1ed",
           "abi": "armeabi-v7a",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/tv-latest/vyro_tv_armeabi-v7a.apk"
         },
         {
-          "name": "vyro_tv_v3.11.0_universal.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.11.0/vyro_tv_v3.11.0_universal.apk",
-          "size": 66092034,
-          "sha256": "5fd5add43278ba135c1bf4b4d698adbdb0cc107f6b9bf897ce0834638529c848",
+          "name": "vyro_tv_v3.12.0_universal.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.12.0/vyro_tv_v3.12.0_universal.apk",
+          "size": 66092082,
+          "sha256": "f6327a1d8c24566d8ba68cc071a56b90552f3964da07f78a09caaef17a4a9af4",
           "abi": "universal",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/tv-latest/vyro_tv_universal.apk"
         }
       ],
       "history": [
+        {
+          "version": "3.11.0",
+          "tag": "tv-v3.11.0",
+          "title": "VYRO v3.11.0 (Android TV)",
+          "notes": "Tu música guardada ahora lleva su carátula dentro y VYRO sigue sonando sin internet.\n\n## Novedades\n- Las canciones que descargas guardan título, artista y carátula dentro del archivo: se ven sin internet\n- Sin internet, la reproducción automática continúa con tus canciones descargadas y en caché\n\n## Mejoras\n- Si se corta la conexión mientras descargas la actualización, se reintenta sola y sigue donde quedó\n- Los errores ahora se explican en una frase corta, sin enlaces ni texto técnico",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/tv-v3.11.0",
+          "publishedAt": "2026-12-16T19:00:46Z"
+        },
         {
           "version": "3.10.3",
           "tag": "tv-v3.10.3",
