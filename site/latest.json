@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-17T04:44:56.504Z",
+  "generatedAt": "2026-12-17T04:45:39.987Z",
   "repo": "TheWiche/vyro",
   "channels": {
     "android": {
@@ -244,23 +244,31 @@
       ]
     },
     "windows": {
-      "version": "3.12.0",
-      "tag": "windows-v3.12.0",
-      "title": "VYRO v3.12.0 (Windows)",
-      "notes": "Las canciones cargan más rápido y los textos son más claros.\n\n## Mejoras\n- Las canciones cargan más rápido y casi no sale el aviso de error al empezar\n- Textos más claros en toda la app: \"Descargas\", \"Por internet\", \"Sin internet\", \"Automáticas\" y \"Lista\"",
-      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/windows-v3.12.0",
-      "publishedAt": "2026-12-17T02:16:28Z",
+      "version": "3.12.1",
+      "tag": "windows-v3.12.1",
+      "title": "VYRO v3.12.1 (Windows)",
+      "notes": "El fundido entre canciones ahora viene activado desde el primer momento.\n\n## Mejoras\n- El fundido entre canciones es de 12 s por defecto\n- Si prefieres otra duración o sin fundido, cámbialo en Ajustes, en \"Transición entre canciones\" (se respeta lo que ya elegiste)",
+      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/windows-v3.12.1",
+      "publishedAt": "2026-12-17T04:45:17Z",
       "assets": [
         {
-          "name": "vyro_v3.12.0_windows_x64_setup.exe",
-          "url": "https://github.com/TheWiche/vyro/releases/download/windows-v3.12.0/vyro_v3.12.0_windows_x64_setup.exe",
-          "size": 47453974,
-          "sha256": "3b961937d6cd23ba7b1ad8ed128e54fb3dcff1a342134b53cc050ec6c6f36ebc",
+          "name": "vyro_v3.12.1_windows_x64_setup.exe",
+          "url": "https://github.com/TheWiche/vyro/releases/download/windows-v3.12.1/vyro_v3.12.1_windows_x64_setup.exe",
+          "size": 47454587,
+          "sha256": "e8b8c2d5ebee3b88a871281e20a323a5e33ba1e72c9cd811fa708e7ab02eaeef",
           "abi": "x64",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/windows-latest/vyro_windows_x64_setup.exe"
         }
       ],
       "history": [
+        {
+          "version": "3.12.0",
+          "tag": "windows-v3.12.0",
+          "title": "VYRO v3.12.0 (Windows)",
+          "notes": "Las canciones cargan más rápido y los textos son más claros.\n\n## Mejoras\n- Las canciones cargan más rápido y casi no sale el aviso de error al empezar\n- Textos más claros en toda la app: \"Descargas\", \"Por internet\", \"Sin internet\", \"Automáticas\" y \"Lista\"",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/windows-v3.12.0",
+          "publishedAt": "2026-12-17T02:16:28Z"
+        },
         {
           "version": "3.11.0",
           "tag": "windows-v3.11.0",
