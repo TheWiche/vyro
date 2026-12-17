@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-17T04:43:47.275Z",
+  "generatedAt": "2026-12-17T04:44:56.504Z",
   "repo": "TheWiche/vyro",
   "channels": {
     "android": {
@@ -144,39 +144,47 @@
       ]
     },
     "tv": {
-      "version": "3.12.0",
-      "tag": "tv-v3.12.0",
-      "title": "VYRO v3.12.0 (Android TV)",
-      "notes": "Las canciones se mezclan mejor entre sí y cargan más rápido.\n\n## Novedades\n- Transición real entre canciones: la siguiente entra mientras la actual se apaga, sin cortes\n- Detecta cuando una canción termina en pura música suave y entra la siguiente justo ahí\n- Si la siguiente empieza con un intro largo y suave, salta directo a donde arranca\n- Nivela el volumen entre canciones para que no haya saltos fuertes (se puede apagar en Ajustes)\n- Funciona también en televisores con poca memoria\n\n## Mejoras\n- Las canciones cargan más rápido y casi no sale el aviso de error al empezar\n- El tiempo máximo de la transición se elige en Ajustes, en \"Transición entre canciones\"\n- Textos más claros en toda la app: \"Guardadas\", \"Por internet\", \"Sin internet\" y \"Automáticas\"\n\n## Correcciones\n- Al pausar y volver a dar play, la música ya no se pausa sola",
-      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/tv-v3.12.0",
-      "publishedAt": "2026-12-17T02:15:21Z",
+      "version": "3.12.1",
+      "tag": "tv-v3.12.1",
+      "title": "VYRO v3.12.1 (Android TV)",
+      "notes": "La transición entre canciones ahora viene activada desde el primer momento.\n\n## Mejoras\n- La transición entre canciones llega a 12 s por defecto: la siguiente canción entra mientras la actual se apaga\n- Si prefieres otra duración o sin fundido, cámbialo en Ajustes, en \"Transición entre canciones\" (se respeta lo que ya elegiste)\n- Omitir silencios entre canciones queda activado por defecto",
+      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/tv-v3.12.1",
+      "publishedAt": "2026-12-17T04:44:25Z",
       "assets": [
         {
-          "name": "vyro_tv_v3.12.0_arm64.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.12.0/vyro_tv_v3.12.0_arm64.apk",
-          "size": 24739296,
-          "sha256": "6b61c0713320d72d23eebf55b38a84681bb3c69de4ab39ffcc118b0214fc776f",
+          "name": "vyro_tv_v3.12.1_arm64.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.12.1/vyro_tv_v3.12.1_arm64.apk",
+          "size": 24739292,
+          "sha256": "e5c6499a6a580ce0fc3bc1460adc1ca0c31e9bde10878e5b22d8a8610d35f66a",
           "abi": "arm64-v8a",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/tv-latest/vyro_tv_arm64.apk"
         },
         {
-          "name": "vyro_tv_v3.12.0_armeabi-v7a.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.12.0/vyro_tv_v3.12.0_armeabi-v7a.apk",
+          "name": "vyro_tv_v3.12.1_armeabi-v7a.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.12.1/vyro_tv_v3.12.1_armeabi-v7a.apk",
           "size": 22561600,
-          "sha256": "17d752beb868e7199ca6e6b0c848ff31399c0b599f4f6b6507e08845f4a7f1ed",
+          "sha256": "047992cc5fac17216f62a82c8c7d04619deac06a0df56592afce65ab4f256af4",
           "abi": "armeabi-v7a",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/tv-latest/vyro_tv_armeabi-v7a.apk"
         },
         {
-          "name": "vyro_tv_v3.12.0_universal.apk",
-          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.12.0/vyro_tv_v3.12.0_universal.apk",
+          "name": "vyro_tv_v3.12.1_universal.apk",
+          "url": "https://github.com/TheWiche/vyro/releases/download/tv-v3.12.1/vyro_tv_v3.12.1_universal.apk",
           "size": 66092082,
-          "sha256": "f6327a1d8c24566d8ba68cc071a56b90552f3964da07f78a09caaef17a4a9af4",
+          "sha256": "8ec749d8da13abaaa86cd963ed478ebd817f1017ee678d31bfa610e68cf2ccfd",
           "abi": "universal",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/tv-latest/vyro_tv_universal.apk"
         }
       ],
       "history": [
+        {
+          "version": "3.12.0",
+          "tag": "tv-v3.12.0",
+          "title": "VYRO v3.12.0 (Android TV)",
+          "notes": "Las canciones se mezclan mejor entre sí y cargan más rápido.\n\n## Novedades\n- Transición real entre canciones: la siguiente entra mientras la actual se apaga, sin cortes\n- Detecta cuando una canción termina en pura música suave y entra la siguiente justo ahí\n- Si la siguiente empieza con un intro largo y suave, salta directo a donde arranca\n- Nivela el volumen entre canciones para que no haya saltos fuertes (se puede apagar en Ajustes)\n- Funciona también en televisores con poca memoria\n\n## Mejoras\n- Las canciones cargan más rápido y casi no sale el aviso de error al empezar\n- El tiempo máximo de la transición se elige en Ajustes, en \"Transición entre canciones\"\n- Textos más claros en toda la app: \"Guardadas\", \"Por internet\", \"Sin internet\" y \"Automáticas\"\n\n## Correcciones\n- Al pausar y volver a dar play, la música ya no se pausa sola",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/tv-v3.12.0",
+          "publishedAt": "2026-12-17T02:15:21Z"
+        },
         {
           "version": "3.11.0",
           "tag": "tv-v3.11.0",
