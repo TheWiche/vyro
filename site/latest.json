@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-17T02:16:02.138Z",
+  "generatedAt": "2026-12-17T02:16:50.393Z",
   "repo": "TheWiche/vyro",
   "channels": {
     "android": {
@@ -236,23 +236,31 @@
       ]
     },
     "windows": {
-      "version": "3.11.0",
-      "tag": "windows-v3.11.0",
-      "title": "VYRO v3.11.0 (Windows)",
-      "notes": "Tu música guardada ahora lleva su carátula dentro y VYRO sigue sonando sin internet.\n\n## Novedades\n- Las canciones que descargas guardan título, artista y carátula dentro del archivo, y la biblioteca los lee\n- Sin internet, la reproducción automática continúa con tus canciones descargadas y en caché\n\n## Mejoras\n- Si se corta la conexión mientras descargas la actualización, se reintenta sola y sigue donde quedó\n- Los errores ahora se explican en una frase corta, sin enlaces ni texto técnico",
-      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/windows-v3.11.0",
-      "publishedAt": "2026-12-16T19:01:58Z",
+      "version": "3.12.0",
+      "tag": "windows-v3.12.0",
+      "title": "VYRO v3.12.0 (Windows)",
+      "notes": "Las canciones cargan más rápido y los textos son más claros.\n\n## Mejoras\n- Las canciones cargan más rápido y casi no sale el aviso de error al empezar\n- Textos más claros en toda la app: \"Descargas\", \"Por internet\", \"Sin internet\", \"Automáticas\" y \"Lista\"",
+      "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/windows-v3.12.0",
+      "publishedAt": "2026-12-17T02:16:28Z",
       "assets": [
         {
-          "name": "vyro_v3.11.0_windows_x64_setup.exe",
-          "url": "https://github.com/TheWiche/vyro/releases/download/windows-v3.11.0/vyro_v3.11.0_windows_x64_setup.exe",
-          "size": 47451209,
-          "sha256": "b178493107429e7dc0442f231d06ca0a9c81984307e687f40c0f9f60dfd3be3f",
+          "name": "vyro_v3.12.0_windows_x64_setup.exe",
+          "url": "https://github.com/TheWiche/vyro/releases/download/windows-v3.12.0/vyro_v3.12.0_windows_x64_setup.exe",
+          "size": 47453974,
+          "sha256": "3b961937d6cd23ba7b1ad8ed128e54fb3dcff1a342134b53cc050ec6c6f36ebc",
           "abi": "x64",
           "stableUrl": "https://github.com/TheWiche/vyro/releases/download/windows-latest/vyro_windows_x64_setup.exe"
         }
       ],
       "history": [
+        {
+          "version": "3.11.0",
+          "tag": "windows-v3.11.0",
+          "title": "VYRO v3.11.0 (Windows)",
+          "notes": "Tu música guardada ahora lleva su carátula dentro y VYRO sigue sonando sin internet.\n\n## Novedades\n- Las canciones que descargas guardan título, artista y carátula dentro del archivo, y la biblioteca los lee\n- Sin internet, la reproducción automática continúa con tus canciones descargadas y en caché\n\n## Mejoras\n- Si se corta la conexión mientras descargas la actualización, se reintenta sola y sigue donde quedó\n- Los errores ahora se explican en una frase corta, sin enlaces ni texto técnico",
+          "htmlUrl": "https://github.com/TheWiche/vyro/releases/tag/windows-v3.11.0",
+          "publishedAt": "2026-12-16T19:01:58Z"
+        },
         {
           "version": "3.10.3",
           "tag": "windows-v3.10.3",
