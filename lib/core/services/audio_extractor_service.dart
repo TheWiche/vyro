@@ -36,7 +36,9 @@ class AudioExtractorService {
     return null;
   }
 
-  /// Extracts/remuxes the audio track from [inputPath] into a clean seekable container at [outputPath].
+  /// Writes the audio track of [inputPath] to [outputPath]: converted to MP3
+  /// when it ends in `.mp3` (LAME on Android, ffmpeg on Windows), otherwise
+  /// copied into a clean, seekable container.
   /// Returns `true` if extraction succeeded, `false` otherwise.
   static Future<bool> extractAudio({
     required String inputPath,
@@ -68,6 +70,9 @@ class AudioExtractorService {
     }
 
     if (!Platform.isAndroid) {
+      // Renaming cannot turn AAC into MP3 or WAV.
+      final lower = outputPath.toLowerCase();
+      if (lower.endsWith('.mp3') || lower.endsWith('.wav')) return false;
       final inputFile = File(inputPath);
       if (await inputFile.exists()) {
         await inputFile.rename(outputPath);

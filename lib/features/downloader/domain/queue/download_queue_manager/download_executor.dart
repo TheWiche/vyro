@@ -224,13 +224,16 @@ extension _DownloadExecutor on DownloadQueueManager {
       final sanitizedTitle = Formatters.sanitizeFileName(baseTitle);
       late String finalPath;
 
-      Future<void> prepareTargetFiles() async {
-        final finalFileName = '$sanitizedTitle.$effectiveExtension';
+      Future<void> chooseFinalPath() async {
         finalPath = await _storageService.getTargetPath(
-          finalFileName,
+          '$sanitizedTitle.$effectiveExtension',
           mediaType: task.mediaType,
           duplicatePolicy: duplicatePolicy,
         );
+      }
+
+      Future<void> prepareTargetFiles() async {
+        await chooseFinalPath();
         final tempPath = await _storageService.getTempDownloadPath(
           task.id,
           suffix: requiresVideoAudioMux ? 'video' : null,
@@ -424,7 +427,7 @@ extension _DownloadExecutor on DownloadQueueManager {
       }
 
       // 4. Finalize: cache-first mux/extraction, then move or save via MediaStore
-      final mimeType = switch (effectiveExtension.toLowerCase()) {
+      var mimeType = switch (effectiveExtension.toLowerCase()) {
         'mp3' => 'audio/mpeg',
         'm4a' => 'audio/mp4',
         'webm' =>
@@ -502,29 +505,48 @@ extension _DownloadExecutor on DownloadQueueManager {
             id: task.notificationId,
             title: task.title,
             progress: 99,
-            subText: 'Extrayendo pista de audio...',
+            subText: effectiveExtension.toLowerCase() == 'mp3'
+                ? 'Convirtiendo a MP3...'
+                : 'Extrayendo pista de audio...',
           );
-          final extractedPath = await _storageService.getTempDownloadPath(
-            task.id,
-            suffix: 'extracted.$effectiveExtension',
-          );
-          execution.muxedTempPath = extractedPath;
-          final extractedOut = File(extractedPath);
-          muxedTempFile = extractedOut;
-          await _safeDeleteFile(extractedOut);
 
-          final extracted = await AudioExtractorService.extractAudio(
-            inputPath: tempFile!.path,
-            outputPath: extractedPath,
-          );
-          final File sourceToSave;
-          if (extracted &&
-              await extractedOut.exists() &&
-              await extractedOut.length() > 0) {
-            sourceToSave = extractedOut;
-          } else {
-            sourceToSave = tempFile!;
+          late File extractedOut;
+          Future<bool> extract() async {
+            final extractedPath = await _storageService.getTempDownloadPath(
+              task.id,
+              suffix: 'extracted.$effectiveExtension',
+            );
+            execution.muxedTempPath = extractedPath;
+            extractedOut = File(extractedPath);
+            muxedTempFile = extractedOut;
+            await _safeDeleteFile(extractedOut);
+            final ok = await AudioExtractorService.extractAudio(
+              inputPath: tempFile!.path,
+              outputPath: extractedPath,
+            );
+            return ok &&
+                await extractedOut.exists() &&
+                await extractedOut.length() > 0;
           }
+
+          var extracted = await extract();
+          if (!extracted && effectiveExtension.toLowerCase() == 'mp3') {
+            // Never an AAC file named .mp3: keep the original audio as .m4a.
+            effectiveExtension = 'm4a';
+            mimeType = 'audio/mp4';
+            await chooseFinalPath();
+            final index = _tasks.indexWhere((t) => t.id == task.id);
+            if (index >= 0) {
+              _tasks[index] = _tasks[index].copyWith(
+                fileExtension: effectiveExtension,
+                savedPath: finalPath,
+                specSummary: 'M4A (no se pudo convertir a MP3)',
+              );
+              _notifyListeners();
+            }
+            extracted = await extract();
+          }
+          final File sourceToSave = extracted ? extractedOut : tempFile!;
 
           if (task.mediaType == MediaType.audio) {
             await SongTagger.tag(
@@ -624,7 +646,7 @@ extension _DownloadExecutor on DownloadQueueManager {
         await _safeDeleteFile(secondaryAudioTempFile!);
       }
       if (muxedTempFile != null) {
-        await _safeDeleteFile(muxedTempFile);
+        await _safeDeleteFile(muxedTempFile!);
       }
 
       // A cancel/pause may have landed while temp files were being cleaned up.

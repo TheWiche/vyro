@@ -54,6 +54,8 @@ Descarga el APK más reciente desde [Releases](https://github.com/TheWiche/vyro/
 
 ## 🛠️ Compilación local
 
+Compilar para Android necesita el NDK y CMake 3.22.1 (Gradle los descarga si las licencias del SDK están aceptadas).
+
 ```powershell
 $env:JAVA_HOME = "<ruta-a-jdk-17>"
 $env:Path = "$env:JAVA_HOME\bin;$env:Path"
@@ -61,3 +63,9 @@ flutter pub get
 flutter test --no-pub --exclude-tags=live
 flutter build apk --release --target-platform android-arm64 --dart-define=SHAZAM_PROXY_URL=https://still-cherry-c45e.cotesyepez2.workers.dev
 ```
+
+---
+
+## ⚖️ Software de terceros
+
+Las descargas MP3 en Android se codifican con [LAME](https://lame.sourceforge.io) 3.100 (GNU LGPL), incluido sin cambios en `android/app/src/main/cpp/lame` y enlazado como librería aparte.

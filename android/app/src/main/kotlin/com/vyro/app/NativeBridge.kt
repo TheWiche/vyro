@@ -57,6 +57,9 @@ class NativeBridge(
 
         private val backgroundExecutor = Executors.newSingleThreadExecutor()
 
+        /** Converting a song takes seconds: it must not hold up the rest. */
+        private val conversionExecutor = Executors.newSingleThreadExecutor()
+
         // Waveform decoding can take seconds; keep it off the shared executor so
         // saves/captures are never queued behind it.
         private val waveformExecutor = Executors.newSingleThreadExecutor()
@@ -173,9 +176,15 @@ class NativeBridge(
                     return
                 }
 
-                backgroundExecutor.execute {
+                conversionExecutor.execute {
                     try {
-                        val success = extractAudioTrack(inputPath, outputPath)
+                        // A .mp3 has to be re-encoded; anything else only
+                        // changes container.
+                        val success = if (outputPath.endsWith(".mp3", ignoreCase = true)) {
+                            AudioToMp3.convert(inputPath, outputPath)
+                        } else {
+                            extractAudioTrack(inputPath, outputPath)
+                        }
                         mainHandler.post {
                             if (success) {
                                 result.success(true)

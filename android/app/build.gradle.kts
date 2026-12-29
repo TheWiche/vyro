@@ -25,6 +25,14 @@ android {
         versionName = flutter.versionName
     }
 
+    // LAME, for real MP3 downloads.
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

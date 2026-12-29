@@ -5,8 +5,9 @@ import 'dart:typed_data';
 /// Song information kept inside the audio file itself, so it survives going
 /// offline, clearing data and reinstalling the app.
 ///
-/// Two containers are written: MP4/M4A (what YouTube audio is, even when the
-/// file is called `.mp3`) and real MP3 (ID3v2.3). Anything else is left alone.
+/// Two containers are written: MP4/M4A (what YouTube audio is; older downloads
+/// named `.mp3` are this too) and real MP3 (ID3v2.3). Anything else is left
+/// alone.
 class AudioTags {
   final String? title;
   final String? artist;
