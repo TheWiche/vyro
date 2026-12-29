@@ -1,6 +1,7 @@
 package com.vyro.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -131,5 +132,12 @@ class MixPlannerTest {
         val meter = LevelTracker()
         repeat(10) { meter.add(-60f, 100) }
         assertEquals(0L, meter.quietForMs)
+    }
+
+    @Test
+    fun theSecondPlayerOpensOnlyNearTheEnd() {
+        assertFalse(MixPlanner.standbyDue(durationMs = 200_000L, positionMs = 48_000L))
+        assertTrue(MixPlanner.standbyDue(durationMs = 200_000L, positionMs = 165_000L))
+        assertFalse(MixPlanner.standbyDue(durationMs = Long.MIN_VALUE + 1, positionMs = 0L))
     }
 }

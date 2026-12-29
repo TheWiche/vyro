@@ -22,6 +22,15 @@ object MixPlanner {
     private const val MIN_FADE_IN_MS = 1_500L
     private const val INTRO_LEAD_IN_MS = 5_000L
     private const val MAX_INTRO_SKIP_MS = 20_000L
+    private const val STANDBY_LEAD_MS = 40_000L
+
+    /**
+     * Whether it is time to open the second player. Only near the end, so that
+     * for the rest of the song there is a single audio output: two of them open
+     * can leave the first one silent on some phones.
+     */
+    fun standbyDue(durationMs: Long, positionMs: Long): Boolean =
+        durationMs > 0L && durationMs - positionMs <= STANDBY_LEAD_MS
 
     /** Overlap to start right now, or null to keep playing the current song alone. */
     fun overlapToStart(

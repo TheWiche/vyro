@@ -157,6 +157,9 @@ object VyroAudioEngine {
     // over while the previous one fades out. Low-RAM devices keep the single-player
     // volume dip instead.
     private var standbyPlayer: ExoPlayer? = null
+
+    /** Builds [standbyPlayer] for the queued song, once it is due. */
+    private var prepareStandby: (() -> Unit)? = null
     private var fadingPlayer: ExoPlayer? = null
     private var mixStartedAt = 0L
     private var mixOverlapMs = 0L
@@ -240,6 +243,10 @@ object VyroAudioEngine {
                 val p = exoPlayer
                 if (p != null && isPrepared && crossfadeMs > 0L) {
                     if (mixesWithTwoPlayers()) {
+                        // An unknown duration reads as negative: not due.
+                        if (p.isPlaying && MixPlanner.standbyDue(p.duration, p.currentPosition)) {
+                            ensureStandbyLocked()
+                        }
                         overlap = overlapToStartLocked(p)
                     } else {
                         applyFadeVolumeLocked(p)
@@ -367,6 +374,8 @@ object VyroAudioEngine {
     private fun startMix(context: Context, overlapMs: Long, autoAdvanced: Boolean): Boolean {
         val nextId: String
         synchronized(lock) {
+            // The song ended before its turn to be prepared (seek to the very end).
+            ensureStandbyLocked()
             val incoming = standbyPlayer ?: return false
             val next = preloadedNext ?: return false
             val outgoing = exoPlayer ?: return false
@@ -418,7 +427,20 @@ object VyroAudioEngine {
         try { player.release() } catch (_: Exception) {}
     }
 
+    private fun ensureStandbyLocked() {
+        val prepare = prepareStandby ?: return
+        prepareStandby = null
+        try {
+            prepare()
+            cueStandbyLocked()
+        } catch (_: Exception) {
+            releaseStandbyLocked()
+            preloadedNext = null
+        }
+    }
+
     private fun releaseStandbyLocked() {
+        prepareStandby = null
         standbyPlayer?.let { releaseSecondaryPlayer(it) }
         standbyPlayer = null
     }
@@ -1728,19 +1750,21 @@ object VyroAudioEngine {
             removeNextItemsLocked(player)
             try {
                 if (mixesWithTwoPlayers()) {
-                    val standby = createConfiguredExoPlayer(context)
-                    standbyPlayer = standby
-                    // Same audio session, so the equalizer keeps applying after the change.
-                    val session = player.audioSessionId
-                    if (session != C.AUDIO_SESSION_ID_UNSET) standby.setAudioSessionId(session)
-                    standby.volume = 0f
-                    if (mediaSource != null) {
-                        standby.setMediaSource(mediaSource)
-                    } else {
-                        standby.setMediaItem(mediaItem)
+                    prepareStandby = {
+                        val standby = createConfiguredExoPlayer(context)
+                        standbyPlayer = standby
+                        // Same audio session, so the equalizer keeps applying after the change.
+                        val session = player.audioSessionId
+                        if (session != C.AUDIO_SESSION_ID_UNSET) standby.setAudioSessionId(session)
+                        standby.volume = 0f
+                        if (mediaSource != null) {
+                            standby.setMediaSource(mediaSource)
+                        } else {
+                            standby.setMediaItem(mediaItem)
+                        }
+                        standby.playbackParameters = PlaybackParameters(playbackSpeed)
+                        standby.prepare()
                     }
-                    standby.playbackParameters = PlaybackParameters(playbackSpeed)
-                    standby.prepare()
                 } else if (mediaSource != null) {
                     player.addMediaSource(mediaSource)
                 } else {
@@ -1756,7 +1780,7 @@ object VyroAudioEngine {
         val playing = synchronized(lock) {
             val path = currentPath
             val item = exoPlayer?.currentMediaItem
-            if (standbyPlayer != null && path != null && item != null) path to item else null
+            if (prepareStandby != null && path != null && item != null) path to item else null
         }
         if (playing != null) {
             requestEdges(context, playing.first, playing.second, currentUserAgent)
