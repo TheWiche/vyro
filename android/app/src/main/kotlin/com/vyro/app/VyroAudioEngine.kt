@@ -56,6 +56,7 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -2761,9 +2762,21 @@ private class VyroYoutubeChunkedDataSource(
                         (requestedRemaining < 0L || requestedRemaining > 0L)
                 closeUpstreamSafely()
                 if (!finishedExpectedSegment && !(madeProgress && hasMoreKnownBytes)) {
-                    return C.RESULT_END_OF_INPUT
+                    return endOfSong()
                 }
             }
+        }
+        return endOfSong()
+    }
+
+    /**
+     * A connection cut before the last byte must be an error, so the player asks
+     * again from where it was. Reported as a normal end, the song would stop
+     * halfway and the cache would keep that short length as the whole song.
+     */
+    private fun endOfSong(): Int {
+        if (totalKnownLength > 0L && currentOffset < totalKnownLength && requestedRemaining != 0L) {
+            throw IOException("Stream cut at $currentOffset of $totalKnownLength bytes")
         }
         return C.RESULT_END_OF_INPUT
     }

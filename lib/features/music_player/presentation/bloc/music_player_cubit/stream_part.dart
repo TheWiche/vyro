@@ -165,6 +165,7 @@ mixin _StreamPrefetchMixin on _MusicPlayerCubitBase {
     }
     if (!_claimStreamRetry(track.path)) return false;
     final index = state.currentIndex;
+    final resumeAt = state.position;
     _resetStreamSession();
     _cachedVideoIdsSet.remove(vid);
     if (track.isCachedOffline) {
@@ -179,6 +180,14 @@ mixin _StreamPrefetchMixin on _MusicPlayerCubitBase {
       }
       if (isClosed || state.currentIndex != index) return;
       await _startTrackAt(index);
+      // Carry on where the song broke off, not from the beginning.
+      if (isClosed ||
+          state.currentIndex != index ||
+          state.errorMessage != null ||
+          resumeAt < const Duration(seconds: 3)) {
+        return;
+      }
+      await seekTo(resumeAt);
     }());
     return true;
   }

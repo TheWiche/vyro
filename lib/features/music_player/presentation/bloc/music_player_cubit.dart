@@ -158,6 +158,7 @@ abstract class _MusicPlayerCubitBase extends Cubit<MusicPlayerState> {
   Future<void> togglePlayPause();
   Future<void> playTrack(VyroAudioTrack track, {List<VyroAudioTrack>? queue});
   Future<void> _startTrackAt(int index);
+  Future<void> seekTo(Duration position);
   Future<PlaybackStreamInfo> _resolveStreamInfo(String videoId);
   void _warmTopExploreUrls(
     List<VyroAudioTrack> tracks, {

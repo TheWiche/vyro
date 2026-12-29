@@ -20,6 +20,7 @@ import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import java.io.File
 
 /**
@@ -65,6 +66,11 @@ class VyroPlaybackService : Service() {
         @Volatile
         private var currentPositionMs: Long = 0L
 
+        // When [currentPositionMs] was read. The system extrapolates the timeline
+        // from this instant, so redrawing later (heart button) must reuse it.
+        @Volatile
+        private var positionReadAtMs: Long = 0L
+
         @Volatile
         private var currentIsPlaying: Boolean = false
 
@@ -98,6 +104,7 @@ class VyroPlaybackService : Service() {
             currentArtworkPath = artworkPath
             currentDurationMs = maxOf(0L, durationMs)
             currentPositionMs = maxOf(0L, positionMs)
+            positionReadAtMs = SystemClock.elapsedRealtime()
             currentIsPlaying = isPlaying
             currentSpeed = speed
 
@@ -297,6 +304,7 @@ class VyroPlaybackService : Service() {
                 if (currentIsPlaying) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
                 currentPositionMs,
                 if (currentIsPlaying) currentSpeed else 0f,
+                positionReadAtMs,
             )
             .build()
         session.setPlaybackState(pbState)

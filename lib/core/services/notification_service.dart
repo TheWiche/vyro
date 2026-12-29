@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../constants/app_constants.dart';
+import 'native_platform_service.dart';
 
 class NotificationService {
   static NotificationService? _instance;
@@ -94,6 +95,7 @@ class NotificationService {
     // Cancel the ongoing progress notification first
     await cancelNotification(id);
 
+    final quiet = await NativePlatformService.instance.isMusicActive();
     final androidDetails = AndroidNotificationDetails(
       AppConstants.completeChannelId,
       AppConstants.completeChannelName,
@@ -102,6 +104,7 @@ class NotificationService {
       priority: Priority.high,
       ongoing: false,
       autoCancel: true,
+      silent: quiet,
     );
 
     const darwinDetails = DarwinNotificationDetails(
@@ -133,6 +136,7 @@ class NotificationService {
     if (!_initialized) return;
     await cancelNotification(id);
 
+    final quiet = await NativePlatformService.instance.isMusicActive();
     final androidDetails = AndroidNotificationDetails(
       AppConstants.completeChannelId,
       AppConstants.completeChannelName,
@@ -141,6 +145,7 @@ class NotificationService {
       priority: Priority.high,
       ongoing: false,
       autoCancel: true,
+      silent: quiet,
     );
 
     const darwinDetails = DarwinNotificationDetails(

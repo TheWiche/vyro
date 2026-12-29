@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +19,17 @@ import 'support/vyro_test_fakes.dart';
 /// Records the URL every stream was opened with.
 class _Player extends VyroFakePlayerService {
   final urls = <String?>[];
+  final seeks = <Duration>[];
+  final states = StreamController<NativePlayerStateEvent>.broadcast();
+
+  @override
+  Stream<NativePlayerStateEvent> get stateStream => states.stream;
+
+  @override
+  Future<NativePlayerStateEvent> seekTo(Duration position) async {
+    seeks.add(position);
+    return NativePlayerStateEvent(position: position, isPlaying: true);
+  }
 
   @override
   Future<NativePlayerStateEvent> playStream({
@@ -118,6 +130,29 @@ void main() {
     expect(player.urls.length, before + 1);
     expect(player.urls.last, isNotNull);
     expect(cubit.state.errorMessage, isNull);
+    await cubit.close();
+  });
+
+  test('a stream that breaks halfway carries on from the same point', () async {
+    expire = '';
+    final cubit = build();
+    final a = _track('a');
+    await cubit.playTrack(a, queue: [a]);
+    player.states.add(
+      const NativePlayerStateEvent(
+        path: 'ytm://a',
+        isPlaying: true,
+        position: Duration(seconds: 48),
+        duration: Duration(minutes: 3),
+      ),
+    );
+    await _settle();
+
+    player.emitError('Source error');
+    await _settle();
+
+    expect(player.urls.length, 2);
+    expect(player.seeks, [const Duration(seconds: 48)]);
     await cubit.close();
   });
 

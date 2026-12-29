@@ -290,6 +290,7 @@ mixin _PlaybackMixin on _MusicPlayerCubitBase {
     }
   }
 
+  @override
   Future<void> seekTo(Duration position) async {
     final maxDurMs = max(
       state.duration.inMilliseconds,

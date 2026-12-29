@@ -244,6 +244,16 @@ class NativePlatformService {
     }
   }
 
+  /// True while any app (VYRO included) is playing music.
+  Future<bool> isMusicActive() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('isMusicActive') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static int? _cachedAndroidSdkInt;
 
   /// Returns Android `Build.VERSION.SDK_INT` (cached once per isolate; 34 on non-Android).

@@ -11,6 +11,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaCodec
 import android.media.MediaExtractor
@@ -340,6 +341,10 @@ class NativeBridge(
                 result.success(launchMediaFile(path, mimeType, packageName))
             }
 
+            "isMusicActive" -> {
+                val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                result.success(audio.isMusicActive)
+            }
             "isWifiConnected" -> {
                 result.success(checkWifiConnected())
             }
