@@ -2,40 +2,70 @@ part of '../music_player_cubit.dart';
 
 /// Queue editing and local custom playlists.
 mixin _QueueMixin on _MusicPlayerCubitBase {
+  /// Queues [track] after the songs already queued by hand, ahead of the rest
+  /// of the list and of the similar songs.
   void addToQueue(VyroAudioTrack track) {
-    final existingIdx = state.queue.indexWhere((t) => t.path == track.path);
-    if (existingIdx >= 0) return;
-    emit(state.copyWith(queue: [...state.queue, track]));
-    if (state.currentIndex >= 0 &&
-        state.queue.length - state.currentIndex <= 3) {
-      _scheduleNextTrackPrefetch(state.currentIndex);
-    }
+    if (state.queuedPaths.contains(track.path)) return;
+    _queueByHand(track, first: false);
   }
 
-  void playNextInQueue(VyroAudioTrack track) {
-    final nextQueue = List<VyroAudioTrack>.from(state.queue);
-    final existingIdx = nextQueue.indexWhere((t) => t.path == track.path);
-    if (existingIdx == state.currentIndex && existingIdx >= 0) return;
+  /// Queues [track] to be the very next song.
+  void playNextInQueue(VyroAudioTrack track) =>
+      _queueByHand(track, first: true);
 
-    var adjustedCurrent = state.currentIndex;
-    if (existingIdx >= 0) {
-      nextQueue.removeAt(existingIdx);
-      if (existingIdx < adjustedCurrent) {
-        adjustedCurrent--;
+  void _queueByHand(VyroAudioTrack track, {required bool first}) {
+    if (state.queue.isEmpty) {
+      unawaited(playTrack(track, queue: [track]));
+      return;
+    }
+    if (state.currentTrack?.path == track.path) return;
+
+    var current = state.currentIndex;
+    final next = List<VyroAudioTrack>.from(state.queue);
+    final existing = next.indexWhere((t) => t.path == track.path);
+    if (existing >= 0) {
+      next.removeAt(existing);
+      if (existing < current) current--;
+    }
+
+    var at = current >= 0 ? current + 1 : next.length;
+    if (!first) {
+      while (at < next.length && state.queuedPaths.contains(next[at].path)) {
+        at++;
       }
     }
-
-    final insertAt =
-        (adjustedCurrent >= 0 && adjustedCurrent < nextQueue.length)
-        ? adjustedCurrent + 1
-        : nextQueue.length;
-    nextQueue.insert(insertAt, track);
-    emit(state.copyWith(queue: nextQueue, currentIndex: adjustedCurrent));
-    if (adjustedCurrent >= 0) {
-      _scheduleNextTrackPrefetch(adjustedCurrent);
-    }
+    next.insert(at, track);
+    emit(
+      state.copyWith(
+        queue: next,
+        currentIndex: current,
+        queuedPaths: {...state.queuedPaths, track.path},
+        suggestedPaths: {...state.suggestedPaths}..remove(track.path),
+      ),
+    );
+    if (current >= 0) _scheduleNextTrackPrefetch(current);
   }
 
+  /// Empties the hand-made queue; the list and the current song stay.
+  void clearUserQueue() {
+    if (state.queuedPaths.isEmpty) return;
+    final currentPath = state.currentTrack?.path;
+    final next = state.queue
+        .where(
+          (t) => t.path == currentPath || !state.queuedPaths.contains(t.path),
+        )
+        .toList();
+    emit(
+      state.copyWith(
+        queue: next,
+        currentIndex: next.indexWhere((t) => t.path == currentPath),
+        queuedPaths: const {},
+      ),
+    );
+    _refreshPreload();
+  }
+
+  @override
   Future<void> playQueueIndex(int index) async {
     if (index < 0 || index >= state.queue.length) return;
     await _startTrackAt(index);
@@ -43,15 +73,35 @@ mixin _QueueMixin on _MusicPlayerCubitBase {
 
   Future<void> removeFromQueue(int index) async {
     if (index < 0 || index >= state.queue.length) return;
+    final path = state.queue[index].path;
+    final queued = {...state.queuedPaths}..remove(path);
+    final suggested = {...state.suggestedPaths}..remove(path);
     if (index == state.currentIndex) {
       final nextQueue = List<VyroAudioTrack>.from(state.queue)..removeAt(index);
       if (nextQueue.isEmpty) {
         await stop();
-        if (!isClosed) emit(state.copyWith(queue: const [], currentIndex: -1));
+        if (!isClosed) {
+          emit(
+            state.copyWith(
+              queue: const [],
+              currentIndex: -1,
+              queuedPaths: const {},
+              suggestedPaths: const {},
+              clearContext: true,
+            ),
+          );
+        }
         return;
       }
       final nextIdx = index.clamp(0, nextQueue.length - 1);
-      emit(state.copyWith(queue: nextQueue, currentIndex: nextIdx));
+      emit(
+        state.copyWith(
+          queue: nextQueue,
+          currentIndex: nextIdx,
+          queuedPaths: queued,
+          suggestedPaths: suggested,
+        ),
+      );
       await _startTrackAt(nextIdx);
       return;
     }
@@ -60,7 +110,14 @@ mixin _QueueMixin on _MusicPlayerCubitBase {
     final newCurrent = index < state.currentIndex
         ? state.currentIndex - 1
         : state.currentIndex;
-    emit(state.copyWith(queue: nextQueue, currentIndex: newCurrent));
+    emit(
+      state.copyWith(
+        queue: nextQueue,
+        currentIndex: newCurrent,
+        queuedPaths: queued,
+        suggestedPaths: suggested,
+      ),
+    );
     _refreshPreload();
   }
 
@@ -83,10 +140,48 @@ mixin _QueueMixin on _MusicPlayerCubitBase {
     } else if (oldIndex > nextCurrent && newIndex <= nextCurrent) {
       nextCurrent += 1;
     }
-    emit(state.copyWith(queue: nextQueue, currentIndex: nextCurrent));
+
+    // A moved song takes the section it is dropped in.
+    final queued = {...state.queuedPaths};
+    final suggested = {...state.suggestedPaths};
+    if (newIndex != nextCurrent) {
+      queued.remove(moved.path);
+      suggested.remove(moved.path);
+      if (newIndex > nextCurrent) {
+        final before = nextQueue[newIndex - 1].path;
+        if (newIndex == nextCurrent + 1 || state.queuedPaths.contains(before)) {
+          queued.add(moved.path);
+        } else if (state.suggestedPaths.contains(before)) {
+          suggested.add(moved.path);
+        }
+      }
+    }
+
+    emit(
+      state.copyWith(
+        queue: nextQueue,
+        currentIndex: nextCurrent,
+        queuedPaths: queued,
+        suggestedPaths: suggested,
+      ),
+    );
     if (nextCurrent >= 0) {
       _scheduleNextTrackPrefetch(nextCurrent);
     }
+  }
+
+  /// A song saved to the list being played also joins it, before the similar
+  /// songs.
+  void _extendPlayingList(String playlistId, VyroAudioTrack track) {
+    if (playlistId != state.contextId || state.currentTrack == null) return;
+    if (state.queue.any((t) => t.path == track.path)) return;
+    var at = state.queue.indexWhere(
+      (t) => state.suggestedPaths.contains(t.path),
+      state.currentIndex + 1,
+    );
+    if (at < 0) at = state.queue.length;
+    emit(state.copyWith(queue: [...state.queue]..insert(at, track)));
+    _refreshPreload();
   }
 
   // ─── Local Custom Playlists ────────────────────────────────────────────────
@@ -136,6 +231,7 @@ mixin _QueueMixin on _MusicPlayerCubitBase {
       return p.copyWith(tracks: [...p.tracks, track]);
     }).toList();
     emit(state.copyWith(localPlaylists: updated));
+    _extendPlayingList(playlistId, track);
     await _persistPlaylists(updated);
   }
 

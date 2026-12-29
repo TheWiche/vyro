@@ -107,14 +107,12 @@ class _NowPlayingDesktopQueueState extends State<NowPlayingDesktopQueue> {
                     : ReorderableListView.builder(
                         scrollController: _scroll,
                         buildDefaultDragHandles: false,
-                        itemExtent: _rowExtent,
                         padding: const EdgeInsets.only(bottom: 8),
                         itemCount: state.queue.length,
                         onReorderItem: cubit.reorderQueue,
                         itemBuilder: (_, index) {
                           final item = state.queue[index];
-                          return NowPlayingQueueRow(
-                            key: ValueKey('dq_${index}_${item.path}'),
+                          final row = NowPlayingQueueRow(
                             tokens: tokens,
                             index: index,
                             item: item,
@@ -126,6 +124,13 @@ class _NowPlayingDesktopQueueState extends State<NowPlayingDesktopQueue> {
                             lifted: lift.liftedIndex == index,
                             focusNode: tv ? lift.rowNode(index) : null,
                           );
+                          return VyroQueueSectionItem(
+                            key: ValueKey('dq_${index}_${item.path}'),
+                            tokens: tokens,
+                            label: state.queueSectionAt(index),
+                            onClear: cubit.clearUserQueue,
+                            child: SizedBox(height: _rowExtent, child: row),
+                          );
                         },
                       ),
               ),
@@ -133,6 +138,70 @@ class _NowPlayingDesktopQueueState extends State<NowPlayingDesktopQueue> {
           ),
         );
       },
+    );
+  }
+}
+
+/// A queue row with the heading of its stretch above it, when it opens one.
+class VyroQueueSectionItem extends StatelessWidget {
+  final VyroThemeTokens tokens;
+  final String? label;
+
+  /// Offered beside the hand-made queue only.
+  final VoidCallback onClear;
+  final Widget child;
+
+  const VyroQueueSectionItem({
+    super.key,
+    required this.tokens,
+    required this.label,
+    required this.onClear,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final label = this.label;
+    if (label == null) return child;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 4, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: VyroTypography.label.copyWith(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: tokens.textPrimary,
+                    ),
+                  ),
+                ),
+              ),
+              if (label == 'En la cola')
+                TextButton(
+                  onPressed: onClear,
+                  child: Text(
+                    'Borrar cola',
+                    style: VyroTypography.label.copyWith(
+                      fontSize: 12,
+                      color: tokens.primary,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        child,
+      ],
     );
   }
 }

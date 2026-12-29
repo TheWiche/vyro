@@ -516,12 +516,27 @@ class _UpNext extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            for (var i = start; i < end; i++)
+            for (var i = start; i < end; i++) ...[
+              if (state.queueSectionAt(i) case final section?)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
+                  child: Text(
+                    section,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: VyroTypography.bodySmall.copyWith(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: tokens.textSecondary,
+                    ),
+                  ),
+                ),
               _UpNextRow(
                 track: state.queue[i],
                 tokens: tokens,
                 onTap: () => cubit.playQueueIndex(i),
               ),
+            ],
           ],
         );
       },

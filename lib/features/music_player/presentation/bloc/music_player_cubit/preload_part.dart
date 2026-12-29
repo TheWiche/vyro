@@ -103,6 +103,12 @@ mixin _PreloadMixin on _MusicPlayerCubitBase {
   int _pickShuffleNext() {
     final queue = state.queue;
     final cur = state.currentIndex;
+    // Shuffle never jumps over the songs queued by hand.
+    if (cur >= 0 &&
+        cur + 1 < queue.length &&
+        state.queuedPaths.contains(queue[cur + 1].path)) {
+      return cur + 1;
+    }
     final planned = _plannedShuffleNext;
     if (planned != null &&
         planned != cur &&
@@ -298,6 +304,7 @@ mixin _PreloadMixin on _MusicPlayerCubitBase {
   }
 
   void _adoptTrackAt(int idx, NativePlayerStateEvent event) {
+    idx = _settleQueueAt(idx);
     final track = state.queue[idx];
     _resetPreloadState();
     _nextPrefetchTimer?.cancel();

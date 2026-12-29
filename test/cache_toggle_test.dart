@@ -112,7 +112,8 @@ void main() {
 
     test('control: prefetches upcoming tracks when cache is on', () async {
       final cubit = build();
-      expect(await prefetchRun(cubit), ['b', 'c']);
+      // 'c' was added by hand, so it plays before the rest of the list.
+      expect(await prefetchRun(cubit), ['c', 'b']);
       await cubit.close();
     });
 

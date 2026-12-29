@@ -349,7 +349,12 @@ extension _MusicTabCollection on _MusicTabState {
                   VyroCollectionDetailScreen.openLocalPlaylist(context, pl.id),
               onPlay: pl.tracks.isEmpty
                   ? null
-                  : () => cubit.playTrack(pl.tracks.first, queue: pl.tracks),
+                  : () => cubit.playTrack(
+                      pl.tracks.first,
+                      queue: pl.tracks,
+                      contextId: pl.id,
+                      contextName: pl.name,
+                    ),
               onMenu: (pos) => _showPlaylistMenu(context, tokens, pl, pos),
             );
           },
@@ -460,8 +465,12 @@ extension _MusicTabCollection on _MusicTabState {
                     width: 44,
                     height: 44,
                   ),
-                  onPressed: () =>
-                      cubit.playTrack(pl.tracks.first, queue: pl.tracks),
+                  onPressed: () => cubit.playTrack(
+                    pl.tracks.first,
+                    queue: pl.tracks,
+                    contextId: pl.id,
+                    contextName: pl.name,
+                  ),
                   icon: Icon(
                     Icons.play_circle_rounded,
                     color: tokens.primary,

@@ -63,15 +63,19 @@ List<VyroAudioTrack> _interleaveRadioLists(List<List<VyroAudioTrack>> lists) {
 
 /// Autoplay ("Reproducción automática"): similar-songs queueing.
 mixin _RadioMixin on _MusicPlayerCubitBase {
-  /// Plays a track tapped from online search results.
+  /// Plays a track tapped from search results.
   ///
-  /// When autoplay is on, starts a similar-songs
-  /// radio seeded from [track] immediately (instead of queuing unrelated search
-  /// results). Otherwise plays through [searchResults].
+  /// With something already queued, the song joins it ([playNow]). Otherwise,
+  /// with autoplay on, a similar-songs radio is seeded from [track] (instead of
+  /// queuing unrelated search results); with it off, plays [searchResults].
   Future<void> playFromSearch(
     VyroAudioTrack track, {
     required List<VyroAudioTrack> searchResults,
   }) async {
+    if (state.currentTrack != null) {
+      await playNow(track);
+      return;
+    }
     if (state.autoRadioEnabled && (track.effectiveVideoId ?? '').isNotEmpty) {
       await startSimilarRadio(track);
       return;
@@ -143,6 +147,7 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
     _refreshPreload();
   }
 
+  @override
   void _cancelRadioFetch() {
     _radioRetryGeneration++;
     _radioFetchGeneration++;
@@ -286,12 +291,7 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
       if (additions.isEmpty) return 0;
 
       _radioFillCount++;
-      emit(
-        state.copyWith(
-          queue: [...state.queue, ...additions],
-          isLoadingRadio: false,
-        ),
-      );
+      _appendSuggestions(additions);
       if (state.currentIndex >= 0) {
         _scheduleNextTrackPrefetch(state.currentIndex);
       }
@@ -362,7 +362,7 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
     if (isClosed) return false;
     final additions = _offlineMix();
     if (additions.isEmpty) return false;
-    emit(state.copyWith(queue: [...state.queue, ...additions]));
+    _appendSuggestions(additions);
     if (state.currentIndex >= 0) {
       _scheduleNextTrackPrefetch(state.currentIndex);
     }
@@ -421,7 +421,7 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
       if (cancelled()) return true;
       if (page.tracks.isEmpty) return false;
       if (state.currentTrack?.effectiveVideoId != seedVideoId) return true;
-      if (requireSingleQueue && state.queue.length > 2) return true;
+      if (requireSingleQueue && !_nothingElseAhead) return true;
 
       _radioSeedVideoId = seedVideoId;
       if (page.continuationToken != null &&
@@ -437,12 +437,7 @@ mixin _RadioMixin on _MusicPlayerCubitBase {
       if (additions.isEmpty) return false;
 
       _radioFillCount++;
-      emit(
-        state.copyWith(
-          queue: [...state.queue, ...additions],
-          isLoadingRadio: false,
-        ),
-      );
+      _appendSuggestions(additions);
       _scheduleNextTrackPrefetch(state.currentIndex);
       return true;
     } catch (_) {

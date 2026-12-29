@@ -14,6 +14,17 @@ class MusicPlayerState extends Equatable {
   final List<VyroLocalPlaylist> localPlaylists;
   final List<VyroAudioTrack> queue;
   final int currentIndex;
+
+  /// Songs the listener added by hand that have not played yet. They play right
+  /// after the current one and survive a change of list.
+  final Set<String> queuedPaths;
+
+  /// Similar songs added by autoplay; replaced when another song is picked.
+  final Set<String> suggestedPaths;
+
+  /// Name and id of the list being played, when it is one.
+  final String? contextName;
+  final String? contextId;
   final bool isPlaying;
   final bool isBuffering;
   final Duration position;
@@ -63,6 +74,10 @@ class MusicPlayerState extends Equatable {
     this.localPlaylists = const [],
     this.queue = const [],
     this.currentIndex = -1,
+    this.queuedPaths = const {},
+    this.suggestedPaths = const {},
+    this.contextName,
+    this.contextId,
     this.isPlaying = false,
     this.isBuffering = false,
     this.position = Duration.zero,
@@ -150,6 +165,33 @@ class MusicPlayerState extends Equatable {
         .toList();
   }
 
+  /// Heading that opens a stretch of the queue at [index]: the songs queued by
+  /// hand, the rest of the list, or the similar songs. Null when the row
+  /// continues the stretch above, and for a plain list with nothing to tell
+  /// apart.
+  String? queueSectionAt(int index) {
+    if (currentIndex < 0 || index <= currentIndex || index >= queue.length) {
+      return null;
+    }
+    String section(int i) {
+      final path = queue[i].path;
+      if (queuedPaths.contains(path)) return 'En la cola';
+      if (suggestedPaths.contains(path)) return 'Canciones similares';
+      return contextName == null
+          ? 'A continuación'
+          : 'A continuación de $contextName';
+    }
+
+    final here = section(index);
+    if (index > currentIndex + 1 && section(index - 1) == here) return null;
+    if (here == 'A continuación' &&
+        queuedPaths.isEmpty &&
+        suggestedPaths.isEmpty) {
+      return null;
+    }
+    return here;
+  }
+
   MusicPlayerState copyWith({
     List<VyroAudioTrack>? libraryTracks,
     List<VyroAudioTrack>? exploreTracks,
@@ -160,6 +202,11 @@ class MusicPlayerState extends Equatable {
     List<VyroLocalPlaylist>? localPlaylists,
     List<VyroAudioTrack>? queue,
     int? currentIndex,
+    Set<String>? queuedPaths,
+    Set<String>? suggestedPaths,
+    String? contextName,
+    String? contextId,
+    bool clearContext = false,
     bool? isPlaying,
     bool? isBuffering,
     Duration? position,
@@ -208,6 +255,10 @@ class MusicPlayerState extends Equatable {
       localPlaylists: localPlaylists ?? this.localPlaylists,
       queue: queue ?? this.queue,
       currentIndex: currentIndex ?? this.currentIndex,
+      queuedPaths: queuedPaths ?? this.queuedPaths,
+      suggestedPaths: suggestedPaths ?? this.suggestedPaths,
+      contextName: clearContext ? contextName : (contextName ?? this.contextName),
+      contextId: clearContext ? contextId : (contextId ?? this.contextId),
       isPlaying: isPlaying ?? this.isPlaying,
       isBuffering: isBuffering ?? this.isBuffering,
       position: position ?? this.position,
@@ -260,6 +311,10 @@ class MusicPlayerState extends Equatable {
         localPlaylists,
         queue,
         currentIndex,
+        queuedPaths,
+        suggestedPaths,
+        contextName,
+        contextId,
         isPlaying,
         isBuffering,
         position,

@@ -544,9 +544,8 @@ class _VyroCollectionDetailScreenState
                               canDownload:
                                   !_isLocal && track.shareableUrl != null,
                               removable: _isLocal,
-                              onTap: () => context
-                                  .read<MusicPlayerCubit>()
-                                  .playTrack(track, queue: tracks),
+                              onTap: () => _play(track, tracks),
+                              onLongPress: () => _showQueueSheet(track),
                               onDownload: () => _downloadSingleTrack(track),
                               onTrailing: () {
                                 if (_isLocal && localPl != null) {

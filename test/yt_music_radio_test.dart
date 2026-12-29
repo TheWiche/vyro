@@ -371,6 +371,8 @@ void main() {
         expect(cubit.state.autoRadioEnabled, isFalse);
         expect(SettingsService.instance.getAutoRadioSimilar(), isFalse);
 
+        // Nothing playing: the search results are the list.
+        await cubit.stop();
         await cubit.playFromSearch(
           searchResults.first,
           searchResults: searchResults,

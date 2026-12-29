@@ -156,7 +156,66 @@ abstract class _MusicPlayerCubitBase extends Cubit<MusicPlayerState> {
   Future<void> nextTrack({bool fromAutoComplete = false});
   Future<void> stop();
   Future<void> togglePlayPause();
-  Future<void> playTrack(VyroAudioTrack track, {List<VyroAudioTrack>? queue});
+  Future<void> playTrack(
+    VyroAudioTrack track, {
+    List<VyroAudioTrack>? queue,
+    String? contextName,
+    String? contextId,
+  });
+  Future<void> playNow(VyroAudioTrack track);
+  Future<void> playQueueIndex(int index);
+  void _cancelRadioFetch();
+
+  /// The song at [index] is about to play: it leaves the hand-made queue and
+  /// the songs still waiting there move right behind it. Returns its new index.
+  int _settleQueueAt(int index) {
+    final queue = state.queue;
+    final queued = state.queuedPaths;
+    if (queued.isEmpty) return index;
+    final waiting = <VyroAudioTrack>[];
+    final rest = <VyroAudioTrack>[];
+    var at = 0;
+    for (var i = 0; i < queue.length; i++) {
+      if (i != index && queued.contains(queue[i].path)) {
+        waiting.add(queue[i]);
+      } else {
+        if (i == index) at = rest.length;
+        rest.add(queue[i]);
+      }
+    }
+    rest.insertAll(at + 1, waiting);
+    emit(
+      state.copyWith(
+        queue: rest,
+        currentIndex: at,
+        queuedPaths: {...queued}..remove(queue[index].path),
+      ),
+    );
+    return at;
+  }
+
+  /// Nothing but (at most) one more song of the current list is left, not
+  /// counting the hand-made queue.
+  bool get _nothingElseAhead =>
+      state.queue
+          .skip(state.currentIndex + 1)
+          .where((t) => !state.queuedPaths.contains(t.path))
+          .length <=
+      1;
+
+  /// [additions] at the end of the queue, marked as autoplay suggestions.
+  void _appendSuggestions(List<VyroAudioTrack> additions) {
+    emit(
+      state.copyWith(
+        queue: [...state.queue, ...additions],
+        suggestedPaths: {
+          ...state.suggestedPaths,
+          ...additions.map((t) => t.path),
+        },
+        isLoadingRadio: false,
+      ),
+    );
+  }
   Future<void> _startTrackAt(int index);
   Future<void> seekTo(Duration position);
   Future<PlaybackStreamInfo> _resolveStreamInfo(String videoId);

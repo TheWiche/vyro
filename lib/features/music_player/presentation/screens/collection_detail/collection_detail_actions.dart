@@ -7,7 +7,62 @@ extension _CollectionDetailActions on _VyroCollectionDetailScreenState {
     if (shuffled && list.length > 1) {
       list.shuffle(Random());
     }
-    context.read<MusicPlayerCubit>().playTrack(list.first, queue: list);
+    _play(list.first, list);
+  }
+
+  /// Plays [tracks] as this list, starting at [track].
+  void _play(VyroAudioTrack track, List<VyroAudioTrack> tracks) {
+    final cubit = context.read<MusicPlayerCubit>();
+    final local = cubit.state.localPlaylists
+        .where((p) => p.id == widget.localPlaylistId)
+        .firstOrNull;
+    cubit.playTrack(
+      track,
+      queue: tracks,
+      contextId: local?.id,
+      contextName: local?.name ?? _detail?.title ?? widget.collection?.title,
+    );
+  }
+
+  void _queue(VyroAudioTrack track, {required bool next}) {
+    final cubit = context.read<MusicPlayerCubit>();
+    if (next) {
+      cubit.playNextInQueue(track);
+    } else {
+      cubit.addToQueue(track);
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(next ? 'Sonará a continuación' : 'Añadida a la cola'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _showQueueSheet(VyroAudioTrack track) async {
+    final tokens = VyroThemeTokens.of(context);
+    final next = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: tokens.surface,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.playlist_play_rounded),
+              title: const Text('Reproducir siguiente'),
+              onTap: () => Navigator.of(ctx).pop(true),
+            ),
+            ListTile(
+              leading: const Icon(Icons.queue_music_rounded),
+              title: const Text('Añadir a la cola'),
+              onTap: () => Navigator.of(ctx).pop(false),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (next != null && mounted) _queue(track, next: next);
   }
 
   void _downloadAllTracks(List<VyroAudioTrack> tracks) {

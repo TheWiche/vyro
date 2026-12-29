@@ -180,8 +180,15 @@ class _QueueSheetBodyState extends State<_QueueSheetBody> {
                               ),
                               itemCount: liveState.queue.length,
                               onReorderItem: cubit.reorderQueue,
-                              itemBuilder: (_, index) =>
-                                  _buildRow(liveState, lift, index, tv),
+                              itemBuilder: (_, index) => VyroQueueSectionItem(
+                                key: ValueKey(
+                                  'qs_${index}_${liveState.queue[index].path}',
+                                ),
+                                tokens: tokens,
+                                label: liveState.queueSectionAt(index),
+                                onClear: cubit.clearUserQueue,
+                                child: _buildRow(liveState, lift, index, tv),
+                              ),
                             ),
                           ),
                         ],

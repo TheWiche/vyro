@@ -45,6 +45,9 @@ class VyroCollectionTrackRow extends StatelessWidget {
   final VoidCallback onDownload;
   final VoidCallback onTrailing;
 
+  /// Opens the queue options of the song.
+  final VoidCallback? onLongPress;
+
   const VyroCollectionTrackRow({
     super.key,
     required this.track,
@@ -56,6 +59,7 @@ class VyroCollectionTrackRow extends StatelessWidget {
     required this.onTap,
     required this.onDownload,
     required this.onTrailing,
+    this.onLongPress,
   });
 
   @override
@@ -64,6 +68,7 @@ class VyroCollectionTrackRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: InkWell(
         onTap: onTap,
+        onLongPress: onLongPress,
         borderRadius: BorderRadius.circular(20),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 7, 0, 7),

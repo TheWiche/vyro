@@ -2,11 +2,20 @@ part of '../music_player_cubit.dart';
 
 /// Track start, transport controls and favorites.
 mixin _PlaybackMixin on _MusicPlayerCubitBase {
+  /// Plays [track] as part of a list. The list replaces what was playing, but
+  /// the songs added to the queue by hand stay and play right after it.
   @override
   Future<void> playTrack(
     VyroAudioTrack track, {
     List<VyroAudioTrack>? queue,
+    String? contextName,
+    String? contextId,
   }) async {
+    // Picked from the queue itself: jump there, nothing is rebuilt.
+    if (identical(queue, state.queue)) {
+      final at = state.queue.indexWhere((t) => t.path == track.path);
+      if (at >= 0) return playQueueIndex(at);
+    }
     final baseQueue = (queue != null && queue.isNotEmpty)
         ? queue
         : (track.isStreamTrack &&
@@ -16,32 +25,99 @@ mixin _PlaybackMixin on _MusicPlayerCubitBase {
     final workingQueue = baseQueue.any((t) => t.path == track.path)
         ? List<VyroAudioTrack>.from(baseQueue)
         : <VyroAudioTrack>[track, ...baseQueue];
+    final waiting = state.queue
+        .where(
+          (t) => state.queuedPaths.contains(t.path) && t.path != track.path,
+        )
+        .toList();
+    final waitingPaths = waiting.map((t) => t.path).toSet();
+    workingQueue.removeWhere((t) => waitingPaths.contains(t.path));
     final idx = workingQueue.indexWhere((t) => t.path == track.path);
     if (idx < 0) return;
+    final listSize = workingQueue.length;
+    workingQueue.insertAll(idx + 1, waiting);
 
-    _radioContinuationToken = null;
-    _radioFillCount = 0;
-    _radioUsedExtraSeeds.clear();
-    _lastAutoRadioCheckedPath = null;
-    _radioSeedVideoId = (track.isStreamTrack && workingQueue.length <= 2)
-        ? track.effectiveVideoId
-        : null;
+    _resetRadioSession();
+    final seedFromTrack = track.isStreamTrack && listSize <= 2;
+    _radioSeedVideoId = seedFromTrack ? track.effectiveVideoId : null;
 
     emit(
-      state.copyWith(queue: workingQueue, currentIndex: idx, clearError: true),
+      state.copyWith(
+        queue: workingQueue,
+        currentIndex: idx,
+        queuedPaths: waitingPaths,
+        suggestedPaths: const {},
+        clearContext: true,
+        contextName: contextName,
+        contextId: contextId,
+        clearError: true,
+      ),
     );
-    _pendingUpNextSeedVideoId =
-        (state.autoRadioEnabled &&
-            track.isStreamTrack &&
-            workingQueue.length <= 2)
+    _pendingUpNextSeedVideoId = (state.autoRadioEnabled && seedFromTrack)
         ? track.effectiveVideoId
         : null;
     await _startTrackAt(idx);
   }
 
+  /// Plays a song picked on its own (a search result) without throwing the
+  /// queue away: it goes right after the current one. Only the similar songs
+  /// still ahead are dropped, to be replaced by ones that match the new song.
+  @override
+  Future<void> playNow(VyroAudioTrack track) async {
+    final queue = state.queue;
+    final cur = state.currentIndex;
+    if (cur < 0 || cur >= queue.length) {
+      return playTrack(track, queue: [track]);
+    }
+    final current = queue[cur];
+    if (current.path == track.path) return _startTrackAt(cur);
+
+    final stale = state.suggestedPaths;
+    final next = <VyroAudioTrack>[
+      for (var i = 0; i < queue.length; i++)
+        if (queue[i].path != track.path &&
+            (i <= cur || !stale.contains(queue[i].path)))
+          queue[i],
+    ];
+    final at = next.indexWhere((t) => t.path == current.path) + 1;
+    next.insert(at, track);
+    final queued = {...state.queuedPaths}..remove(track.path);
+    final listGoesOn = next.skip(at + 1).any((t) => !queued.contains(t.path));
+    final kept = next.map((t) => t.path).toSet()..remove(track.path);
+
+    _resetRadioSession();
+    final seedFromTrack = track.isStreamTrack && !listGoesOn;
+    _radioSeedVideoId = seedFromTrack ? track.effectiveVideoId : null;
+
+    emit(
+      state.copyWith(
+        queue: next,
+        currentIndex: at,
+        queuedPaths: queued,
+        suggestedPaths: stale.intersection(kept),
+        clearError: true,
+      ),
+    );
+    _pendingUpNextSeedVideoId = (state.autoRadioEnabled && seedFromTrack)
+        ? track.effectiveVideoId
+        : null;
+    await _startTrackAt(at);
+  }
+
+  /// Forgets the autoplay session of the previous song, including a fetch
+  /// still on its way.
+  void _resetRadioSession() {
+    _cancelRadioFetch();
+    _radioContinuationToken = null;
+    _radioFillCount = 0;
+    _radioUsedExtraSeeds.clear();
+    _lastAutoRadioCheckedPath = null;
+  }
+
   @override
   Future<void> _startTrackAt(int index) async {
     if (index < 0 || index >= state.queue.length) return;
+    index = _settleQueueAt(index);
     final track = state.queue[index];
     final generation = ++_playGeneration;
     _exploreWarmupGeneration++;
@@ -188,10 +264,11 @@ mixin _PlaybackMixin on _MusicPlayerCubitBase {
       final additions = _offlineMix();
       if (additions.isEmpty) return false;
       next = state.queue.length;
-      emit(state.copyWith(queue: [...state.queue, ...additions]));
+      _appendSuggestions(additions);
     }
+    final path = state.queue[next].path;
     await _startTrackAt(next);
-    if (!isClosed && state.currentIndex == next) {
+    if (!isClosed && state.currentTrack?.path == path) {
       emit(
         state.copyWith(
           errorMessage: 'Sin internet. Sigue tu música guardada.',
@@ -228,7 +305,7 @@ mixin _PlaybackMixin on _MusicPlayerCubitBase {
 
       final seedVid = _pendingUpNextSeedVideoId;
       _pendingUpNextSeedVideoId = null;
-      if (seedVid != null && seedVid == vid && state.queue.length <= 2) {
+      if (seedVid != null && seedVid == vid && _nothingElseAhead) {
         unawaited(_appendUpNextRadio(seedVid));
       } else {
         _maybeAppendAutoRadioForIndex(idx);
@@ -335,6 +412,11 @@ mixin _PlaybackMixin on _MusicPlayerCubitBase {
   Future<void> previousTrack() async {
     if (state.queue.isEmpty) return;
     if (state.position.inSeconds > 3) {
+      await seekTo(Duration.zero);
+      return;
+    }
+    // First song and no repeat: start it again instead of jumping to the end.
+    if (state.currentIndex <= 0 && state.repeatMode != VyroRepeatMode.all) {
       await seekTo(Duration.zero);
       return;
     }

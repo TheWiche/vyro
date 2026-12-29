@@ -74,6 +74,8 @@ extension _CollectionDetailDesktop on _VyroCollectionDetailScreenState {
         ),
         items: [
           item('play', Icons.play_arrow_rounded, 'Reproducir'),
+          item('next', Icons.playlist_play_rounded, 'Reproducir siguiente'),
+          item('queue', Icons.queue_music_rounded, 'Añadir a la cola'),
           item(
             'playlist',
             _isLocal
@@ -90,7 +92,11 @@ extension _CollectionDetailDesktop on _VyroCollectionDetailScreenState {
       if (choice == null || !ctx.mounted) return;
       switch (choice) {
         case 'play':
-          ctx.read<MusicPlayerCubit>().playTrack(track, queue: tracks);
+          _play(track, tracks);
+        case 'next':
+          _queue(track, next: true);
+        case 'queue':
+          _queue(track, next: false);
         case 'playlist':
           trailing(ctx, index, track);
         case 'download':
@@ -321,10 +327,7 @@ extension _CollectionDetailDesktop on _VyroCollectionDetailScreenState {
                       canDownload:
                           !tv && !_isLocal && track.shareableUrl != null,
                       removable: _isLocal,
-                      onTap: () => ctx.read<MusicPlayerCubit>().playTrack(
-                        track,
-                        queue: tracks,
-                      ),
+                      onTap: () => _play(track, tracks),
                       onDownload: () => _downloadSingleTrack(track),
                       onTrailing: () => trailing(ctx, index, track),
                       onContext: (pos) => trackMenu(ctx, pos, index, track),
