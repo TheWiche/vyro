@@ -18,6 +18,9 @@ class PlaylistPreviewCard extends StatefulWidget {
   final ValueChanged<bool> onToggleAll;
   final ValueChanged<String> onDownloadSingle;
 
+  /// Saves the selected songs as a list of the app, without downloading.
+  final VoidCallback? onCreateList;
+
   const PlaylistPreviewCard({
     super.key,
     required this.playlist,
@@ -25,6 +28,7 @@ class PlaylistPreviewCard extends StatefulWidget {
     required this.onToggleItem,
     required this.onToggleAll,
     required this.onDownloadSingle,
+    this.onCreateList,
   });
 
   @override
@@ -241,6 +245,21 @@ class _PlaylistPreviewCardState extends State<PlaylistPreviewCard> {
                         )
                       : null,
                 ),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+
+          if (widget.onCreateList != null) ...[
+            VyroTvFocusRing(
+              radius: 20,
+              child: FilledButton.tonalIcon(
+                onPressed:
+                    playlist.isLoadingItems || playlist.selectedCount == 0
+                    ? null
+                    : widget.onCreateList,
+                icon: const Icon(Icons.playlist_add_rounded, size: 20),
+                label: const Text('Crear lista en VYRO'),
               ),
             ),
             const SizedBox(height: 8),

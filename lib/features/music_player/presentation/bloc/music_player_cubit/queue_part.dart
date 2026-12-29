@@ -189,6 +189,7 @@ mixin _QueueMixin on _MusicPlayerCubitBase {
   Future<VyroLocalPlaylist> createLocalPlaylist(
     String name, {
     List<VyroAudioTrack> initialTracks = const [],
+    String? sourceUrl,
   }) async {
     final trimmed = name.trim().isEmpty ? 'Mi lista' : name.trim();
     final playlist = VyroLocalPlaylist(
@@ -196,6 +197,7 @@ mixin _QueueMixin on _MusicPlayerCubitBase {
       name: trimmed,
       createdAtMs: DateTime.now().millisecondsSinceEpoch,
       tracks: List<VyroAudioTrack>.unmodifiable(initialTracks),
+      sourceUrl: sourceUrl,
     );
     final updated = [playlist, ...state.localPlaylists];
     emit(state.copyWith(localPlaylists: updated));
@@ -247,6 +249,76 @@ mixin _QueueMixin on _MusicPlayerCubitBase {
     }).toList();
     emit(state.copyWith(localPlaylists: updated));
     await _persistPlaylists(updated);
+  }
+
+  /// Turns a shared list into one of the app's. It appears at once and fills
+  /// in order as each song is found; [songs] that fail are counted as
+  /// missing. Importing the same link again only adds what is new.
+  ///
+  /// [onCreated] runs as soon as the list exists.
+  Future<PlaylistImportResult> importPlaylist({
+    required String name,
+    required String sourceUrl,
+    required List<Future<VyroAudioTrack?> Function()> songs,
+    void Function(VyroLocalPlaylist playlist)? onCreated,
+    int concurrency = 4,
+  }) async {
+    VyroLocalPlaylist? playlist = state.localPlaylists
+        .where((p) => p.sourceUrl == sourceUrl)
+        .firstOrNull;
+    final isNew = playlist == null;
+    playlist ??= await createLocalPlaylist(name, sourceUrl: sourceUrl);
+    final id = playlist.id;
+    onCreated?.call(playlist);
+
+    final found = List<VyroAudioTrack?>.filled(songs.length, null);
+    final done = List<bool>.filled(songs.length, false);
+    var nextToTake = 0;
+    var nextToSave = 0;
+    var missing = 0;
+    var deleted = false;
+
+    // Saves every song whose turn has come, keeping the original order.
+    Future<void> flush() async {
+      final ready = <VyroAudioTrack>[];
+      while (nextToSave < songs.length && done[nextToSave]) {
+        final track = found[nextToSave++];
+        if (track == null) {
+          missing++;
+        } else {
+          ready.add(track);
+        }
+      }
+      for (final track in ready) {
+        await addTrackToLocalPlaylist(id, track);
+      }
+    }
+
+    var saving = Future<void>.value();
+    Future<void> worker() async {
+      while (nextToTake < songs.length && !deleted && !isClosed) {
+        final i = nextToTake++;
+        try {
+          found[i] = await songs[i]();
+        } catch (_) {}
+        done[i] = true;
+        if (isClosed) return;
+        deleted = !state.localPlaylists.any((p) => p.id == id);
+        if (!deleted) await (saving = saving.then((_) => flush()));
+      }
+    }
+
+    await Future.wait([for (var i = 0; i < concurrency; i++) worker()]);
+    // Nothing found (no connection, say): don't leave an empty list behind.
+    if (isNew && !deleted && !isClosed && found.every((t) => t == null)) {
+      await deleteLocalPlaylist(id);
+    }
+    return PlaylistImportResult(
+      playlistId: id,
+      found: found.whereType<VyroAudioTrack>().length,
+      missing: missing,
+      cancelled: deleted,
+    );
   }
 
   Future<void> _persistPlaylists(List<VyroLocalPlaylist> lists) async {

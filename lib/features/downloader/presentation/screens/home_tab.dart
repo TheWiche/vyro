@@ -10,6 +10,8 @@ import '../../../../core/theme/vyro_colors.dart';
 import '../../../../shared/widgets/vyro_button.dart';
 import '../../../../shared/widgets/vyro_format_selector.dart';
 import '../../../../shared/widgets/vyro_toast.dart';
+import '../../../music_player/presentation/bloc/music_player_cubit.dart';
+import '../../../music_player/presentation/screens/vyro_collection_detail_screen.dart';
 import '../../../music_recognition/data/models/recognized_track.dart';
 import '../../../music_recognition/presentation/bloc/music_recognition_cubit.dart';
 import '../../../music_recognition/presentation/widgets/music_recognition_sheet.dart';
@@ -445,6 +447,7 @@ class HomeTabState extends State<HomeTab> {
                   ),
                   onDownloadSingle: (id) =>
                       _enqueueSingleFromPlaylist(playlist, id),
+                  onCreateList: () => _createList(playlist),
                 ),
                 const SizedBox(height: 16),
                 VyroFormatSelector(

@@ -14,7 +14,9 @@ import 'package:vyro/features/downloader/data/datasources/youtube_extractor.dart
 import 'package:vyro/features/downloader/data/models/download_task.dart';
 import 'package:vyro/features/downloader/data/models/media_metadata.dart';
 import 'package:vyro/features/downloader/data/models/playlist_preview.dart';
+import 'package:vyro/features/downloader/domain/playlist_import_resolver.dart';
 import 'package:vyro/features/downloader/domain/queue/download_queue_manager.dart';
+import 'package:vyro/features/music_player/data/models/vyro_audio_track.dart';
 import 'download_event.dart';
 import 'download_state.dart';
 
@@ -81,6 +83,10 @@ class DownloadBloc extends Bloc<DownloadEvent, DownloadState> {
       });
     }
   }
+
+  /// The playable song behind a row of a shared list.
+  Future<VyroAudioTrack?> findPlaylistSong(PlaylistTrackItem item) =>
+      resolvePlaylistItem(item, _youtubeExtractor);
 
   static int _readInitialConcurrency(DownloadQueueManager? injected) {
     if (injected != null) return injected.maxConcurrentDownloads;
@@ -266,6 +272,7 @@ class DownloadBloc extends Bloc<DownloadEvent, DownloadState> {
     final match = await _youtubeExtractor.searchTrackOnYoutube(
       track.artist,
       track.title,
+      duration: track.duration,
     );
     if (isClosed || emit.isDone || generation != _analysisGeneration) return;
 
@@ -372,6 +379,7 @@ class DownloadBloc extends Bloc<DownloadEvent, DownloadState> {
       queryParameters: {
         'artist': item.artist,
         'title': item.title,
+        if (item.duration != null) 'seconds': '${item.duration!.inSeconds}',
       },
     ).toString();
   }

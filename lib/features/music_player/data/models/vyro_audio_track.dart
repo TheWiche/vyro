@@ -168,11 +168,15 @@ class VyroLocalPlaylist extends Equatable {
   final int createdAtMs;
   final List<VyroAudioTrack> tracks;
 
+  /// Link it was imported from, so importing it again completes this list.
+  final String? sourceUrl;
+
   const VyroLocalPlaylist({
     required this.id,
     required this.name,
     this.createdAtMs = 0,
     this.tracks = const [],
+    this.sourceUrl,
   });
 
   String? get coverUrl {
@@ -198,8 +202,10 @@ class VyroLocalPlaylist extends Equatable {
     String? name,
     int? createdAtMs,
     List<VyroAudioTrack>? tracks,
+    String? sourceUrl,
   }) {
     return VyroLocalPlaylist(
+      sourceUrl: sourceUrl ?? this.sourceUrl,
       id: id ?? this.id,
       name: name ?? this.name,
       createdAtMs: createdAtMs ?? this.createdAtMs,
@@ -212,6 +218,7 @@ class VyroLocalPlaylist extends Equatable {
         'name': name,
         'createdAtMs': createdAtMs,
         'tracks': tracks.map((t) => t.toJsonMap()).toList(),
+        if (sourceUrl != null) 'sourceUrl': sourceUrl,
       };
 
   factory VyroLocalPlaylist.fromJsonMap(Map<String, dynamic> map) {
@@ -230,6 +237,7 @@ class VyroLocalPlaylist extends Equatable {
       }
     }
     return VyroLocalPlaylist(
+      sourceUrl: map['sourceUrl'] as String?,
       id: (map['id'] as String? ?? '').trim(),
       name: (map['name'] as String? ?? 'Mi lista').trim(),
       createdAtMs: (map['createdAtMs'] as num?)?.toInt() ?? 0,
@@ -238,5 +246,5 @@ class VyroLocalPlaylist extends Equatable {
   }
 
   @override
-  List<Object?> get props => [id, name, createdAtMs, tracks];
+  List<Object?> get props => [id, name, createdAtMs, tracks, sourceUrl];
 }

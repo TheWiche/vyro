@@ -533,8 +533,9 @@ class YoutubeExtractor {
   /// Searches YouTube for the best official audio/video match for [artist] and [title].
   Future<YoutubeSearchMatch?> searchTrackOnYoutube(
     String artist,
-    String title,
-  ) async {
+    String title, {
+    Duration? duration,
+  }) async {
     final cleanArtist = normalizeSearchText(artist);
     final cleanTitle = normalizeSearchText(title);
     if (cleanTitle.isEmpty && cleanArtist.isEmpty) return null;
@@ -569,6 +570,7 @@ class YoutubeExtractor {
           cleanArtist: cleanArtist,
           cleanTitle: cleanTitle,
           coreTitle: coreTitle,
+          expectedDuration: duration,
         );
       }
     }
@@ -599,6 +601,7 @@ class YoutubeExtractor {
           cleanArtist: cleanArtist,
           cleanTitle: cleanTitle,
           coreTitle: coreTitle,
+        expectedDuration: duration,
         );
       }
     } catch (_) {}

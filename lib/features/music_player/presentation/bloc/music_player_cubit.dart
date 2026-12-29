@@ -240,6 +240,23 @@ abstract class _MusicPlayerCubitBase extends Cubit<MusicPlayerState> {
   void _onPlaybackReadyConfirmed(int generation);
 }
 
+/// What came of importing a shared list.
+class PlaylistImportResult {
+  final String playlistId;
+  final int found;
+  final int missing;
+
+  /// The list was deleted while it was being filled.
+  final bool cancelled;
+
+  const PlaylistImportResult({
+    required this.playlistId,
+    required this.found,
+    required this.missing,
+    this.cancelled = false,
+  });
+}
+
 class MusicPlayerCubit extends _MusicPlayerCubitBase
     with
         _CacheMixin,

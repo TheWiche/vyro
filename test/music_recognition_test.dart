@@ -158,8 +158,9 @@ class _FakeYoutubeExtractor extends YoutubeExtractor {
   @override
   Future<YoutubeSearchMatch?> searchTrackOnYoutube(
     String artist,
-    String title,
-  ) async {
+    String title, {
+    Duration? duration,
+  }) async {
     lastSearchedArtist = artist;
     lastSearchedTitle = title;
     return searchMatch;

@@ -161,8 +161,9 @@ class _MockYoutubeExtractor extends YoutubeExtractor {
   @override
   Future<YoutubeSearchMatch?> searchTrackOnYoutube(
     String artist,
-    String title,
-  ) async {
+    String title, {
+    Duration? duration,
+  }) async {
     return searchResults[title.toLowerCase()] ??
         YoutubeSearchMatch(
           url: 'https://www.youtube.com/watch?v=${title.hashCode.abs()}yt',

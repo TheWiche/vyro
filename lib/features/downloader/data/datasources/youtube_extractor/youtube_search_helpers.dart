@@ -134,6 +134,7 @@ YoutubeSearchMatch pickBestYoutubeSearchMatch(
   required String cleanArtist,
   required String cleanTitle,
   String? coreTitle,
+  Duration? expectedDuration,
 }) {
   final titleLower = cleanTitle.toLowerCase();
   final coreLower = (coreTitle ?? cleanTitle).toLowerCase();
@@ -153,6 +154,21 @@ YoutubeSearchMatch pickBestYoutubeSearchMatch(
     final vTitle = video.title.toLowerCase();
     final vAuthor = video.author.toLowerCase();
     final dur = video.duration;
+
+    // The length of the original is the best clue against extended mixes,
+    // sped-up uploads and music videos with a long intro.
+    if (dur != null && expectedDuration != null) {
+      final off = (dur - expectedDuration).inSeconds.abs();
+      if (off <= 3) {
+        score += 30;
+      } else if (off <= 10) {
+        score += 18;
+      } else if (off > 90) {
+        score -= 45;
+      } else if (off > 30) {
+        score -= 20;
+      }
+    }
 
     if (dur != null && dur.inSeconds < 35) {
       score -= 40;

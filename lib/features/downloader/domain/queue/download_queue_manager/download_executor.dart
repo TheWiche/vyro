@@ -68,6 +68,11 @@ extension _DownloadExecutor on DownloadQueueManager {
       var resolvedAuthor = task.author;
       var resolvedThumb = task.thumbnailUrl;
 
+      // Length of the original song, when the link came from a shared list.
+      final expectedSeconds = int.tryParse(
+        Uri.tryParse(resolvedUrl)?.queryParameters['seconds'] ?? '',
+      );
+
       Future<YoutubeSearchMatch?> searchWithRetry(
         String artist,
         String title,
@@ -76,6 +81,9 @@ extension _DownloadExecutor on DownloadQueueManager {
           final found = await _youtubeExtractor.searchTrackOnYoutube(
             artist,
             title,
+            duration: expectedSeconds == null
+                ? null
+                : Duration(seconds: expectedSeconds),
           );
           if (found != null && found.url.isNotEmpty) return found;
           if (attempt == 0 && !execution.isCanceled && !execution.isPaused) {

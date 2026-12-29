@@ -153,6 +153,12 @@ extension _HomeTabActions on HomeTabState {
     }
     if (!mounted) return;
 
+    // A Spotify list also becomes a list of the app.
+    final makesList =
+        playlist.isSpotifySource &&
+        _selectedMediaType == MediaType.audio &&
+        _createList(playlist, announce: false);
+
     context.read<DownloadBloc>().add(
       EnqueuePlaylistDownloadsEvent(
         mediaType: _selectedMediaType,
@@ -167,7 +173,9 @@ extension _HomeTabActions on HomeTabState {
 
     VyroToast.show(
       context,
-      playlist.isSpotifySource
+      makesList
+          ? 'Creando la lista y descargando $selectedCount canciones ($label)...'
+          : playlist.isSpotifySource
           ? 'Convirtiendo y añadiendo $selectedCount canciones ($label)...'
           : '$selectedCount canciones añadidas a descargas ($label)',
       actionLabel: 'Ver',
@@ -181,6 +189,65 @@ extension _HomeTabActions on HomeTabState {
       _selectedAudioOption = null;
       _lastRecognizedTrack = null;
     });
+  }
+
+  /// Saves the selected songs as a list of the app, found and added one by
+  /// one in the background. False when there is no player to hold it.
+  bool _createList(PlaylistPreview playlist, {bool announce = true}) {
+    final items = playlist.items.where((i) => i.selected).toList();
+    if (items.isEmpty) return false;
+    final MusicPlayerCubit player;
+    try {
+      player = context.read<MusicPlayerCubit>();
+    } catch (_) {
+      return false;
+    }
+    final downloads = context.read<DownloadBloc>();
+    final name = playlist.title;
+    void open(String id) =>
+        VyroCollectionDetailScreen.openLocalPlaylist(context, id);
+
+    unawaited(
+      player
+          .importPlaylist(
+            name: name,
+            sourceUrl: playlist.sourceUrl,
+            songs: [
+              for (final item in items) () => downloads.findPlaylistSong(item),
+            ],
+            onCreated: (created) {
+              if (!announce || !mounted) return;
+              VyroToast.show(
+                context,
+                'Creando la lista "${created.name}"...',
+                actionLabel: 'Ver',
+                onAction: () => open(created.id),
+              );
+            },
+          )
+          .then((result) {
+            if (!mounted || result.cancelled) return;
+            if (result.found == 0) {
+              VyroToast.show(
+                context,
+                'No se encontró ninguna canción de "$name". '
+                'Revisa tu conexión.',
+                isError: true,
+              );
+              return;
+            }
+            VyroToast.show(
+              context,
+              result.missing == 0
+                  ? 'Lista "$name" completa: ${result.found} canciones'
+                  : 'Lista "$name": ${result.found} canciones, '
+                        '${result.missing} sin encontrar',
+              actionLabel: 'Ver',
+              onAction: () => open(result.playlistId),
+            );
+          }),
+    );
+    return true;
   }
 
   Future<void> _enqueueSingleFromPlaylist(
